@@ -1,0 +1,676 @@
+// Edstellar TNA/TNI Engine — Prisma schema
+// PostgreSQL (BRD §10.1 production target). Portable conventions kept from the SQLite build:
+// - "enum" fields are String columns validated in app code (lib/constants.ts + zod).
+// - JSON payloads are stored as String (serialised); can move to native Json on Postgres later.
+//
+// The schema covers the full pipeline: identity/access, org/cycle setup, people, framework
+// (skills/competencies/roles/mappings/versioning/flags), survey, focus groups, analysis outputs
+// (TNA/TNI/non-training), plans/paths/roadmap, calendar, and cross-cutting audit/notify/jobs.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Identity & access (BRD §11)
+// ---------------------------------------------------------------------------
+
+/// Login account. `role` is one of lib/constants ROLES. Every human also holds an
+/// Employee record (BRD §11.1) so they can complete their own self-assessment.
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String // ROLES: PROGRAM_ADMIN | HR_HEAD | DEPT_HEAD | MANAGER | EMPLOYEE | FACILITATOR
+  active       Boolean  @default(true)
+  // Optional link to the person's Employee record (self-assessment identity).
+  employeeId   String?  @unique
+  employee     Employee? @relation(fields: [employeeId], references: [id])
+  lastLoginAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  activityLogs   ActivityLog[]
+  notifications  Notification[]
+
+  @@index([role])
+}
+
+// ---------------------------------------------------------------------------
+// Organisation & cycle context (BRD §7.1) — extended in Phase 1
+// ---------------------------------------------------------------------------
+
+/// The client organisation and its single cycle. One active org per deployment
+/// (multi-tenant-capable, deployed single-tenant per BRD §10).
+model Organisation {
+  id                String   @id @default(cuid())
+  name              String
+  sector            String?
+  // Classifiers (drive the dynamic setup field set) — filled in Phase 1.
+  industry          String?
+  structureType     String? // e.g. "Multi-BU, multi-site" | "Single-site" | "Flat (no BU)"
+  hasBusinessUnits  Boolean  @default(false)
+  headcount         Int      @default(0)
+  region            String? // data residency
+  currency          String   @default("INR") // INR | USD | EUR | GBP | AED
+  logoPath          String?
+  sponsor           String?
+  programmeOwner    String?
+  primaryContact    String?
+  cycleName         String?
+  cycleStart        DateTime?
+  cycleEnd          DateTime?
+  // Structure classifiers (BRD §7.1) — shape the composed field set.
+  hierarchyShape    String?  // Tall | Flat | Hybrid
+  operatingModel    String?  // Single-site | Multi-site | Matrix
+  sizeBand          String?
+  // Strategy (feeds framework reasoning) — pre-filled per industry, editable.
+  vision            String?
+  goals             String?
+  priorities        String?
+  standardsJson     String?  // JSON array of governing standards
+  frameworkVersion  String   @default("draft")
+  status            String   @default("setup") // setup | active | locked
+  setupComplete     Boolean  @default(false)
+  // Extended/custom setup attributes as serialised JSON (no runtime schema mutation, BRD §7.1).
+  extendedJson      String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  jobLevelBands  JobLevelBand[]
+  customFields   CustomFieldDef[]
+  employees      Employee[]
+  importBatches  ImportBatch[]
+}
+
+/// Controlled custom fields the org may add (BRD §7.1). Definitions live in config, not schema
+/// columns — the design rule forbids runtime schema mutation. Values land in Employee.extendedJson.
+model CustomFieldDef {
+  id             String   @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  name           String
+  requirement    String   @default("Optional") // Required | Optional | Conditional
+  source         String   @default("Custom")
+  createdAt      DateTime @default(now())
+
+  @@index([organisationId])
+}
+
+/// One import job per client source (BRD §6.1 intake hub). Drives the "N of 3 ready" gate.
+model ImportBatch {
+  id             String   @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  source         String // employeeMaster | jd | competencyFramework
+  method         String? // Excel | HRIS sync | Manual | Upload
+  status         String   @default("not_started") // not_started | in_progress | applied
+  fileName       String?
+  filePath       String?
+  statsJson      String? // rows parsed/cleaned, issues, context-meter inputs
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([organisationId, source])
+  @@index([organisationId])
+}
+
+/// Editable job-level bands seeded from a preset, renamed to the client's titles (BRD §7.1).
+model JobLevelBand {
+  id             String   @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  code           String // e.g. "L1"
+  name           String // client's own nomenclature, e.g. "Associate"
+  rank           Int // ordering, low = junior
+  createdAt      DateTime @default(now())
+
+  @@unique([organisationId, code])
+  @@index([organisationId])
+}
+
+// ---------------------------------------------------------------------------
+// People (BRD §6.1) — core fields now; enriched in Phase 1. Backs row-level scope.
+// ---------------------------------------------------------------------------
+
+model Employee {
+  id             String   @id @default(cuid())
+  organisationId String
+  organisation   Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  employeeCode   String // business Employee ID (unique per org)
+  fullName       String
+  workEmail      String
+  department     String
+  businessUnit   String?
+  jobRole        String
+  jobLevel       String
+  // Reporting manager as a reference to another Employee (BRD §6.1) — powers manager scope.
+  managerId      String?
+  manager        Employee?  @relation("Reports", fields: [managerId], references: [id])
+  reports        Employee[] @relation("Reports")
+  consent        Boolean  @default(false)
+  employmentType String?
+  location       String?
+  team           String?
+  availableTrainingDays Int?
+  extendedJson   String? // template-driven extended attributes (quarantined from cross-org analytics)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user           User?
+  subjectResponses SurveyResponse[] @relation("SubjectResponses")
+
+  @@unique([organisationId, employeeCode])
+  @@index([organisationId, department])
+  @@index([managerId])
+}
+
+// ---------------------------------------------------------------------------
+// Cross-cutting: audit, notifications, background jobs (BRD §5 X2/X3, §9, §10.1)
+// ---------------------------------------------------------------------------
+
+/// Immutable audit feed surfaced in the Activity Log (BRD §11.6). Never updated.
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  actorName  String // denormalised so log survives user changes
+  category   String // Framework | Survey | Report | Roadmap | Focus Groups | Assessment | Data Import | Setup | Calendar | Access | Budget
+  action     String // human-readable, e.g. "Locked framework v3"
+  entityType String?
+  entityId   String?
+  beforeJson String?
+  afterJson  String?
+  createdAt  DateTime @default(now())
+
+  @@index([category])
+  @@index([createdAt])
+}
+
+/// NotifyEngine delivery record (BRD §9). Transport is pluggable; dev writes here + console.
+model Notification {
+  id          String   @id @default(cuid())
+  recipientId String?
+  recipient   User?    @relation(fields: [recipientId], references: [id])
+  event       String // e.g. "survey.invite.self"
+  title       String
+  body        String?
+  payloadJson String?
+  channel     String   @default("inapp") // inapp | email
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([recipientId])
+  @@index([event])
+}
+
+// ---------------------------------------------------------------------------
+// Framework Layer (BRD §6.2/§6.3) — the reference spine. Draft-authored, then locked+versioned.
+// ---------------------------------------------------------------------------
+
+/// Admin-owned domain taxonomy (BRD §6.2). The client's organising language over the canonical
+/// skill structure. Skills are filed under a domain; a JD names a skill, not its domain.
+model Domain {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  knowledgeArea  String?
+  criticality    String?  // default criticality for skills in this domain
+  rank           Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  skills Skill[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId])
+}
+
+/// Canonical skill in the dictionary. Synonyms across JDs collapse to one skill.
+model Skill {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  domainId       String?
+  domain         Domain?  @relation(fields: [domainId], references: [id])
+  criticality    String   @default("C2") // C1..C4
+  typicalRequired Int?    // typical required level across roles (1..4)
+  manuallyAdded  Boolean  @default(false)
+  retired        Boolean  @default(false)
+  isModified     Boolean  @default(false) // protects human edits from AI overwrite
+  sourceRoles    Int      @default(0)     // how many JDs surfaced it
+  createdAt      DateTime @default(now())
+
+  roleSkills RoleSkill[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId, domainId])
+}
+
+/// Client competency (behavioural). Carries 3 behavioural statements (BRD §6.6/§6.2).
+model Competency {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  definition     String?
+  category       String?  // Core | Behavioural | Leadership | Technical
+  criticality    String   @default("C2")
+  requiredLevel  Int      @default(3)
+  manuallyAdded  Boolean  @default(false)
+  retired        Boolean  @default(false)
+  isModified     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  statements      CompetencyStatement[]
+  roleCompetencies RoleCompetency[]
+
+  @@unique([organisationId, name])
+  @@index([organisationId])
+}
+
+model CompetencyStatement {
+  id           String   @id @default(cuid())
+  competencyId String
+  competency   Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  order        Int
+  text         String
+
+  @@index([competencyId])
+}
+
+/// Canonical role (one per JD, not per employee — BRD §6.2). Reconciled across sources.
+model Role {
+  id             String   @id @default(cuid())
+  organisationId String
+  title          String
+  department     String?
+  jobLevel       String?
+  type           String?  // Frontline | Specialist | Supervisor | Leader
+  createdAt      DateTime @default(now())
+
+  roleSkills       RoleSkill[]
+  roleCompetencies RoleCompetency[]
+
+  @@unique([organisationId, title])
+  @@index([organisationId])
+}
+
+/// Role→skill mapping with a required proficiency level (the core of the spine).
+model RoleSkill {
+  id            String @id @default(cuid())
+  roleId        String
+  role          Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  skillId       String
+  skill         Skill  @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  requiredLevel Int    // 1..4
+  isModified    Boolean @default(false)
+
+  @@unique([roleId, skillId])
+  @@index([skillId])
+}
+
+model RoleCompetency {
+  id            String @id @default(cuid())
+  roleId        String
+  role          Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  competencyId  String
+  competency    Competency @relation(fields: [competencyId], references: [id], onDelete: Cascade)
+  requiredLevel Int
+
+  @@unique([roleId, competencyId])
+  @@index([competencyId])
+}
+
+/// Framework version history (BRD §6.3). Locking versions the spine; edits re-open sign-off.
+model FrameworkVersion {
+  id             String   @id @default(cuid())
+  organisationId String
+  version        String   // e.g. "v1", "v1.1"
+  status         String   @default("draft") // draft | locked
+  note           String?
+  current        Boolean  @default(true)
+  lockedByName   String?
+  lockedAt       DateTime?
+  createdAt      DateTime @default(now())
+
+  @@index([organisationId])
+}
+
+/// Flag-resolution queue (BRD §6.3): items the AI could not confidently map, for human decision.
+model FlagQueueItem {
+  id             String   @id @default(cuid())
+  organisationId String
+  item           String   // e.g. "'Incident Investigation' (HSE Lead JD)"
+  issue          String
+  kind           String   // new | alias | level | vs
+  optionsJson    String   // JSON array of resolution options
+  status         String   @default("open") // open | resolved
+  resolution     String?
+  createdAt      DateTime @default(now())
+
+  @@index([organisationId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Survey / Assessment (BRD §6.4). Auto-built from the LOCKED framework; proficiency only;
+// two rating sources (self + manager). One survey per cycle.
+// ---------------------------------------------------------------------------
+
+model Survey {
+  id             String   @id @default(cuid())
+  organisationId String
+  frameworkVersion String?
+  status         String   @default("draft") // draft | live | closed
+  selfEnabled    Boolean  @default(true)
+  managerEnabled Boolean  @default(true)
+  opensAt        DateTime?
+  closesAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  responses   SurveyResponse[]
+  devRequests DevRequest[]
+
+  @@index([organisationId])
+}
+
+/// One response header per (employee, raterType). raterType self = the employee; manager = their
+/// line manager rating them (Team Assessments, BRD §6.4). Completion is derived from these.
+model SurveyResponse {
+  id          String   @id @default(cuid())
+  surveyId    String
+  survey      Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  employeeId  String   // the subject being rated
+  employee    Employee @relation("SubjectResponses", fields: [employeeId], references: [id], onDelete: Cascade)
+  raterType   String   // self | manager
+  status      String   @default("in_progress") // in_progress | submitted
+  submittedAt DateTime?
+  updatedAt   DateTime @updatedAt
+
+  ratings Rating[]
+
+  @@unique([surveyId, employeeId, raterType])
+  @@index([surveyId])
+}
+
+/// One rating per assessed item (skill or competency) on the 1-4 proficiency scale.
+model Rating {
+  id         String   @id @default(cuid())
+  responseId String
+  response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  itemType   String   // skill | competency
+  itemKey    String   // skillId | competencyId
+  level      Int      // 1..4
+
+  @@unique([responseId, itemType, itemKey])
+  @@index([responseId])
+}
+
+/// Employee-submitted development request (BRD §6.4) → feeds TNI employee-request consolidation.
+model DevRequest {
+  id         String   @id @default(cuid())
+  surveyId   String
+  survey     Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  employeeId String
+  what       String
+  why        String?
+  format     String?  // Classroom | On-the-job | Self-paced | Coaching
+  createdAt  DateTime @default(now())
+
+  @@index([surveyId])
+}
+
+// ---------------------------------------------------------------------------
+// Focus Groups + Triangulation (BRD §6.6/§6.7). Qualitative channel probing survey findings.
+// ---------------------------------------------------------------------------
+
+model FocusGroup {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  facilitatorName String?
+  location       String?
+  scheduledAt    DateTime?
+  status         String   @default("scheduled") // scheduled | done
+  createdAt      DateTime @default(now())
+
+  participants FGParticipant[]
+  themes       Theme[]
+  observations Observation[]
+
+  @@index([organisationId])
+}
+
+/// Focus-group participant. No individual survey ratings are attributed to a person (BRD §6.6):
+/// notes are cohort-level. employeeId is an optional link for roster convenience only.
+model FGParticipant {
+  id           String  @id @default(cuid())
+  focusGroupId String
+  focusGroup   FocusGroup @relation(fields: [focusGroupId], references: [id], onDelete: Cascade)
+  employeeId   String?
+  name         String
+  department   String?
+  role         String?
+
+  @@index([focusGroupId])
+}
+
+/// A discrete structured observation captured in a session (BRD §6.6). Maps to a canonical item +
+/// root cause. Observations cluster into Themes. AI-extracted drafts are human-confirmed.
+model Observation {
+  id             String   @id @default(cuid())
+  organisationId String
+  focusGroupId   String?
+  focusGroup     FocusGroup? @relation(fields: [focusGroupId], references: [id], onDelete: Cascade)
+  linkedItemName String
+  linkedItemType String   @default("skill") // skill | competency | net-new
+  linkedItemKey  String?
+  direction      String   @default("Gap") // Strength | Gap | Emerging need
+  rootCause      String   @default("Skill / knowledge")
+  severity       String   @default("Medium")
+  note           String
+  source         String   @default("manual") // manual | ai
+  createdAt      DateTime @default(now())
+
+  @@index([organisationId])
+  @@index([focusGroupId])
+}
+
+/// A synthesised theme (BRD §6.6/§6.7). Tagged to a canonical item, carries a root cause and,
+/// after facilitator judgement, a triangulation direction against a specific survey finding.
+model Theme {
+  id             String   @id @default(cuid())
+  organisationId String
+  focusGroupId   String?
+  focusGroup     FocusGroup? @relation(fields: [focusGroupId], references: [id])
+  name           String
+  linkedItemType String   @default("skill") // skill | competency | net-new
+  linkedItemKey  String?  // skillId | competencyId
+  linkedItemName String
+  domain         String?
+  direction      String   @default("Gap") // Strength | Gap | Emerging need
+  severity       String   @default("Medium") // High | Medium | Low
+  rootCause      String   @default("Skill / knowledge") // Skill / knowledge | Tooling | Process | Staffing or capacity | Leadership or culture | External
+  evidenceJson   String?  // JSON array of supporting observations (no personal identifiers)
+  affected       String?  // affected roles/departments/levels
+  surveyFinding  String?  // the specific survey finding this tests
+  surveyRelation String?  // Corroborates | Contradicts | Extends (facilitator judgement)
+  status         String   @default("draft") // draft | confirmed
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organisationId])
+}
+
+// ---------------------------------------------------------------------------
+// TNA / TNI outputs (BRD §6.9–§6.10). Ranked needs are computed live from the gap engine;
+// these tables hold the editable narrative, lock state, and programme/plan artefacts.
+// ---------------------------------------------------------------------------
+
+/// The TNA Report shell (BRD §8.1). Ranked needs are derived; this stores the AI narrative,
+/// section toggles, and the approve-and-lock state.
+model TnaReport {
+  id             String   @id @default(cuid())
+  organisationId String   @unique
+  status         String   @default("draft") // draft | locked
+  narrativeJson  String?  // { executiveOverview, methodology, ... } editable AI narrative
+  excludedJson   String?  // excluded need ids
+  version        String   @default("v1")
+  approvedByName String?
+  approvedAt     DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+/// TNI programme demand item (BRD §6.10) — clustered from deduplicated needs.
+model TniProgramme {
+  id             String   @id @default(cuid())
+  organisationId String
+  name           String
+  itemType       String   @default("skill")
+  itemKey        String?
+  domain         String?
+  targetLevel    Int      @default(3)
+  criticality    String   @default("C2")
+  headcount      Int      @default(0)
+  priority       Float    @default(0)
+  audienceJson   String?  // audience segments preserved through the merge
+  interventionType String? // formal training | coaching | on-the-job | mentoring
+  createdAt      DateTime @default(now())
+
+  @@index([organisationId])
+}
+
+/// Non-training intervention (BRD §6.9a) — a contradicted gap routed to a non-training owner.
+model NonTrainingIntervention {
+  id             String   @id @default(cuid())
+  organisationId String
+  themeId        String?
+  name           String
+  rootCause      String   // Process | Tooling | ...
+  surveyRead     String?
+  fgdFinding     String?
+  recommendedAction String?
+  route          String?  // OD consulting | IT / systems owner | process owner
+  evidence       String?
+  createdAt      DateTime @default(now())
+
+  @@index([organisationId])
+}
+
+// ---------------------------------------------------------------------------
+// Development Plans, Learning Paths, Roadmap budgeting (BRD §6.10/§6.11).
+// ---------------------------------------------------------------------------
+
+/// AI-personalised, sequenced learning path per employee (BRD §6.10). Abstract: a sequence of
+/// skills/competencies with an intervention type per step, capacity-paced.
+model LearningPath {
+  id             String   @id @default(cuid())
+  organisationId String
+  employeeId     String
+  generatedByAI  Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  steps LearningStep[]
+
+  @@unique([organisationId, employeeId])
+  @@index([organisationId])
+}
+
+model LearningStep {
+  id           String  @id @default(cuid())
+  pathId       String
+  path         LearningPath @relation(fields: [pathId], references: [id], onDelete: Cascade)
+  order        Int
+  title        String
+  itemName     String
+  currentLevel Int
+  targetLevel  Int
+  intervention String
+  quarter      String?
+  prerequisite Boolean @default(false)
+  status       String  @default("accept") // accept | modify | manual
+  isModified   Boolean @default(false)
+
+  @@index([pathId])
+}
+
+/// Optional currency-aware roadmap budgeting (BRD §6.11).
+model Budget {
+  id             String   @id @default(cuid())
+  organisationId String   @unique
+  enabled        Boolean  @default(false)
+  totalPot       Float    @default(0)
+  ratesJson      String?  // per-head rates by intervention type
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// Training Calendar (BRD §6.11): draft → constraints → lock. The cycle ends here.
+// ---------------------------------------------------------------------------
+
+model CalendarPlan {
+  id             String   @id @default(cuid())
+  organisationId String   @unique
+  status         String   @default("draft") // draft | locked
+  version        String   @default("v1.0")
+  constraintsDone Boolean @default(false)
+  blackoutsJson  String?  // [{start,end,label}]
+  lockedByName   String?
+  lockedAt       DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  events CalendarEvent[]
+}
+
+model CalendarEvent {
+  id             String   @id @default(cuid())
+  organisationId String
+  calendarPlanId String
+  calendarPlan   CalendarPlan @relation(fields: [calendarPlanId], references: [id], onDelete: Cascade)
+  programmeId    String?
+  name           String
+  cohort         String?
+  department     String?
+  headcount      Int      @default(0)
+  deliveryMode   String   @default("ILT") // ILT | VILT | blended | e-learning | coaching
+  startDate      DateTime
+  endDate        DateTime
+  facilitator    String?
+  location       String?
+  criticality    String   @default("C2")
+  priority       Float    @default(0)
+  status         String   @default("Scheduled") // Scheduled | Suspended | Cancelled
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([calendarPlanId])
+  @@index([organisationId])
+}
+
+/// Tracked async work (JD parsing, survey gen, dedup, report gen) — BRD §10.1/§10.2.
+model Job {
+  id          String   @id @default(cuid())
+  type        String // e.g. "jd.parse" | "survey.generate" | "dedup.run" | "report.generate"
+  status      String   @default("queued") // queued | running | done | error
+  progress    Int      @default(0) // 0..100
+  inputJson   String?
+  resultJson  String?
+  error       String?
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([type])
+  @@index([status])
+}

@@ -1,0 +1,60 @@
+// NotifyEngine — role-aware notification delivery (BRD §9).
+// Transport is pluggable: dev writes an in-app record (+ console). Email adapters
+// (SES/SendGrid) plug in at the `deliver` seam later. Approval routes/escalation build on this.
+import "server-only";
+import { prisma } from "@/lib/db/prisma";
+import type { Role } from "@/lib/constants";
+
+export interface NotifyInput {
+  event: string; // e.g. "survey.invite.self" (BRD §9.1)
+  title: string;
+  body?: string;
+  // Target either explicit user ids or all users holding a role.
+  recipientIds?: string[];
+  recipientRoles?: Role[];
+  payload?: unknown;
+  channel?: "inapp" | "email";
+}
+
+async function resolveRecipients(input: NotifyInput): Promise<string[]> {
+  const ids = new Set(input.recipientIds ?? []);
+  if (input.recipientRoles?.length) {
+    const users = await prisma.user.findMany({
+      where: { role: { in: input.recipientRoles }, active: true },
+      select: { id: true },
+    });
+    users.forEach((u) => ids.add(u.id));
+  }
+  return [...ids];
+}
+
+/** Emit a notification to the resolved recipients. Returns the number delivered. */
+export async function notify(input: NotifyInput): Promise<number> {
+  const recipients = await resolveRecipients(input);
+  const channel = input.channel ?? "inapp";
+  const payloadJson = input.payload !== undefined ? JSON.stringify(input.payload) : null;
+
+  if (recipients.length === 0) {
+    // System-wide/no-recipient event: still record once with no recipient for the feed.
+    await prisma.notification.create({
+      data: { event: input.event, title: input.title, body: input.body, payloadJson, channel },
+    });
+    return 0;
+  }
+
+  await prisma.notification.createMany({
+    data: recipients.map((rid) => ({
+      recipientId: rid,
+      event: input.event,
+      title: input.title,
+      body: input.body,
+      payloadJson,
+      channel,
+    })),
+  });
+
+  if (process.env.NODE_ENV !== "production") {
+    console.log(`[notify] ${input.event} → ${recipients.length} recipient(s): ${input.title}`);
+  }
+  return recipients.length;
+}

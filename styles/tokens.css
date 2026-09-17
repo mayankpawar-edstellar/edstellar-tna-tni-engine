@@ -1,0 +1,40 @@
+/*
+ * Edstellar TNA/TNI Engine — Design Tokens
+ * Ported verbatim from BRD §12 Design System (green-and-brass, editorial serif-over-grotesk).
+ * Implemented as CSS custom properties so the whole product re-themes from one place.
+ * Fonts (Fraunces + Hanken Grotesk) are injected as CSS variables by next/font in app/layout.tsx.
+ */
+:root {
+  /* Core brand palette (§12.2) */
+  --ink: #14201c;        /* Primary text (near-black, green-tinted) */
+  --pine: #1e4a3f;       /* Primary brand — headers, primary buttons, active nav */
+  --pine-600: #27604f;   /* Hover / deeper brand accents */
+  --pine-050: #eaf1ee;   /* Pale brand tint — selected rows, soft backgrounds */
+  --brass: #a9761f;      /* Secondary accent — highlights, AI markers, callout titles */
+  --brass-050: #f6efe0;  /* Pale brass tint — callout and warning backgrounds */
+
+  /* Neutrals & surfaces (§12.3) */
+  --paper: #f4f6f3;      /* App background (soft off-white green) */
+  --surface: #ffffff;    /* Cards, panels, tables */
+  --line: #dde3de;       /* Borders, dividers */
+  --line-2: #eef1ee;     /* Subtle inner dividers */
+  --muted: #5c6b64;      /* Secondary text */
+  --muted-2: #8a978f;    /* Tertiary text, placeholders */
+
+  /* Semantic / status colours (§12.4) — reserved for meaning, never decoration */
+  --g-ok: #3e7c5a;       /* Good / on-track / low gap / improved */
+  --g-mod: #c9a227;      /* Moderate / medium gap (amber-gold) */
+  --g-hi: #b4472e;       /* High severity / C1 critical / regressed (terracotta) */
+  --g-crit: #8f2f1c;     /* Critical extreme (deepest red) */
+
+  /* Fonts (§12.1) — variables provided by next/font, with the spec's fallback stacks */
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Hanken Grotesk', system-ui, Arial, sans-serif;
+
+  /* Shape (§12.5) */
+  --radius-card: 12px;   /* cards ~11–14px */
+  --radius-pill: 20px;   /* pills / buttons ~7–20px */
+  --radius-btn: 8px;
+  --shadow-1: 0 1px 2px rgba(20, 32, 28, 0.04);
+  --shadow-2: 0 6px 20px rgba(20, 32, 28, 0.08);
+}

@@ -1,0 +1,11 @@
+Employee ID,Full Name,Work Email,Department,Business Unit,Job Role,Job Level,Reporting Manager,Location,Team,Consent
+E1001,A. Fernandes,a.fernandes@brightwell.com,Operations,Manufacturing,Shift Supervisor,L4,E1006,Plant 1,Team A,true
+E1002,R. Menon,r.menon@brightwell.com,Quality,Technical,Quality Analyst,L3,E1006,Plant 1,Team B,true
+E1003,S. Okoro,s.okoro@brightwell.com,Engineering,Manufacturing,Process Engineer,L3,E1009,Plant 2,Team A,true
+E1004,L. Haddad,l.haddad@brightwell.com,HSE,Manufacturing,Shift Supervisor,L4,E1006,Plant 2,Team C,true
+E1005,P. Nair,p.nair@brightwell.com,Supply Chain,Corporate,Process Operator,L2,E1006,HQ,Team B,true
+E1006,J. Weber,j.weber@brightwell.com,Commercial,Corporate,Plant Manager,L5,,HQ,,true
+E1007,M. Sousa,m.sousa@brightwell.com,IT,Corporate,Process Engineer,L3,E1006,HQ,Team D,true
+E1008,K. Iqbal,k.iqbal@brightwell.com,R&D,Technical,Process Engineer,L3,E1009,Plant 2,Team A,true
+E1009,D. Costa,d.costa@brightwell.com,Engineering,Manufacturing,Plant Manager,L5,,Plant 2,,true
+E1010,N. Rao,n.rao@brightwell.com,Finance,Corporate,Process Operator,L2,E1009,HQ,Team B,true

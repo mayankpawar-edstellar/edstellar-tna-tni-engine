@@ -1,0 +1,46 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db/prisma";
+import { requireApiUser, handle } from "@/lib/api";
+import { canAccessEmployee } from "@/lib/auth/scope";
+import { getActiveOrg } from "@/lib/org";
+import { getRoleInstrument } from "@/lib/survey/instrument";
+
+// Instrument + existing ratings for one employee & rater. Scope-guarded (manager sees only reports).
+export async function GET(req: Request) {
+  return handle(async () => {
+    const user = await requireApiUser();
+    const org = await getActiveOrg();
+    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    const url = new URL(req.url);
+    const employeeId = url.searchParams.get("employeeId") || "";
+    const raterType = (url.searchParams.get("raterType") || "manager") as "self" | "manager";
+
+    if (raterType === "self") {
+      if (user.employeeId !== employeeId) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    } else {
+      if (!(await canAccessEmployee(user, employeeId))) return NextResponse.json({ error: "Not in your team." }, { status: 403 });
+    }
+
+    const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
+    if (!employee) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
+    const inst = await getRoleInstrument(org.id, employee.jobRole);
+
+    const survey = await prisma.survey.findFirst({ where: { organisationId: org.id, status: "live" }, orderBy: { createdAt: "desc" } });
+    const existing = survey
+      ? await prisma.surveyResponse.findUnique({ where: { surveyId_employeeId_raterType: { surveyId: survey.id, employeeId, raterType } }, include: { ratings: true } })
+      : null;
+
+    return NextResponse.json({
+      employee: { id: employee.id, name: employee.fullName, meta: `${employee.jobRole} · ${employee.department} · ${employee.jobLevel}` },
+      instrument: {
+        skills: inst.skills.map((s) => ({ skillId: s.skillId, name: s.name })),
+        competencies: inst.competencies.map((c) => ({ competencyId: c.competencyId, name: c.name, statements: c.statements })),
+      },
+      initial: {
+        skillLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "skill").map((r) => [r.itemKey, r.level])),
+        compLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "competency").map((r) => [r.itemKey, r.level])),
+        submitted: existing?.status === "submitted",
+      },
+    });
+  });
+}

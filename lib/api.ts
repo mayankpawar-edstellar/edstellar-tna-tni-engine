@@ -1,0 +1,35 @@
+// Shared helpers for API route handlers: auth, error → HTTP translation.
+import "server-only";
+import { NextResponse } from "next/server";
+import { getCurrentUser, type SessionUser } from "@/lib/auth/session";
+import { ForbiddenError } from "@/lib/auth/scope";
+import { AiNotConfiguredError } from "@/lib/ai/provider";
+
+export class UnauthorizedError extends Error {
+  status = 401;
+  constructor() {
+    super("Not signed in");
+    this.name = "UnauthorizedError";
+  }
+}
+
+/** Current user in an API route, or throw 401. */
+export async function requireApiUser(): Promise<SessionUser> {
+  const user = await getCurrentUser();
+  if (!user) throw new UnauthorizedError();
+  return user;
+}
+
+/** Wrap a handler so typed errors become clean JSON responses. */
+export async function handle(fn: () => Promise<Response>): Promise<Response> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
+    if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
+    if (err instanceof AiNotConfiguredError) return NextResponse.json({ error: err.message }, { status: 503 });
+    console.error("[api] unhandled error", err);
+    const message = err instanceof Error ? err.message : "Server error";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

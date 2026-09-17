@@ -1,0 +1,23 @@
+# Local PostgreSQL for development (mirrors the Render Postgres).
+# Start with:  docker compose up -d
+# Then set DATABASE_URL="postgresql://tna:tna@localhost:5432/tna" in .env.local and .env
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tna_tni_db
+    environment:
+      POSTGRES_USER: tna
+      POSTGRES_PASSWORD: tna
+      POSTGRES_DB: tna
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tna"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
