@@ -1,6 +1,11 @@
 # Render Blueprint — deploys the Edstellar TNA/TNI Engine (Next.js) + a free managed PostgreSQL.
 # In Render: New → Blueprint → connect this repo. Then set ANTHROPIC_API_KEY (marked sync:false).
-# The build runs migrations and, on a fresh DB, seeds the full HSBC dataset (idempotent).
+#
+# NOTE: migrations + seed run in the START command, NOT the build. Render's build environment
+# cannot reach the internal database host (dpg-...-a) — that host only resolves at RUNTIME.
+# Running `prisma migrate deploy` in the build therefore fails with P1001. At startup the
+# internal database IS reachable, and provision.ts is idempotent (skips when data already
+# exists), so redeploys and cold starts just do a fast no-op check.
 
 databases:
   - name: tna-tni-db
@@ -13,14 +18,17 @@ services:
     name: edstellar-tna-tni-engine
     runtime: node
     plan: free
-    # devDependencies are needed to build (typescript) and to run prisma/tsx during provisioning.
+    # devDependencies are needed to build (typescript) and to run prisma/tsx at startup.
+    # Build only compiles the app — it does NOT touch the database (build can't reach it).
     buildCommand: >-
       npm install --include=dev &&
       npx prisma generate &&
+      npm run build
+    # Runtime: apply migrations, seed the HSBC dataset on a fresh DB (idempotent), then serve.
+    startCommand: >-
       npx prisma migrate deploy &&
       npx tsx prisma/provision.ts &&
-      npm run build
-    startCommand: npm run start
+      npm run start
     healthCheckPath: /login
     envVars:
       - key: DATABASE_URL
