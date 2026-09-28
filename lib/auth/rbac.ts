@@ -26,6 +26,8 @@ export const ACTIONS = [
   "survey.configure",
   "survey.self",
   "survey.manager",
+  "rating.calibrate",
+  "calibration.oversight",
   "surveyAnalysis.view",
   "fgd.manage",
   "skillsMatrix.view",
@@ -60,6 +62,12 @@ const MATRIX: Record<Action, [string, string, string, string, string, string]> =
   "survey.configure":     ["F", "E", "-", "-", "-", "-"],
   "survey.self":          ["-", "-", "-", "-", "E/O", "-"],
   "survey.manager":       ["-", "-", "E/D", "E/T", "-", "-"],
+  // Rating calibration (BRD §6.4b, v1.9): Department Head only, within their department.
+  // The calibrate action is deliberately withheld from HR and Programme Admin so the
+  // calibrator and the overseer stay separate.
+  "rating.calibrate":     ["-", "-", "E/D", "-", "-", "-"],
+  // Read-only calibration oversight ("watch the watcher") — HR and Programme Admin.
+  "calibration.oversight":["V", "V", "-", "-", "-", "-"],
   "surveyAnalysis.view":  ["V", "V", "V/D", "V/T", "-", "-"],
   "fgd.manage":           ["V", "V", "-", "-", "-", "F"],
   "skillsMatrix.view":    ["V", "V", "V/D", "V/T", "V/O", "-"],
@@ -116,7 +124,8 @@ export const ACTION_LABELS: Record<Action, string> = {
   "org.setup": "Organisation setup", "data.import": "Data import & sanitisation", "framework.import": "JD & framework import",
   "framework.build": "Trigger framework build", "framework.authoring": "Framework authoring & taxonomy", "framework.edit": "Framework edit & validate",
   "framework.lock": "Framework lock & publish", "survey.configure": "Configure survey", "survey.self": "Complete self-assessment",
-  "survey.manager": "Complete manager ratings", "surveyAnalysis.view": "Survey analysis (view)", "fgd.manage": "Focus group setup & notes",
+  "survey.manager": "Complete manager ratings", "rating.calibrate": "Calibrate manager ratings", "calibration.oversight": "Calibration oversight (view)",
+  "surveyAnalysis.view": "Survey analysis (view)", "fgd.manage": "Focus group setup & notes",
   "skillsMatrix.view": "View Skills Matrix", "gaps.view": "View gap analysis", "tna.run": "Run & generate TNA", "tna.approve": "Approve TNA report",
   "tni.generate": "Generate TNI / non-training", "idp.edit": "View & edit IDPs", "paths.edit": "View & edit learning paths",
   "roadmap.create": "Roadmap create & sequence", "budget.edit": "Budgeting", "calendar.modify": "Calendar draft, modify & status",

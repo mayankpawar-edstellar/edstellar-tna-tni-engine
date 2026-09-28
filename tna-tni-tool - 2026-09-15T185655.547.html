@@ -611,6 +611,7 @@ tbody tr:hover{background:#fafcfb;}
   .sidebar{width:210px;flex-basis:210px;}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 </head>
 <body>
 <div class="app" id="app"></div>
@@ -647,6 +648,10 @@ function curSym(){ return curInfo().s; }
 function money(n){ const c=curInfo(); return c.s+Math.round(n).toLocaleString(c.l); }
 function moneyK(k){ return curSym()+(+k).toFixed(1)+'k'; }
 const DEPTS=["Operations","Engineering","R&D","Supply Chain","Quality","HSE","Commercial","IT","Finance","HR"];
+// Frozen snapshot of the original demo departments — the pre-baked aggregate scenario data
+// (HEATDATA, COMP_HEAT, the TNA report heatmap, etc.) is keyed by these exact names and must
+// keep working even after a live Data Import overwrites the live DEPTS with a real org's list.
+const DEPTS_LEGACY=["Operations","Engineering","R&D","Supply Chain","Quality","HSE","Commercial","IT","Finance","HR"];
 const DOMAINS=["Process Safety","Engineering","Digital & Data","Leadership","Quality & Compliance","Commercial"];
 const HEATDATA={
   Operations:[2.6,1.9,2.4,1.7,1.5,0.6],Engineering:[1.8,2.7,2.2,1.4,1.2,0.5],
@@ -688,14 +693,15 @@ const CAL=[
 ];
 function heatColor(v){ if(v>=2.4)return"var(--g-crit)"; if(v>=1.8)return"var(--g-hi)"; if(v>=1.2)return"var(--g-mod)"; if(v>=0.7)return"#7fa15f"; return"var(--g-ok)"; }
 const LVL=["","Awareness","Working","Practitioner","Expert"];
-function lvlName(n){ return LVL[Math.round(n)]||LVL[1]; }
+function lvlName(n){ if(Math.abs(n%1-0.5)<1e-9){ return (LVL[Math.floor(n)]||LVL[1])+'+'; } return LVL[Math.round(n)]||LVL[1]; }
 function lvlProg(cur,req){ return `current <b>${(+cur).toFixed(1)}</b> (${lvlName(cur)}) → required <b>${(+req).toFixed(1)}</b> (${lvlName(req)})`; }
 function profKey(){
   return `<div class="card" style="margin-bottom:16px;background:var(--paper)">
     <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px">Proficiency levels — what each means</div>
     <div class="grid" data-cols style="grid-template-columns:1fr 1fr;gap:8px 26px">
-      ${SCALE.map((s,i)=>`<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:baseline;font-size:12.5px"><span class="lvlbadge" style="text-align:center">${s[0]}</span><span style="color:var(--muted)">${s[1]}</span></div>`).join('')}
+      ${SCALE.map((s,i)=>`<div style="display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:baseline;font-size:12.5px"><span class="lvlbadge" style="text-align:center">${i+1} ${s[0]}</span><span style="color:var(--muted)">${s[1]}</span></div>`).join('')}
     </div>
+    <div style="font-size:11.5px;color:var(--muted-2);margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Use the half-steps (1.5, 2.5, 3.5) when someone is solidly at one level and consistently shows the next level's behaviours — e.g. 2.5 = "Working, with emerging Practitioner behaviours."</div>
   </div>`;
 }
 function prioBand(score,scale){ const hi=scale==='idp'?4.5:900, mid=scale==='idp'?3:450; return score>=hi?{t:'High',c:'hi'}:score>=mid?{t:'Medium',c:'mod'}:{t:'Low',c:'lo'}; }
@@ -1057,6 +1063,12 @@ const SURVEY_ROLES={
   "Plant Manager":{ type:"Leader", skills:[["Change Leadership",4],["Performance Management",4],["Coaching & Feedback",4],["Hazard & Risk Assessment",3],["Predictive Maintenance",3],["Reliability Engineering",3],["Data Analytics",3],["S&OP Planning",3],["Commercial Negotiation",2],["GMP Documentation",2],["Process Hazard Analysis",2],["Emergency Response",3]], comps:["Coaching & Feedback","Decision Making","Collaboration","Communication","Adaptability","Accountability","Customer Focus","Strategic Thinking"] },
 };
 const SCALE=[["Awareness","Aware of the concept; needs guidance"],["Working","Applies with support in routine cases"],["Practitioner","Works independently across most cases"],["Expert","Leads and coaches others; handles novel cases"]];
+/* Proficiency is rated in half-steps: the four named levels plus a mid-point between each.
+   A x.5 means "solidly at the lower level, consistently showing the next level's behaviours."
+   Frequency statements (competencies) stay whole; required levels stay whole framework targets. */
+const PROF7=[["1","Awareness",""],["1.5","1.5","Between Awareness and Working"],["2","Working",""],["2.5","2.5","Between Working and Practitioner"],["3","Practitioner",""],["3.5","3.5","Between Practitioner and Expert"],["4","Expert",""]];
+function snapHalf(x){ return Math.round(x*2)/2; }
+function profScale(cur,onTpl){ return `<div class="pv-scale">${PROF7.map(o=>{const tip=o[2]||(o[1]!==o[0]?o[1]:'');return `<div class="pv-opt ${String(cur)===o[0]?'req':''}" ${tip?`title="${tip}"`:''} onclick="${onTpl(o[0])}" style="cursor:pointer">${o[0]}</div>`;}).join('')}</div>`; }
 const Q_PER_SKILL=1, Q_PER_COMP=3;
 
 /* ---- Gap Analysis enriched data ---- */
@@ -1076,6 +1088,10 @@ const COMP_GAP=[
   {c:"Customer Focus",req:3,mgr:2.0,self:2.3,cov:0.66,head:150,crit:"C3"},
   {c:"Strategic Thinking",req:4,mgr:2.1,self:2.5,cov:0.61,head:90,crit:"C1"},
 ];
+// Frozen snapshot for the same reason as DEPTS_LEGACY: the old aggregate views (Dashboard
+// Cycle Highlights, Gap Analysis's aggregate competency table, the TNA report) read mgr/self/
+// cov/head fields a live import doesn't produce, and must keep working off the original numbers.
+const COMP_GAP_LEGACY=COMP_GAP.map(x=>({...x}));
 const COMP_HEAT={}; DEPTS.forEach(d=>{ COMP_HEAT[d]=COMP_GAP.map(c=>{ const base=+(c.req-c.mgr).toFixed(1); const j=((hashf(d+c.c)%80)/100)-0.4; return Math.max(0,Math.min(3,+(base+j).toFixed(1))); }); });
 
 const ROLEPOOL=["Operator","Technician","Engineer","Supervisor","Analyst","Team Lead"];
@@ -1096,8 +1112,9 @@ function mgrTeam(m){ return EMPLOYEES.filter(e=>e.mgr===m).map(e=>e.name); }
 function empManager(name){ const e=EMPLOYEES.find(x=>x.name===name); return e?e.mgr:''; }
 const COMP_REQ=Object.fromEntries(COMP_GAP.map(x=>[x.c,x.req]));
 function ratePair(emp,item,req){
-  const m=Math.max(1,Math.min(req, +(req-(0.8+(hashf(emp.name+item)%70)/100)).toFixed(1)));
-  const s=Math.max(1,Math.min(req, +(m+(0.1+(hashf(emp.name+item+'s')%55)/100)).toFixed(1)));
+  const snap=x=>Math.max(1,Math.min(req, snapHalf(x)));
+  const m=snap(req-(0.8+(hashf(emp.name+item)%70)/100));
+  const s=snap(m+(0.1+(hashf(emp.name+item+'s')%55)/100));
   return {self:s,mgr:m};
 }
 function empProfile(emp){
@@ -1241,7 +1258,7 @@ const NAV=[
   {grp:"Analysis",items:[{id:"consolidation",label:"Consolidation",icon:"list",stage:"todo"},{id:"gaps",label:"Gap Analysis",icon:"target",stage:"todo"},{id:"tna",label:"TNA Report",icon:"file",stage:"todo"},{id:"tni",label:"TNI & Programmes",icon:"list",stage:"todo"}]},
   {grp:"Planning",items:[{id:"idp",label:"Development Plans",icon:"users",stage:"todo"},{id:"paths",label:"Learning Paths",icon:"grad",stage:"todo"},{id:"roadmap",label:"Roadmap",icon:"route",stage:"todo"},{id:"calendar",label:"Training Calendar",icon:"calendar",stage:"todo"}]},
   {grp:"Edstellar",items:[{id:"services",label:"Edstellar Services",icon:"layers"}]},
-  {grp:"Settings",items:[{id:"ai",label:"AI & Deployment",icon:"cpu"},{id:"access",label:"Users & Access",icon:"users"},{id:"activity",label:"Activity Log",icon:"list"}]},
+  {grp:"Settings",items:[{id:"calibration",label:"Rating Calibration",icon:"target"},{id:"ai",label:"AI & Deployment",icon:"cpu"},{id:"access",label:"Users & Access",icon:"users"},{id:"activity",label:"Activity Log",icon:"list"}]},
 ];
 const LABELS={}; NAV.forEach(g=>g.items.forEach(i=>LABELS[i.id]=i.label));
 const EMP_NAV=[{grp:"My development",items:[
@@ -1257,9 +1274,17 @@ const MGR_NAV=[{grp:"My team",items:[
   {id:"mgr_plans",label:"Team plans",icon:"users"},
   {id:"mgr_paths",label:"Team learning paths",icon:"grad"},
 ]}];
-[...EMP_NAV,...MGR_NAV].forEach(g=>g.items.forEach(i=>LABELS[i.id]=i.label));
-function navFor(role){ return role==='Employee'?EMP_NAV : role==='Manager'?MGR_NAV : NAV; }
-function roleHome(role){ return role==='Employee'?'me_survey' : role==='Manager'?'mgr_home' : 'dashboard'; }
+const DH_NAV=[{grp:"My department",items:[
+  {id:"dh_home",label:"Department overview",icon:"dashboard"},
+  {id:"dh_assess",label:"Team assessments",icon:"clipboard"},
+  {id:"dh_calibration",label:"Rating calibration",icon:"target"},
+  {id:"dh_gaps",label:"Department gaps",icon:"target"},
+  {id:"dh_plans",label:"Department plans",icon:"users"},
+  {id:"dh_paths",label:"Department learning paths",icon:"grad"},
+]}];
+[...EMP_NAV,...MGR_NAV,...DH_NAV].forEach(g=>g.items.forEach(i=>LABELS[i.id]=i.label));
+function navFor(role){ return role==='Employee'?EMP_NAV : role==='Manager'?MGR_NAV : role==='DeptHead'?DH_NAV : NAV; }
+function roleHome(role){ return role==='Employee'?'me_survey' : role==='Manager'?'mgr_home' : role==='DeptHead'?'dh_home' : 'dashboard'; }
 const stageDot={done:"var(--pine-600)",now:"var(--brass)",todo:"#3a6d5c"};
 
 const PLACEHOLDER={
@@ -1287,8 +1312,8 @@ const state={view:"dashboard",role:"Admin",meEmp:"P. Nair",mgrEmp:"D. Costa",mgr
   setupIndustry:"Specialty Chemicals",setupStructure:"Multi-BU, multi-site",setupName:"Brightwell Industries",setupCycle:"Q4 2026 Skills Review",setupStandards:null,setupHeadcount:"1,200",setupCycleStart:"2027-01-06",setupCycleEnd:"2027-03-28",setupSponsor:"S. Verghese · CHRO",setupOwner:"R. Kulkarni · L&D",setupContact:"A. Menon · HR Business Partner",setupRegion:"India",setupCurrency:"INR (₹)",setupLogo:false,
   setupStep:1,setupHierarchy:"Hybrid",setupLevels:null,setupLevelsConfirmed:false,setupModel:"Multi-site",setupHasTeams:true,setupSize:"1,000–5,000",setupCustom:[],setupSaved:false,
   impStep:1,impMethod:"Excel",impApplied:true,impResolved:{},impManual:[],impFileState:"idle",impSyncState:"idle",impSource:null,jdStep:1,jdState:"done",cfStep:1,cfState:"done",
-  calView:"department",calLocked:false,calSel:null,calExport:"idle",calAssign:{},calMonth:0,calModal:null,calModalState:"idle",calLms:"Cornerstone",calEdit:false,calStatus:{},calConfirmCancel:false,svcTab:"recommended",svcInterest:[],svcSubmitted:false,mgrRateEmp:null,mgrAnswers:{},mgrSubmitted:{},
-  aiStepCfg:{},aiStepOff:{},tniTab:"programmes",reqDisposition:{},fgdRaw:"",fgdExtract:[],fgdExtractState:"idle",uaTab:"users",uaRolePreview:"Department Head",uaPermOverride:{},uaUsers:null,empAnswers:{},empSubmitted:false,tnaExport:"idle",tnaLocked:false,tnaEdits:{},tnaEditing:null,tnaExclude:{9:true},dashRole:"All",dashDept:"All",dashLevel:"All",dashMx:"required",dashTab:"composition",mxCell:null,actArea:"All",actActor:"All",svcForm:{},anaPeriod:"Quarterly",consEmp:"S. Okoro"};
+  calView:"department",calLocked:false,calSel:null,calExport:"idle",calAssign:{},calMonth:0,calModal:null,calModalState:"idle",calLms:"Cornerstone",calEdit:false,calStatus:{},calConfirmCancel:false,svcTab:"recommended",svcInterest:[],svcSubmitted:false,mgrRateEmp:null,mgrAnswers:{},mgrSubmitted:{"A. Fernandes":true,"S. Okoro":true,"K. Iqbal":true,"R. Menon":true,"L. Haddad":true,"P. Nair":true},
+  aiStepCfg:{},aiStepOff:{},tniTab:"programmes",reqDisposition:{},fgdRaw:"",fgdExtract:[],fgdExtractState:"idle",fgdExtractEditing:null,themeEditing:null,impFileName:null,impHeaders:[],impRawRows:[],impColMapReal:{},impRowIssues:[],jdFileName:null,jdRaw:null,cfFileName:null,cfRaw:null,fwBuilt:false,uaTab:"users",uaRolePreview:"Department Head",uaPermOverride:{},uaUsers:null,empAnswers:{},empSubmitted:false,tnaExport:"idle",tnaLocked:false,tnaEdits:{},tnaEditing:null,tnaExclude:{9:true},dashRole:"All",dashDept:"All",dashLevel:"All",dashMx:"required",dashTab:"composition",mxCell:null,actArea:"All",actActor:"All",svcForm:{},anaPeriod:"Quarterly",consEmp:"S. Okoro"};
 
 /* ---------------- views ---------------- */
 function vDashboard(){
@@ -1363,7 +1388,7 @@ function vDashComposition(){
       <div style="font-size:11px;color:var(--muted-2);margin-top:6px">Average levels below required (0–3). Click a domain in Gap Analysis to drill in.</div>
     </div>
     <div class="card"><div class="cardhead"><h3>Competency gap</h3><span class="chip">required − current</span></div>
-      <div class="hbars">${COMP_GAP.slice().sort((a,b)=>(b.req-b.mgr)-(a.req-a.mgr)).map(c=>{const g=Math.max(0,+(c.req-c.mgr).toFixed(1));return `<div class="hbar-row"><span class="hbar-lab" style="width:150px">${c.c}</span><div class="hbar-track"><i style="width:${g/3*100}%;background:${heatColor(g)}"></i></div><span class="hbar-val">${g.toFixed(1)}</span></div>`;}).join('')}</div>
+      <div class="hbars">${COMP_GAP_LEGACY.slice().sort((a,b)=>(b.req-b.mgr)-(a.req-a.mgr)).map(c=>{const g=Math.max(0,+(c.req-c.mgr).toFixed(1));return `<div class="hbar-row"><span class="hbar-lab" style="width:150px">${c.c}</span><div class="hbar-track"><i style="width:${g/3*100}%;background:${heatColor(g)}"></i></div><span class="hbar-val">${g.toFixed(1)}</span></div>`;}).join('')}</div>
     </div>
   </div>`;
 }
@@ -1420,17 +1445,9 @@ function vCompMatrix(){
   const mode=state.dashMx, roleF=state.dashRole, lvlF=state.dashLevel;
   const deptF = state.dept==='All departments'?'All':state.dept;
   const critF = state.crit;
-  let roles=Object.keys(SURVEY_ROLES);
-  if(roleF!=='All') roles=roles.filter(r=>r===roleF);
-  if(deptF!=='All'){ const dr=new Set(EMPLOYEES.filter(e=>e.dept===deptF).map(e=>e.role)); roles=roles.filter(r=>dr.has(r)); }
-  if(lvlF!=='All'){ const lr=new Set(EMPLOYEES.filter(e=>e.lvl===lvlF).map(e=>e.role)); roles=roles.filter(r=>lr.has(r)); }
-  let comps=COMPETENCIES.slice();
-  if(critF!=='All') comps=comps.filter(c=>((COMP_GAP.find(x=>x.c===c)||{crit:'C2'}).crit)===critF);
-  const reqFor=(r,c)=>{ const R=SURVEY_ROLES[r]||{comps:[]}; return R.comps.includes(c)?((COMP_GAP.find(x=>x.c===c)||{req:3}).req):null; };
-  const gapFor=(r,c)=>{ const req=reqFor(r,c); if(req==null) return null; const cur=Math.max(1,+(req-(0.6+(hashf(r+c)%80)/100)).toFixed(1)); return +(req-cur).toFixed(1); };
   const deptOpts=["All",...DEPTS], roleOpts=["All",...Object.keys(SURVEY_ROLES)], lvlOpts=["All",...[...new Set(EMPLOYEES.map(e=>e.lvl))].sort()];
   const deptSel = state.dept==='All departments'?'All departments':state.dept;
-  return `<div class="card" style="margin-bottom:16px"><div class="cardhead"><h3>Competency matrix — role × competency</h3><span class="chip">${mode==='required'?'required level':'gap (required − current)'}</span></div>
+  const filtHTML=`
     <div class="mfilt">
       <div class="seg"><button class="${mode==='required'?'on':''}" onclick="setF('dashMx','required')">Required level</button><button class="${mode==='gap'?'on':''}" onclick="setF('dashMx','gap')">Competency gap</button></div>
       <span style="width:1px;height:22px;background:var(--line);margin:0 4px"></span>
@@ -1439,10 +1456,43 @@ function vCompMatrix(){
       <select onchange="setF('dashLevel',this.value)">${lvlOpts.map(o=>`<option${o===lvlF?' selected':''}>${o==='All'?'All levels':o+(levelLabel(o)!==o?' · '+levelLabel(o):'')}</option>`).join('')}</select>
       <select onchange="setF('crit',this.value)">${["All","C1","C2","C3","C4"].map(o=>`<option${o===critF?' selected':''}>${o==='All'?'All criticality':o}</option>`).join('')}</select>
       <select onchange="if(this.value)openEmpByName(this.value)"><option value="">Look up an employee…</option>${EMPLOYEES.map(em=>`<option value="${em.name}">${em.name} · ${em.dept}</option>`).join('')}</select>
-    </div>
+    </div>`;
+
+  if(mode==='gap'){
+    // Required level is a role/framework constant; the gap is personal (required − that person's manager rating).
+    // So the gap view breaks out into employees — one row per person, name and role leading, then the matrix.
+    let emps=EMPLOYEES.slice();
+    if(roleF!=='All') emps=emps.filter(e=>e.role===roleF);
+    if(deptF!=='All') emps=emps.filter(e=>e.dept===deptF);
+    if(lvlF!=='All') emps=emps.filter(e=>e.lvl===lvlF);
+    emps.sort((a,b)=>a.role.localeCompare(b.role)||a.name.localeCompare(b.name));
+    const profiles=new Map(emps.map(e=>[e.name,empProfile(e)]));
+    let comps=COMPETENCIES.slice();
+    if(critF!=='All') comps=comps.filter(c=>((COMP_GAP.find(x=>x.c===c)||{crit:'C2'}).crit)===critF);
+    const itemFor=(emp,c)=>{ const pr=profiles.get(emp.name); return pr.comps.find(x=>x.name===c); };
+    const a=state.gapAnchor;
+    return `<div class="card" style="margin-bottom:16px"><div class="cardhead"><h3>Competency matrix — employee × competency</h3><span class="chip">gap (required − ${a.toLowerCase()})</span></div>
+    ${filtHTML}
+    <div class="matrix-wrap"><table class="smatrix">
+      <thead><tr><th class="rl">Employee</th><th class="rl">Role</th>${comps.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+      <tbody>${comps.length&&emps.length?emps.map(e=>`<tr><td class="rl" style="font-weight:600">${e.name}</td><td class="rl" style="font-weight:400;color:var(--muted)">${e.role}</td>${comps.map(c=>{const it=itemFor(e,c);if(!it)return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>';const cur=anchorVal(it.self,it.mgr,a);const g2=+(it.req-cur).toFixed(1);return `<td class="hc"><div style="background:${heatColor(g2)};cursor:pointer" onclick="openEmpByName('${e.name.replace(/'/g,"\\'")}')" title="${c} · required ${it.req.toFixed(1)} · ${a.toLowerCase()} ${cur.toFixed(1)}">${g2.toFixed(1)}</div></td>`;}).join('')}</tr>`).join(''):`<tr><td colspan="${comps.length+2}" style="text-align:center;color:var(--muted);padding:24px">No employees match these filters.</td></tr>`}</tbody>
+    </table></div>
+    <div style="font-size:11px;color:var(--muted-2);margin-top:8px">Cell = gap for that person (required level from the framework − their current level, anchored on <b>${a.toLowerCase()}</b> — change the anchor on the Perception tab); darker is a bigger gap. Blank = not required by that person's role. Click a cell to open that person's full gap profile.</div>
+  </div>`;
+  }
+
+  let roles=Object.keys(SURVEY_ROLES);
+  if(roleF!=='All') roles=roles.filter(r=>r===roleF);
+  if(deptF!=='All'){ const dr=new Set(EMPLOYEES.filter(e=>e.dept===deptF).map(e=>e.role)); roles=roles.filter(r=>dr.has(r)); }
+  if(lvlF!=='All'){ const lr=new Set(EMPLOYEES.filter(e=>e.lvl===lvlF).map(e=>e.role)); roles=roles.filter(r=>lr.has(r)); }
+  let comps=COMPETENCIES.slice();
+  if(critF!=='All') comps=comps.filter(c=>((COMP_GAP.find(x=>x.c===c)||{crit:'C2'}).crit)===critF);
+  const reqFor=(r,c)=>{ const R=SURVEY_ROLES[r]||{comps:[]}; return R.comps.includes(c)?((COMP_GAP.find(x=>x.c===c)||{req:3}).req):null; };
+  return `<div class="card" style="margin-bottom:16px"><div class="cardhead"><h3>Competency matrix — role × competency</h3><span class="chip">required level</span></div>
+    ${filtHTML}
     <div class="matrix-wrap"><table class="smatrix"><thead><tr><th class="rl">Competency</th>${roles.map(r=>`<th>${r}</th>`).join('')}</tr></thead>
-    <tbody>${roles.length&&comps.length?comps.map(c=>`<tr><td class="rl">${c}</td>${roles.map(r=>{const req=reqFor(r,c);if(req==null)return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>';if(mode==='required'){return `<td class="hc"><div style="background:${['#dfe8e3','#a9cbb8','#5e9a7a','#2f6d52'][req-1]||'#2f6d52'};cursor:pointer" onclick="openMxCell('comp','${r.replace(/'/g,"\\'")}','${c.replace(/'/g,"\\'")}')">${req}</div></td>`;}const g=gapFor(r,c);return `<td class="hc"><div style="background:${heatColor(g)};cursor:pointer" onclick="openMxCell('comp','${r.replace(/'/g,"\\'")}','${c.replace(/'/g,"\\'")}')">${g.toFixed(1)}</div></td>`;}).join('')}</tr>`).join(''):`<tr><td colspan="${roles.length+1}" style="text-align:center;color:var(--muted);padding:24px">No competencies match these filters.</td></tr>`}</tbody></table></div>${vMxCellDetail()}
-    <div style="font-size:11px;color:var(--muted-2);margin-top:8px">${mode==='required'?'Cell = required level for that role. Blank = competency not required by the role.':'Cell = gap (required − current); darker is a bigger gap.'} Filter by role, department, level, criticality or look up an individual.</div>
+    <tbody>${roles.length&&comps.length?comps.map(c=>`<tr><td class="rl">${c}</td>${roles.map(r=>{const req=reqFor(r,c);if(req==null)return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>';return `<td class="hc"><div style="background:${['#dfe8e3','#a9cbb8','#5e9a7a','#2f6d52'][req-1]||'#2f6d52'};cursor:pointer" onclick="openMxCell('comp','${r.replace(/'/g,"\\'")}','${c.replace(/'/g,"\\'")}')">${req}</div></td>`;}).join('')}</tr>`).join(''):`<tr><td colspan="${roles.length+1}" style="text-align:center;color:var(--muted);padding:24px">No competencies match these filters.</td></tr>`}</tbody></table></div>${vMxCellDetail()}
+    <div style="font-size:11px;color:var(--muted-2);margin-top:8px">Cell = required level for that role — the same for everyone holding it. Switch to Competency gap to see it broken down by person.</div>
   </div>`;
 }
 
@@ -1455,11 +1505,16 @@ function vMxCellDetail(){
   if(isComp){ req=R.comps.includes(item)?((COMP_GAP.find(x=>x.c===item)||{req:3}).req):null; }
   else { const hit=(R.skills||[]).find(x=>x[0]===item); req=hit?hit[1]:null; }
   if(req==null) return '';
-  const cur=Math.max(1,+(req-(0.6+(hashf(role+item)%80)/100)).toFixed(1));
+  const emps=EMPLOYEES.filter(e=>e.role===role);
+  // Real per-person data (required from the framework, current from that person's manager rating) —
+  // not a role-level estimate. The top KPIs are the average across this role's sample employees.
+  const a=state.gapAnchor||'Manager';
+  const empVals=emps.map(e=>{ const pr=empProfile(e); const it=(isComp?pr.comps:pr.skills).find(x=>x.name===item); return {e,it}; });
+  const rated=empVals.filter(x=>x.it);
+  const cur=rated.length?+(rated.reduce((s,x)=>s+anchorVal(x.it.self,x.it.mgr,a),0)/rated.length).toFixed(1):req;
   const gap=+(req-cur).toFixed(1);
   let dom=''; if(!isComp){ for(const d in FW){ if(FW[d].some(x=>x[0]===item)) dom=d; } }
   const crit=isComp?((COMP_GAP.find(x=>x.c===item)||{crit:'C2'}).crit):skillCrit(item,dom);
-  const emps=EMPLOYEES.filter(e=>e.role===role);
   const cst=crit!=='C1'?'style="background:#eef1ee;border-color:#dde3de;color:#5c6b64"':'';
   return `<div class="scrim" onclick="closeMxCell()"></div>
   <div class="drill">
@@ -1467,15 +1522,15 @@ function vMxCellDetail(){
     <div class="db">
       <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px">
         <div class="kpi" style="padding:12px 14px"><div class="lab">Required</div><div class="val" style="font-size:18px">${req.toFixed(1)}<small> ${LVL[req]} (L${req})</small></div></div>
-        <div class="kpi" style="padding:12px 14px"><div class="lab">Current (est.)</div><div class="val" style="font-size:18px">${cur.toFixed(1)}<small> ${lvlName(cur)}</small></div></div>
-        <div class="kpi" style="padding:12px 14px"><div class="lab">Gap</div><div class="val" style="font-size:18px;color:${heatColor(gap)}">${gap.toFixed(1)}</div></div>
+        <div class="kpi" style="padding:12px 14px"><div class="lab">Avg. current (this role)</div><div class="val" style="font-size:18px">${cur.toFixed(1)}<small> ${lvlName(cur)}</small></div></div>
+        <div class="kpi" style="padding:12px 14px"><div class="lab">Avg. gap</div><div class="val" style="font-size:18px;color:${heatColor(gap)}">${gap.toFixed(1)}</div></div>
       </div>
       <h4 style="font-family:'Fraunces',serif;font-size:15px;margin:6px 0 8px">Level descriptors</h4>
       <div class="card pad0" style="border:1px solid var(--line);margin-bottom:16px"><table><tbody>${SCALE.map((s,i)=>`<tr style="${i+1===req?'background:var(--pine-050)':''}"><td style="width:120px;font-weight:600">${s[0]} (L${i+1})${i+1===req?' <span class="customtag">required</span>':''}</td><td style="color:#33403a;font-size:12.5px">${s[1]}</td></tr>`).join('')}</tbody></table></div>
       <h4 style="font-family:'Fraunces',serif;font-size:15px;margin:6px 0 8px">${role}s in scope <span style="font-weight:400;color:var(--muted);font-size:12px">(${emps.length})</span></h4>
-      <div class="card pad0" style="border:1px solid var(--line)"><table><thead><tr><th>Name</th><th>Dept</th><th>Level</th><th>Est. current</th></tr></thead>
-      <tbody>${emps.length?emps.map(e=>{const ec=Math.max(1,+(req-(0.6+(hashf(e.name+item)%80)/100)).toFixed(1));return `<tr class="clickrow" onclick="setF('gapEmp','${e.name.replace(/'/g,"\\'")}');closeMxCell();nav('gaps')"><td style="font-weight:600">${e.name}</td><td><span class="pill">${e.dept}</span></td><td>${e.lvl}</td><td class="gapnum" style="color:${heatColor(+(req-ec).toFixed(1))}">${ec.toFixed(1)}</td></tr>`;}).join(''):`<tr><td colspan="4" style="text-align:center;color:var(--muted);padding:16px">No sample employees in this role.</td></tr>`}</tbody></table></div>
-      <div style="font-size:11.5px;color:var(--muted-2);margin-top:10px">Required level is from the framework; current levels are estimated for the prototype. Click a person to open their full gap profile.</div>
+      <div class="card pad0" style="border:1px solid var(--line)"><table><thead><tr><th>Name</th><th>Dept</th><th>Level</th><th>Current (${a.toLowerCase()})</th><th>Gap</th></tr></thead>
+      <tbody>${empVals.length?empVals.map(({e,it})=>{const ec=it?anchorVal(it.self,it.mgr,a):null; const g=ec!=null?+(req-ec).toFixed(1):null; return `<tr class="clickrow" onclick="setF('gapEmp','${e.name.replace(/'/g,"\\'")}');closeMxCell();nav('gaps')"><td style="font-weight:600">${e.name}</td><td><span class="pill">${e.dept}</span></td><td>${e.lvl}</td><td>${ec!=null?ec.toFixed(1):'—'}</td><td class="gapnum" style="color:${g!=null?heatColor(g):'var(--muted-2)'}">${g!=null?g.toFixed(1):'—'}</td></tr>`;}).join(''):`<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:16px">No sample employees in this role.</td></tr>`}</tbody></table></div>
+      <div style="font-size:11.5px;color:var(--muted-2);margin-top:10px">Required level is from the framework; current and gap are each person's own rating (anchored on ${a.toLowerCase()}), not an estimate. Click a person to open their full gap profile.</div>
     </div>
   </div>`;
 }
@@ -1485,21 +1540,11 @@ function vDashMatrix(ctx){
   const roleF=state.dashRole, lvlF=state.dashLevel;
   const deptF = gap ? (state.dept==='All departments'?'All':state.dept) : state.dashDept;
   const critF = gap ? state.crit : 'All';
-  let roles=Object.keys(SURVEY_ROLES);
-  if(roleF!=='All') roles=roles.filter(r=>r===roleF);
-  if(deptF!=='All'){ const deptRoles=new Set(EMPLOYEES.filter(e=>e.dept===deptF).map(e=>e.role)); roles=roles.filter(r=>deptRoles.has(r)); }
-  if(lvlF!=='All'){ const lvlRoles=new Set(EMPLOYEES.filter(e=>e.lvl===lvlF).map(e=>e.role)); roles=roles.filter(r=>lvlRoles.has(r)); }
-  const reqFor=(r,sk)=>{ const hit=(SURVEY_ROLES[r]||{skills:[]}).skills.find(x=>x[0]===sk); return hit?hit[1]:null; };
-  const gapFor=(r,sk)=>{ const req=reqFor(r,sk); if(req==null) return null; const cur=Math.max(1,+(req-(0.6+(hashf(r+sk)%80)/100)).toFixed(1)); return +(req-cur).toFixed(1); };
   const skillDom=sk=>{ for(const d in FW){ if(FW[d].some(x=>x[0]===sk)) return d; } return ''; };
-  const skillSet=new Map();
-  roles.forEach(r=>{ (SURVEY_ROLES[r]||{skills:[]}).skills.forEach(([nm,req])=>{ if(!skillSet.has(nm)) skillSet.set(nm,req); }); });
-  let skills=[...skillSet.keys()];
-  if(critF!=='All') skills=skills.filter(sk=>skillCrit(sk,skillDom(sk))===critF);
   const deptOpts=["All",...DEPTS]; const roleOpts=["All",...Object.keys(SURVEY_ROLES)]; const lvlOpts=["All",...[...new Set(EMPLOYEES.map(e=>e.lvl))].sort()];
   const deptSet = gap ? "setF('dept',this.value)" : "setF('dashDept',this.value)";
   const deptSel = gap ? (state.dept==='All departments'?'All departments':state.dept) : (deptF==='All'?'All departments':deptF);
-  return `<div class="card"><div class="cardhead"><h3>Skill matrix — role × skill</h3><span class="chip">${mode==='required'?'required level':'gap (required − current)'}</span></div>
+  const filtHTML=`
     <div class="mfilt">
       <div class="seg"><button class="${mode==='required'?'on':''}" onclick="setF('dashMx','required')">Required level</button><button class="${mode==='gap'?'on':''}" onclick="setF('dashMx','gap')">Skill gap</button></div>
       <span style="width:1px;height:22px;background:var(--line);margin:0 4px"></span>
@@ -1508,10 +1553,62 @@ function vDashMatrix(ctx){
       <select onchange="setF('dashLevel',this.value)">${lvlOpts.map(o=>`<option${o===lvlF?' selected':''}>${o==='All'?'All levels':o+(levelLabel(o)!==o?' · '+levelLabel(o):'')}</option>`).join('')}</select>
       ${gap?`<select onchange="setF('crit',this.value)">${["All","C1","C2","C3","C4"].map(o=>`<option${o===critF?' selected':''}>${o==='All'?'All criticality':o}</option>`).join('')}</select>
       <select onchange="if(this.value)openEmpByName(this.value)"><option value="">Look up an employee…</option>${EMPLOYEES.map(em=>`<option value="${em.name}">${em.name} · ${em.dept}</option>`).join('')}</select>`:''}
-    </div>
+    </div>`;
+
+  if(gap && mode==='gap'){
+    // Required level is a role/framework constant; the gap is personal (required − that person's manager rating).
+    // So the gap view breaks out into employees — one row per person, name and role leading, then the matrix.
+    let emps=EMPLOYEES.slice();
+    if(roleF!=='All') emps=emps.filter(e=>e.role===roleF);
+    if(deptF!=='All') emps=emps.filter(e=>e.dept===deptF);
+    if(lvlF!=='All') emps=emps.filter(e=>e.lvl===lvlF);
+    emps.sort((a,b)=>a.role.localeCompare(b.role)||a.name.localeCompare(b.name));
+    const profiles=new Map(emps.map(e=>[e.name,empProfile(e)]));
+    const skillSet=new Map();
+    emps.forEach(e=>{ (SURVEY_ROLES[e.role]||{skills:[]}).skills.forEach(([nm,req])=>{ if(!skillSet.has(nm)) skillSet.set(nm,req); }); });
+    let skills=[...skillSet.keys()];
+    if(critF!=='All') skills=skills.filter(sk=>skillCrit(sk,skillDom(sk))===critF);
+    const itemFor=(emp,sk)=>{ const pr=profiles.get(emp.name); return pr.skills.find(x=>x.name===sk); };
+    const a=state.gapAnchor;
+    return `<div class="card"><div class="cardhead"><h3>Skill matrix — employee × skill</h3><span class="chip">gap (required − ${a.toLowerCase()})</span></div>
+    ${filtHTML}
+    <div class="matrix-wrap"><table class="smatrix">
+      <thead><tr><th class="rl">Employee</th><th class="rl">Role</th>${skills.map(sk=>`<th>${sk}</th>`).join('')}</tr></thead>
+      <tbody>${skills.length&&emps.length?emps.map(e=>`<tr><td class="rl" style="font-weight:600">${e.name}</td><td class="rl" style="font-weight:400;color:var(--muted)">${e.role}</td>${skills.map(sk=>{const it=itemFor(e,sk);if(!it)return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>';const cur=anchorVal(it.self,it.mgr,a);const g2=+(it.req-cur).toFixed(1);return `<td class="hc"><div style="background:${heatColor(g2)};cursor:pointer" onclick="openEmpByName('${e.name.replace(/'/g,"\\'")}')" title="${sk} · required ${it.req.toFixed(1)} · ${a.toLowerCase()} ${cur.toFixed(1)}">${g2.toFixed(1)}</div></td>`;}).join('')}</tr>`).join(''):`<tr><td colspan="${skills.length+2}" style="text-align:center;color:var(--muted);padding:24px">No employees match these filters.</td></tr>`}</tbody>
+    </table></div>
+    <div style="font-size:11px;color:var(--muted-2);margin-top:8px">Cell = gap for that person (required level from the framework − their current level, anchored on <b>${a.toLowerCase()}</b> — change the anchor on the Perception tab); darker means a bigger gap. Blank = not required by that person's role. Click a cell to open that person's full gap profile.</div>
+  </div>`;
+  }
+
+  let roles=Object.keys(SURVEY_ROLES);
+  if(roleF!=='All') roles=roles.filter(r=>r===roleF);
+  if(deptF!=='All'){ const deptRoles=new Set(EMPLOYEES.filter(e=>e.dept===deptF).map(e=>e.role)); roles=roles.filter(r=>deptRoles.has(r)); }
+  if(lvlF!=='All'){ const lvlRoles=new Set(EMPLOYEES.filter(e=>e.lvl===lvlF).map(e=>e.role)); roles=roles.filter(r=>lvlRoles.has(r)); }
+  const reqFor=(r,sk)=>{ const hit=(SURVEY_ROLES[r]||{skills:[]}).skills.find(x=>x[0]===sk); return hit?hit[1]:null; };
+  // Overview-only aggregate (no employee picker here): the average of each matching employee's real
+  // gap (required − manager rating), not a fabricated per-role number. Switch to Gap Analysis for the
+  // person-by-person breakdown.
+  const roleGapFor=(r,sk)=>{
+    let es=EMPLOYEES.filter(e=>e.role===r);
+    if(deptF!=='All') es=es.filter(e=>e.dept===deptF);
+    if(lvlF!=='All') es=es.filter(e=>e.lvl===lvlF);
+    const a=state.gapAnchor||'Manager';
+    const vals=es.map(e=>{ const it=empProfile(e).skills.find(x=>x.name===sk); return it?+(it.req-anchorVal(it.self,it.mgr,a)).toFixed(1):null; }).filter(v=>v!=null);
+    return vals.length?+(vals.reduce((s,v)=>s+v,0)/vals.length).toFixed(1):null;
+  };
+  const skillSet=new Map();
+  roles.forEach(r=>{ (SURVEY_ROLES[r]||{skills:[]}).skills.forEach(([nm,req])=>{ if(!skillSet.has(nm)) skillSet.set(nm,req); }); });
+  let skills=[...skillSet.keys()];
+  if(critF!=='All') skills=skills.filter(sk=>skillCrit(sk,skillDom(sk))===critF);
+  return `<div class="card"><div class="cardhead"><h3>Skill matrix — role × skill</h3><span class="chip">${mode==='required'?'required level':'avg. gap per role'}</span></div>
+    ${filtHTML}
     <div class="matrix-wrap"><table class="smatrix"><thead><tr><th class="rl">Skill</th>${roles.map(r=>`<th>${r}</th>`).join('')}</tr></thead>
-    <tbody>${skills.length&&roles.length?skills.map(sk=>`<tr><td class="rl">${sk}</td>${roles.map(r=>{const req=reqFor(r,sk);if(req==null)return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>';if(mode==='required'){return `<td class="hc"><div style="background:${['#dfe8e3','#a9cbb8','#5e9a7a','#2f6d52'][req-1]||'#2f6d52'};cursor:pointer" onclick="openMxCell('skill','${r.replace(/'/g,"\\'")}','${sk.replace(/'/g,"\\'")}')">${req}</div></td>`;}const g=gapFor(r,sk);return `<td class="hc"><div style="background:${heatColor(g)};cursor:pointer" onclick="openMxCell('skill','${r.replace(/'/g,"\\'")}','${sk.replace(/'/g,"\\'")}')">${g.toFixed(1)}</div></td>`;}).join('')}</tr>`).join(''):`<tr><td colspan="${roles.length+1}" style="text-align:center;color:var(--muted);padding:24px">No skills match these filters.</td></tr>`}</tbody></table></div>${vMxCellDetail()}
-    <div style="font-size:11px;color:var(--muted-2);margin-top:8px">${mode==='required'?'Cell = required proficiency level (L1–L4) for that role. Blank = skill not required by the role.':'Cell = gap (required − current); darker means a bigger gap.'} Filter by role, department, level${gap?', criticality or look up an individual':''}.</div>
+    <tbody>${skills.length&&roles.length?skills.map(sk=>`<tr><td class="rl">${sk}</td>${roles.map(r=>{
+      if(mode==='required'){ const req=reqFor(r,sk); if(req==null)return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>'; return `<td class="hc"><div style="background:${['#dfe8e3','#a9cbb8','#5e9a7a','#2f6d52'][req-1]||'#2f6d52'};cursor:pointer" onclick="openMxCell('skill','${r.replace(/'/g,"\\'")}','${sk.replace(/'/g,"\\'")}')">${req}</div></td>`; }
+      const g=roleGapFor(r,sk); if(g==null) return '<td class="hc"><div style="background:#f4f6f3;color:var(--muted-2)">·</div></td>';
+      return `<td class="hc"><div style="background:${heatColor(g)}">${g.toFixed(1)}</div></td>`;
+    }).join('')}</tr>`).join(''):`<tr><td colspan="${roles.length+1}" style="text-align:center;color:var(--muted);padding:24px">No skills match these filters.</td></tr>`}</tbody></table></div>${mode==='required'?vMxCellDetail():''}
+    <div style="font-size:11px;color:var(--muted-2);margin-top:8px">${mode==='required'?'Cell = required proficiency level (L1–L4) for that role — the same for everyone holding it.':'Cell = the average real gap (required − manager rating) across the sample employees in that role; darker means a bigger average gap.'} Open Gap Analysis for the person-by-person view.</div>
   </div>`;
 }
 
@@ -1563,9 +1660,9 @@ function vGapProficiency(){
 function vGapCompetency(){
   const a=state.gapAnchor;
   const af=a==='Average'?0.8:1;
-  const selDepts=DEPTS.filter(d=>(state.dept==="All departments"||d===state.dept)&&(state.gapBU==="All business units"||BU_OF[d]===state.gapBU));
+  const selDepts=DEPTS_LEGACY.filter(d=>(state.dept==="All departments"||d===state.dept)&&(state.gapBU==="All business units"||BU_OF[d]===state.gapBU));
   const scoped=state.dept!=="All departments"||state.gapBU!=="All business units";
-  const all=COMP_GAP.map((r,i)=>{
+  const all=COMP_GAP_LEGACY.map((r,i)=>{
     let gap;
     if(scoped){ const vals=selDepts.map(d=>COMP_HEAT[d][i]); gap=vals.length?+((vals.reduce((s,v)=>s+v,0)/vals.length)*af).toFixed(1):0; }
     else { const cur=anchorVal(r.self,r.mgr,a); gap=+(r.req-cur).toFixed(1); }
@@ -1914,7 +2011,7 @@ function vTNA(){
     </div>
     ${Object.entries(FW).map(([d,arr])=>bar(d,arr.length,Math.max(...Object.values(FW).map(a=>a.length)),'var(--brass)')).join('')}`);
 
-  const heatRows=DEPTS.slice(0,6);
+  const heatRows=DEPTS_LEGACY.slice(0,6);
   const s7=sec(7,"Current Capability Landscape","Process Safety and Engineering carry the deepest gaps; focus groups flag some as tooling, not skill.",`
     <h4 style="font-family:'Fraunces',serif;font-size:15px;margin:2px 0 8px">Gap heatmap — department × domain</h4>
     <div class="rheat" style="grid-template-columns:120px repeat(${DOMAINS.length},1fr)">
@@ -1940,13 +2037,13 @@ function vTNA(){
     </div>`);
 
   // A5 — three differentiator sections as full sections
-  const compRows=COMP_GAP.map(c=>({...c,gap:+(c.req-c.mgr).toFixed(1)})).sort((a,b)=>b.gap-a.gap);
+  const compRows=COMP_GAP_LEGACY.map(c=>({...c,gap:+(c.req-c.mgr).toFixed(1)})).sort((a,b)=>b.gap-a.gap);
   const sCompGap=sec(21,"Competency Gap Analysis","Behavioural competency gaps, given equal billing with skills.",`
     <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">Required competency level minus the rated (manager-anchored) level, across the client's competency framework.</p>
     <table class="rtable"><thead><tr><th>Competency</th><th>Required</th><th>Current</th><th>Gap</th><th>Criticality</th><th>People</th></tr></thead><tbody>
     ${compRows.map(c=>`<tr><td><b>${c.c}</b></td><td>${lvlName(c.req)} (L${c.req})</td><td>${c.mgr.toFixed(1)}</td><td style="font-weight:700;color:${heatColor(c.gap)}">${c.gap.toFixed(1)}</td><td><span class="crit" ${c.crit!=='C1'?'style="background:#eef1ee;border-color:#dde3de;color:#5c6b64"':''}>${c.crit}</span></td><td>${c.head}</td></tr>`).join('')}
     </tbody></table>`);
-  const percRows=COMP_GAP.map(c=>({c:c.c,delta:+(c.self-c.mgr).toFixed(1)})).concat(GAP_ROWS.filter(g=>g.self!=null).map(g=>({c:g.skill,delta:+(g.self-g.cur).toFixed(1)}))).filter(x=>Math.abs(x.delta)>=0.2).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,8);
+  const percRows=COMP_GAP_LEGACY.map(c=>({c:c.c,delta:+(c.self-c.mgr).toFixed(1)})).concat(GAP_ROWS.filter(g=>g.self!=null).map(g=>({c:g.skill,delta:+(g.self-g.cur).toFixed(1)}))).filter(x=>Math.abs(x.delta)>=0.2).sort((a,b)=>Math.abs(b.delta)-Math.abs(a.delta)).slice(0,8);
   const sPerc=sec(22,"Perception Gap","Where self-ratings diverge from manager ratings — a calibration signal only a two-source survey can produce.",`
     <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px">A positive delta means employees rate themselves above their managers (over-confidence); a large divergence is itself a finding. 27% of employees rated above their manager overall.</p>
     <table class="rtable"><thead><tr><th>Item</th><th>Self vs manager (delta)</th><th>Read</th></tr></thead><tbody>
@@ -2539,8 +2636,21 @@ function vFGDCapture(g){
     ${state.fgdExtract.length?`<div class="card pad0" style="border:1px solid var(--line);margin-top:14px">
       <div style="padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between"><span style="font-weight:600;font-size:13px">${state.fgdExtract.length} draft observations extracted</span><button class="expandbtn" onclick="acceptAllExtract()">Accept all ✓</button></div>
       <table><thead><tr><th>Skill / competency</th><th>Direction</th><th>Root cause</th><th>Severity</th><th>Note</th><th></th></tr></thead>
-      <tbody>${state.fgdExtract.map((d,i)=>`<tr style="background:var(--pine-050)"><td style="font-weight:600">${d.skill}</td><td><span class="pill">${d.dir}</span></td><td style="font-size:12.5px;color:var(--muted)">${d.cause}</td><td>${d.sev}</td><td style="color:#33403a;font-size:12.5px">${d.note}</td><td style="white-space:nowrap"><button class="expandbtn" onclick="acceptExtract(${i})">Accept</button> <button class="expandbtn" style="color:var(--g-hi)" onclick="discardExtract(${i})">Discard</button></td></tr>`).join('')}</tbody></table>
-      <div style="padding:10px 16px;font-size:11.5px;color:var(--muted-2)">Each accepted draft becomes a captured observation below, mapped to its skill/competency and stamped with this group. AI is a draft — you confirm each one.</div>
+      <tbody>${state.fgdExtract.map((d,i)=>{
+        const inp='font-family:inherit;font-size:12px;padding:5px 7px;border:1px solid var(--line);border-radius:6px;outline:0;background:#fff;width:100%;';
+        if(state.fgdExtractEditing===i){
+          return `<tr style="background:var(--brass-050)">
+            <td><select id="fx-skill-${i}" style="${inp}cursor:pointer">${OBS_SKILLS.map(s=>`<option${s===d.skill?' selected':''}>${s}</option>`).join('')}</select></td>
+            <td><select id="fx-dir-${i}" style="${inp}cursor:pointer">${["Gap","Strength","Emerging need"].map(o=>`<option${o===d.dir?' selected':''}>${o}</option>`).join('')}</select></td>
+            <td><select id="fx-cause-${i}" style="${inp}cursor:pointer">${["Skill / knowledge","Tooling","Process","Staffing / capacity","Leadership / culture","External"].map(o=>`<option${o===d.cause?' selected':''}>${o}</option>`).join('')}</select></td>
+            <td><select id="fx-sev-${i}" style="${inp}cursor:pointer">${["High","Medium","Low"].map(o=>`<option${o===d.sev?' selected':''}>${o}</option>`).join('')}</select></td>
+            <td><input id="fx-note-${i}" value="${(d.note||'').replace(/"/g,'&quot;')}" style="${inp}"></td>
+            <td style="white-space:nowrap"><button class="expandbtn" onclick="saveExtractEdit(${i})">Save</button> <button class="expandbtn" style="color:var(--muted)" onclick="cancelExtractEdit()">Cancel</button></td>
+          </tr>`;
+        }
+        return `<tr style="background:var(--pine-050)"><td style="font-weight:600">${d.skill}</td><td><span class="pill">${d.dir}</span></td><td style="font-size:12.5px;color:var(--muted)">${d.cause}</td><td>${d.sev}</td><td style="color:#33403a;font-size:12.5px">${d.note}</td><td style="white-space:nowrap"><button class="expandbtn" onclick="acceptExtract(${i})">Accept</button> <button class="expandbtn" style="color:var(--brass)" onclick="setF('fgdExtractEditing',${i})">Modify</button> <button class="expandbtn" style="color:var(--g-hi)" onclick="discardExtract(${i})">Discard</button></td></tr>`;
+      }).join('')}</tbody></table>
+      <div style="padding:10px 16px;font-size:11.5px;color:var(--muted-2)">Each accepted draft becomes a captured observation below, mapped to its skill/competency and stamped with this group. AI is a draft — you confirm each one; Modify lets you correct a field before it's captured.</div>
     </div>`:''}
   </div>
 
@@ -2686,15 +2796,26 @@ function vFGDThemes(){
   <div class="chipbar">${chips.map(c=>`<span class="fchip ${c===f?'on':''}" onclick="setF('fgdFilter','${c}')">${c}${c!=="All"?` · ${FGD_THEMES.filter(t=>t.dir===c).length}`:''}</span>`).join('')}</div>
   ${themes.map(t=>{
     const src=OBS.filter(o=>o.key===t.key); const grps=[...new Set(src.map(o=>o.group))];
+    const editing=state.themeEditing===t.key;
+    const inp='font-family:inherit;font-size:12px;padding:6px 8px;border:1px solid var(--line);border-radius:7px;outline:0;background:#fff;cursor:pointer;';
     return `
     <div class="theme">
-      <div class="th-top"><span class="tag ${DIRCLS[t.dir]}">${t.dir}</span><span class="th-nm">${t.nm}</span></div>
+      <div class="th-top"><span class="tag ${DIRCLS[t.dir]}">${t.dir}</span><span class="th-nm">${t.nm}</span>${t.reclassified?'<span class="customtag">reclassified</span>':''}<button class="expandbtn" style="margin-left:auto" onclick="${editing?'cancelThemeReclass()':`setF('themeEditing','${t.key}')`}">${editing?'Cancel':'Reclassify'}</button></div>
       <div class="th-meta">
         <span>Skill: <b style="color:var(--ink)">${t.skill==='net-new'?'net-new (routed to framework)':t.skill}</b></span>
         <span class="rootcause">Root cause: ${t.cause}</span>
         <span class="rootcause">Severity: ${t.sev}</span>
         <span>${t.dept}</span>
       </div>
+      ${editing?`<div style="margin-top:10px;padding:12px 14px;background:var(--brass-050);border:1px solid #e8d6ad;border-radius:9px">
+        <div style="font-size:11.5px;font-weight:600;color:#795618;margin-bottom:9px">Reclassify this theme — a human override on the facilitator's original tagging. Logged either way.</div>
+        <div style="display:grid;grid-template-columns:1fr 1.3fr 0.8fr;gap:8px;margin-bottom:9px">
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:3px">Direction</div><select id="th-dir-${t.key}" style="${inp}width:100%">${["Corroborates","Contradicts","Extends"].map(o=>`<option${o===t.dir?' selected':''}>${o}</option>`).join('')}</select></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:3px">Root cause</div><select id="th-cause-${t.key}" style="${inp}width:100%">${["Skill / knowledge","Tooling","Process","Staffing / capacity","Leadership / culture","External"].map(o=>`<option${o===t.cause?' selected':''}>${o}</option>`).join('')}</select></div>
+          <div><div style="font-size:10px;color:var(--muted);font-weight:600;margin-bottom:3px">Severity</div><select id="th-sev-${t.key}" style="${inp}width:100%">${["High","Medium","Low"].map(o=>`<option${o===t.sev?' selected':''}>${o}</option>`).join('')}</select></div>
+        </div>
+        <div style="display:flex;justify-content:flex-end"><button class="btn" style="padding:7px 14px" onclick="saveThemeReclass('${t.key}')">Save reclassification</button></div>
+      </div>`:''}
       <div style="font-size:12px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--line-2)">
         <b style="color:var(--pine)">Raised in:</b> ${grps.length?grps.map(g=>`Group ${g.slice(1)}`).join(', ')+` · ${src.length} observation${src.length>1?'s':''}`:'—'}
       </div>
@@ -3144,6 +3265,241 @@ function vImport(){
   if(state.impSource==='cf') return vImpCF();
   return vImpHub();
 }
+/* ================= REAL FILE IMPORT ENGINE (SheetJS-based) ================= */
+function readWorkbookFromFile(file, cb){
+  const reader=new FileReader();
+  reader.onload=e=>{ try{ const wb=XLSX.read(e.target.result,{type:'array'}); cb(null,wb); }catch(err){ cb(err); } };
+  reader.onerror=()=>cb(new Error('Could not read file'));
+  reader.readAsArrayBuffer(file);
+}
+// Scans a sheet (as array-of-arrays) for the row that looks like a header row —
+// the first row containing the given anchor text in any cell — then returns
+// {headers, rows} as plain objects keyed by header text. Skips title/note rows
+// above it, same as a person would when eyeballing the sheet.
+function sheetToObjects(ws, anchor){
+  if(!ws) return {headers:[],rows:[]};
+  const aoa=XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false,defval:''});
+  let hIdx=-1;
+  for(let i=0;i<aoa.length;i++){ if(aoa[i].some(c=>String(c).trim().toLowerCase()===anchor.toLowerCase())){ hIdx=i; break; } }
+  if(hIdx===-1) return {headers:[],rows:[]};
+  const headers=aoa[hIdx].map(h=>String(h).trim());
+  const rows=aoa.slice(hIdx+1).filter(r=>r.some(c=>String(c).trim()!=='')).map(r=>{
+    const o={}; headers.forEach((h,i)=>{ if(h) o[h]=r[i]!=null?r[i]:''; }); return o;
+  });
+  return {headers,rows};
+}
+const EMP_FIELD_SYNONYMS={
+  "Employee ID":["employee id","emp id","emp no","id"],
+  "Full name":["full name","name","employee name"],
+  "Work email":["work email","email","email id"],
+  "Department":["department","dept"],
+  "Business Unit":["business unit","bu"],
+  "Job role / title":["job role / title","job role","job title","role","title","designation"],
+  "Job level / band":["job level / band","job level","level","band","grade"],
+  "Reporting manager":["reporting manager (name)","reporting manager","manager","reports to"],
+  "Location / Site":["location / site","location","site"],
+  "Team":["team"],
+  "Consent flag":["consent flag","consent"],
+};
+function guessField(header){
+  const h=String(header).trim().toLowerCase();
+  for(const [target,syns] of Object.entries(EMP_FIELD_SYNONYMS)){ if(syns.includes(h)) return target; }
+  return "— unmapped —";
+}
+function handleEmpFile(input){
+  const file=input.files&&input.files[0]; if(!file) return;
+  state.impFileState='parsing'; document.getElementById('scroll').innerHTML=renderMain();
+  readWorkbookFromFile(file,(err,wb)=>{
+    if(err){ state.impFileState='idle'; demoAction('Could not read that file — is it a valid .xlsx/.csv?'); document.getElementById('scroll').innerHTML=renderMain(); return; }
+    const sheetName=wb.SheetNames.find(n=>/employee/i.test(n))||wb.SheetNames[0];
+    const {headers,rows}=sheetToObjects(wb.Sheets[sheetName],"Employee ID");
+    state.impFileName=file.name;
+    state.impHeaders=headers;
+    state.impRawRows=rows;
+    state.impColMapReal=Object.fromEntries(headers.map(h=>[h,guessField(h)]));
+    state.impFileState='parsed';
+    document.getElementById('scroll').innerHTML=renderMain();
+  });
+}
+function setEmpColMap(header,target){ state.impColMapReal={...state.impColMapReal,[header]:target}; document.getElementById('scroll').innerHTML=renderMain(); }
+function computeImpPreview(){
+  const map=state.impColMapReal;
+  const find=(row,target)=>{ const h=Object.keys(map).find(k=>map[k]===target); return h?String(row[h]||'').trim():''; };
+  const issues=[]; let clean=0;
+  state.impRawRows.forEach((row,i)=>{
+    const missing=["Employee ID","Work email","Department","Job role / title","Job level / band"].filter(f=>!find(row,f));
+    if(missing.length) issues.push({row:i+2,missing}); else clean++;
+  });
+  return {total:state.impRawRows.length,clean,issues};
+}
+function applyRealImport(){
+  const map=state.impColMapReal;
+  const find=(row,target)=>{ const h=Object.keys(map).find(k=>map[k]===target); return h?String(row[h]||'').trim():''; };
+  const issues=[]; const employees=[];
+  state.impRawRows.forEach((row,i)=>{
+    const rec={
+      id:find(row,"Employee ID"), name:find(row,"Full name"), email:find(row,"Work email"),
+      dept:find(row,"Department"), bu:find(row,"Business Unit"), role:find(row,"Job role / title"),
+      lvl:find(row,"Job level / band"), mgr:find(row,"Reporting manager"), site:find(row,"Location / Site"),
+      team:find(row,"Team"), consent:find(row,"Consent flag"),
+    };
+    if(!rec.id||!rec.email||!rec.dept||!rec.role||!rec.lvl) issues.push({row:i+2,rec});
+    employees.push(rec);
+  });
+  state.impRowIssues=issues;
+  EMPLOYEES.length=0;
+  employees.forEach(e=>{ if(e.id&&e.name&&e.role) EMPLOYEES.push({name:e.name,role:e.role,dept:e.dept||'—',lvl:e.lvl||'L2',mgr:e.mgr||''}); });
+  DEPTS.length=0; [...new Set(EMPLOYEES.map(e=>e.dept))].forEach(d=>DEPTS.push(d));
+  state.impApplied=true; state.impStep=4;
+  logEvent('Data Import',`Applied Employee Master — ${employees.length} rows from ${state.impFileName}`);
+  document.getElementById('scroll').innerHTML=renderMain();
+}
+function handleJdFile(input){
+  const file=input.files&&input.files[0]; if(!file) return;
+  state.jdState='parsing'; document.getElementById('scroll').innerHTML=renderMain();
+  readWorkbookFromFile(file,(err,wb)=>{
+    if(err){ state.jdState='idle'; demoAction('Could not read that file.'); document.getElementById('scroll').innerHTML=renderMain(); return; }
+    const summarySheet=wb.SheetNames.find(n=>/summary/i.test(n));
+    const skillSheet=wb.SheetNames.find(n=>/role.?skill/i.test(n));
+    const compSheet=wb.SheetNames.find(n=>/role.?comp/i.test(n));
+    const {rows:roleRows}=sheetToObjects(wb.Sheets[summarySheet],"Role ID");
+    const {rows:skillRows}=sheetToObjects(wb.Sheets[skillSheet],"Role ID");
+    const {rows:compRows}=sheetToObjects(wb.Sheets[compSheet],"Role ID");
+    state.jdFileName=file.name;
+    state.jdRaw={roles:roleRows,roleSkills:skillRows,roleComps:compRows};
+    state.jdState='uploaded'; state.jdStep=2;
+    document.getElementById('scroll').innerHTML=renderMain();
+  });
+}
+function jdApplyReal(){
+  state.jdState='done';
+  logEvent('Data Import',`Handed off Job Descriptions — ${state.jdRaw.roles.length} roles from ${state.jdFileName}`);
+  document.getElementById('scroll').innerHTML=renderMain();
+}
+function handleCfFile(input){
+  const file=input.files&&input.files[0]; if(!file) return;
+  state.cfState='parsing'; document.getElementById('scroll').innerHTML=renderMain();
+  readWorkbookFromFile(file,(err,wb)=>{
+    if(err){ state.cfState='idle'; demoAction('Could not read that file.'); document.getElementById('scroll').innerHTML=renderMain(); return; }
+    const taxSheet=wb.SheetNames.find(n=>/taxonomy/i.test(n));
+    const compSheet=wb.SheetNames.find(n=>/dictionary/i.test(n));
+    const {rows:domainRows}=sheetToObjects(wb.Sheets[taxSheet],"Domain");
+    const {rows:compRows}=sheetToObjects(wb.Sheets[compSheet],"Competency");
+    state.cfFileName=file.name;
+    state.cfRaw={domains:domainRows,competencies:compRows};
+    state.cfState='uploaded'; state.cfStep=2;
+    document.getElementById('scroll').innerHTML=renderMain();
+  });
+}
+function cfApplyReal(){
+  state.cfState='done';
+  logEvent('Data Import',`Applied Skills & Competency Framework — ${state.cfRaw.competencies.length} competencies from ${state.cfFileName}`);
+  document.getElementById('scroll').innerHTML=renderMain();
+}
+// Joins the three real uploads into the live Framework data model (FW, SURVEY_ROLES,
+// COMPETENCIES, DEPT_ROLES, ROLE_LEVEL, COMP_GAP, COMP_REQ, DOM_KA, DOM_CRIT) — the
+// same globals every Framework/Gap view already reads, so nothing downstream needs
+// to change to pick this up.
+function buildFrameworkFromImports(){
+  if(!state.jdRaw||!state.cfRaw) return false;
+  const {roles,roleSkills,roleComps}=state.jdRaw;
+  const {domains,competencies}=state.cfRaw;
+
+  // Skill -> domain lookup from the taxonomy file
+  const skillDom={}; domains.forEach(d=>{ skillDom[String(d["Skill"]).trim()]=String(d["Domain"]).trim(); });
+  const domainDefs={}; domains.forEach(d=>{ domainDefs[String(d["Domain"]).trim()]=String(d["Domain Definition"]||'').trim(); });
+
+  // Role -> department / level, from the JD summary
+  const roleDept={}, roleLevel={};
+  roles.forEach(r=>{ roleDept[String(r["Job Title"]).trim()]=String(r["Department"]).trim(); roleLevel[String(r["Job Title"]).trim()]=String(r["Level"]).trim(); });
+
+  // Real headcount per role, from the just-imported Employee Master (falls back to 1 if not yet imported)
+  const headByRole={}; EMPLOYEES.forEach(e=>{ headByRole[e.role]=(headByRole[e.role]||0)+1; });
+
+  // FW: domain -> [[skill, maxRequiredLevel, headcount], ...]
+  const skillMax={}, skillHead={};
+  roleSkills.forEach(r=>{
+    const sk=String(r["Skill"]).trim(), lvl=+r["Required Level"]||1, role=String(r["Job Title"]).trim();
+    skillMax[sk]=Math.max(skillMax[sk]||0,lvl);
+    skillHead[sk]=(skillHead[sk]||0)+(headByRole[role]||0);
+  });
+  const newFW={};
+  Object.keys(skillMax).forEach(sk=>{
+    const dom=skillDom[sk]||'Uncategorised';
+    (newFW[dom]=newFW[dom]||[]).push([sk,skillMax[sk],skillHead[sk]||0]);
+  });
+  Object.keys(newFW).forEach(d=>replaceArr(FW[d]||(FW[d]=[]),newFW[d]));
+  Object.keys(FW).forEach(d=>{ if(!newFW[d]) delete FW[d]; });
+
+  // Competencies: name list + org-wide required level = max across roles that need it
+  const compMax={}, compCrit={};
+  roleComps.forEach(r=>{
+    const c=String(r["Competency"]).trim(), lvl=+r["Required Level"]||1;
+    compMax[c]=Math.max(compMax[c]||0,lvl);
+  });
+  const compDef={}; competencies.forEach(c=>{ compDef[String(c["Competency"]).trim()]=String(c["Definition"]||'').trim(); });
+  const newComps=Object.keys(compMax);
+  const newCompGap=newComps.map(c=>({c,req:compMax[c],crit: compMax[c]>=4?'C1':compMax[c]>=3?'C2':compMax[c]>=2?'C3':'C4'}));
+
+  replaceArr(COMPETENCIES,newComps);
+  replaceArr(COMP_GAP,newCompGap);
+  replaceObj(COMP_REQ,Object.fromEntries(newCompGap.map(x=>[x.c,x.req])));
+  const newStatements={}; newComps.forEach(c=>{ newStatements[c]=[compDef[c]||'Definition not provided in the uploaded framework.','','' ].filter(Boolean); });
+  replaceObj(COMP_STATEMENTS,newStatements);
+
+  // SURVEY_ROLES: role -> {skills:[[name,level]], comps:[name,...]}
+  const newSurveyRoles={};
+  roles.forEach(r=>{
+    const title=String(r["Job Title"]).trim();
+    newSurveyRoles[title]={skills:[],comps:[]};
+  });
+  roleSkills.forEach(r=>{
+    const role=String(r["Job Title"]).trim(), sk=String(r["Skill"]).trim(), lvl=+r["Required Level"]||1;
+    if(newSurveyRoles[role]) newSurveyRoles[role].skills.push([sk,lvl]);
+  });
+  roleComps.forEach(r=>{
+    const role=String(r["Job Title"]).trim(), c=String(r["Competency"]).trim();
+    if(newSurveyRoles[role]) newSurveyRoles[role].comps.push(c);
+  });
+  replaceObj(SURVEY_ROLES,newSurveyRoles);
+
+  // DEPT_ROLES / ROLE_LEVEL, and domain metadata
+  const newDeptRoles={};
+  Object.entries(roleDept).forEach(([role,dept])=>{ (newDeptRoles[dept]=newDeptRoles[dept]||[]).push(role); });
+  replaceObj(DEPT_ROLES,newDeptRoles);
+  replaceObj(ROLE_LEVEL,roleLevel);
+  replaceObj(DOM_KA,{});
+  const newDomCrit={}; Object.keys(newFW).forEach(d=>{ newDomCrit[d]='C2'; });
+  replaceObj(DOM_CRIT,newDomCrit);
+
+  // Fresh-build governance state — nothing has been flagged, amended or retired yet
+  FW_FLAGGED.length=0; FW_RESOLVED.length=0; FW_AMEND.length=0;
+  FW_UNFILED.length=0; FW_MANUAL.clear(); FW_MANUAL_COMP.clear(); FW_RETIRED.length=0;
+  FW_VER='v1 (draft)';
+  FW_VERSIONS.length=0; FW_VERSIONS.push({v:'v1 (draft)',date:new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}),by:'Data Import',note:`Built from ${roles.length} uploaded job descriptions and the uploaded competency framework`,cur:true});
+  ORG.fw='v1 (draft)'; ORG.pop=EMPLOYEES.length||ORG.pop;
+  state.fwLocked=false;
+  const firstDomain=Object.keys(FW)[0]; if(firstDomain) state.fwDomain=firstDomain;
+  const firstRole=Object.keys(SURVEY_ROLES)[0]; if(firstRole) state.fwRole=firstRole;
+  const firstDept=Object.keys(DEPT_ROLES)[0]; if(firstDept) state.fwDept=firstDept;
+  const firstLevel=[...new Set(Object.values(ROLE_LEVEL))].sort()[0]; if(firstLevel) state.fwLevel=firstLevel;
+  state.fwBuilt=true;
+  logEvent('Framework','Built the framework from the three uploaded sources');
+  return true;
+}
+function replaceArr(arr,items){ arr.length=0; items.forEach(x=>arr.push(x)); }
+function replaceObj(obj,items){ Object.keys(obj).forEach(k=>delete obj[k]); Object.assign(obj,items); }
+function goToFramework(){
+  const empDone=state.impApplied, jdDone=state.jdState==='done', cfDone=state.cfState==='done';
+  if(empDone&&jdDone&&cfDone&&!state.fwBuilt) buildFrameworkFromImports();
+  nav('framework');
+}
+window.handleEmpFile=handleEmpFile; window.setEmpColMap=setEmpColMap; window.applyRealImport=applyRealImport;
+window.handleJdFile=handleJdFile; window.jdApplyReal=jdApplyReal;
+window.handleCfFile=handleCfFile; window.cfApplyReal=cfApplyReal;
+window.goToFramework=goToFramework;
+/* ================= END REAL FILE IMPORT ENGINE ================= */
+
 function vImpHub(){
   const empDone=state.impApplied, jdDone=state.jdState==='done', cfDone=state.cfState==='done';
   const ready=[empDone,jdDone,cfDone].filter(Boolean).length;
@@ -3159,13 +3515,13 @@ function vImpHub(){
   <div class="ph"><div><h1>Data import</h1><p>The single place all client data comes in. Each source is its own import job — open one to run its flow. People data feeds the analysis; job descriptions and the competency framework feed the framework.</p></div></div>
   <div class="complete" style="margin-bottom:18px"><span style="font-weight:700">${ready} of 3 sources ready</span><div class="compbar"><i style="width:${ready/3*100}%"></i></div><span>${ready===3?'All client inputs are in — ready to build the framework and run the cycle.':'Import each source to proceed.'}</span></div>
   <div style="display:grid;gap:12px">
-    ${card('employee','upload','Employee master','1,200 employees · Excel / HRIS · tabular','Survey population, gaps, plans',empDone,!empDone&&Object.keys(state.impResolved).length>0)}
-    ${card('jd','file','Job Descriptions','214 roles · one JD per role · Excel + PDF','Framework — skills',jdDone,state.jdStep>1&&!jdDone)}
-    ${card('cf','layers','Competency framework','8 org-wide competencies · 3 statements each · Excel','Framework — competencies',cfDone,state.cfStep>1&&!cfDone)}
+    ${card('employee','upload','Employee master',(state.impApplied?EMPLOYEES.length.toLocaleString()+' employees imported':'Upload the employee list')+' · Excel / HRIS · tabular','Survey population, gaps, plans',empDone,!empDone&&Object.keys(state.impResolved).length>0)}
+    ${card('jd','file','Job Descriptions',(state.jdRaw?state.jdRaw.roles.length+' roles parsed':'Upload one workbook, all roles')+' · Excel','Framework — skills',jdDone,state.jdStep>1&&!jdDone)}
+    ${card('cf','layers','Competency framework',(state.cfRaw?state.cfRaw.competencies.length+' competencies parsed':'Upload the taxonomy & dictionary')+' · Excel','Framework — competencies',cfDone,state.cfStep>1&&!cfDone)}
   </div>
   <div class="wizfoot" style="margin-top:18px">
     <span style="font-size:12.5px;color:var(--muted)">${ready===3?'All client inputs are in. The job descriptions and competency framework feed the Framework next.':(3-ready)+' source'+(3-ready>1?'s':'')+' still to import before you can proceed.'}</span>
-    <button class="btn" style="margin-left:auto" onclick="nav('framework')" ${ready<3?'disabled style="opacity:.5;cursor:not-allowed;margin-left:auto"':''}>Continue to Framework ›</button>
+    <button class="btn" style="margin-left:auto" onclick="goToFramework()" ${ready<3?'disabled style="opacity:.5;cursor:not-allowed;margin-left:auto"':''}>Continue to Framework ›</button>
   </div>`;
 }
 
@@ -3174,11 +3530,12 @@ function vImpEmployee(){
   const labels=["Method","Upload & map","Dry-run & resolve","Apply"];
   const stepper=`<div class="stepper">${labels.map((l,i)=>{const n=i+1;const cls=n===step?'on':n<step?'done':'';return `<div class="st ${cls}"><div class="sn" onclick="setImpStep(${n})" style="cursor:pointer">${n<step?'✓':n}</div><div class="sl">${l}</div></div>${i<labels.length-1?`<div class="rule ${n<step?'done':''}"></div>`:''}`;}).join('')}</div>`;
   const body=[vImpMethod,vImpMap,vImpDryRun,vImpApply][step-1]();
+  const canContinue = step!==1 || state.impFileState==='parsed';
   const foot = step<4
-    ? `<div class="wizfoot"><button class="btn ghost" onclick="${step>1?`setImpStep(${step-1})`:'closeSource()'}">‹ Back</button><button class="btn" style="margin-left:auto" onclick="setImpStep(${step+1})">Continue ›</button></div>`
+    ? `<div class="wizfoot"><button class="btn ghost" onclick="${step>1?`setImpStep(${step-1})`:'closeSource()'}">‹ Back</button><button class="btn" style="margin-left:auto" onclick="setImpStep(${step+1})" ${canContinue?'':'disabled style="opacity:.5;cursor:not-allowed;margin-left:auto"'}>Continue ›</button></div>`
     : `<div class="wizfoot"><button class="btn ghost" onclick="setImpStep(3)">‹ Back</button></div>`;
   return `
-  <div class="ph"><div><div style="font-size:12px;color:var(--brass);font-weight:700;margin-bottom:4px"><span style="cursor:pointer" onclick="closeSource()">‹ Data import</span></div><h1>Employee master</h1><p>1,200 employees, mapped to the fields your setup created, reviewed then applied. Nothing commits without review.</p></div></div>
+  <div class="ph"><div><div style="font-size:12px;color:var(--brass);font-weight:700;margin-bottom:4px"><span style="cursor:pointer" onclick="closeSource()">‹ Data import</span></div><h1>Employee master</h1><p>Upload your list, mapped to the fields your setup created, reviewed then applied. Nothing commits without review.</p></div></div>
   ${stepper}${body}${foot}`;
 }
 
@@ -3188,27 +3545,29 @@ function vImpJD(){
   const stepper=`<div class="stepper">${labels.map((l,i)=>{const n=i+1;const cls=(n===st&&!done)?'on':(n<st||done)?'done':'';return `<div class="st ${cls}"><div class="sn" onclick="setJdStep(${n})" style="cursor:pointer">${(n<st||done)?'✓':n}</div><div class="sl">${l}</div></div>${i<labels.length-1?`<div class="rule ${(n<st||done)?'done':''}"></div>`:''}`;}).join('')}</div>`;
   let body;
   if(st===1){ body=`<div class="card">
-    <div class="cardhead"><h3>Upload job descriptions</h3><span class="chip">Excel + PDF</span></div>
-    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">One JD per role. The engine extracts required skills and levels — no column mapping, these are documents.</p>
+    <div class="cardhead"><h3>Upload job descriptions</h3><span class="chip">Excel</span></div>
+    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">Role summaries plus the parsed required-skill and required-competency tables, per role.</p>
     <div style="border:2px dashed var(--line);border-radius:11px;padding:26px;text-align:center;background:var(--paper)">
-      <div style="font-weight:600;margin-bottom:4px">Drop the JD pack, or browse</div>
-      <div style="font-size:12.5px;color:var(--muted)">Excel index + PDF files · one per role</div>
-      <button class="btn ghost" style="margin-top:12px" onclick="jdParse()">${state.jdState==='parsing'?'Parsing…':'Browse files'}</button>
+      <div style="font-weight:600;margin-bottom:4px">Drop the JD workbook, or browse</div>
+      <div style="font-size:12.5px;color:var(--muted)">.xlsx · JD Summary + Role-Skill + Role-Competency sheets</div>
+      <input type="file" id="jd-file-input" accept=".xlsx,.xls" style="display:none" onchange="handleJdFile(this)">
+      <button class="btn ghost" style="margin-top:12px" onclick="document.getElementById('jd-file-input').click()">${state.jdState==='parsing'?'Parsing…':'Browse files'}</button>
     </div>
-    <div style="font-size:12.5px;color:var(--g-ok);font-weight:600;margin-top:10px">✓ 214 job descriptions detected</div>
+    ${state.jdRaw?`<div style="font-size:12.5px;color:var(--g-ok);font-weight:600;margin-top:10px">✓ ${state.jdRaw.roles.length} job descriptions detected in ${state.jdFileName}</div>`:''}
   </div>`; }
-  else { body=`<div class="card">
-    <div class="cardhead"><h3>Parse &amp; hand off to Framework</h3><span class="chip brass">AI extract</span></div>
+  else { const roleCount=state.jdRaw?state.jdRaw.roles.length:0, skillRows=state.jdRaw?state.jdRaw.roleSkills.length:0, distinctSkills=state.jdRaw?new Set(state.jdRaw.roleSkills.map(r=>r["Skill"])).size:0;
+    body=`<div class="card">
+    <div class="cardhead"><h3>Parse &amp; hand off to Framework</h3><span class="chip brass">real parse</span></div>
     <div class="grid" data-cols style="grid-template-columns:repeat(3,1fr);margin:6px 0 14px">
-      <div class="kpi"><div class="lab">JDs parsed</div><div class="val">214</div></div>
-      <div class="kpi"><div class="lab">Skills proposed</div><div class="val">96</div></div>
-      <div class="kpi"><div class="lab">Auto-confirmed</div><div class="val">88</div></div>
+      <div class="kpi"><div class="lab">JDs parsed</div><div class="val">${roleCount}</div></div>
+      <div class="kpi"><div class="lab">Skill requirements</div><div class="val">${skillRows}</div></div>
+      <div class="kpi"><div class="lab">Distinct skills</div><div class="val">${distinctSkills}</div></div>
     </div>
-    <p style="color:var(--muted);font-size:12.5px">Proposed skills go to the Framework, where flagged items are confirmed and the framework is locked. ${done?'<b style="color:var(--g-ok)">Handed off.</b>':''}</p>
-    <div style="display:flex;gap:8px;margin-top:12px">${done?`<button class="btn" onclick="nav('framework')">Open Framework ›</button>`:`<button class="btn" onclick="jdApply()">Confirm &amp; hand off</button>`}</div>
+    <p style="color:var(--muted);font-size:12.5px">Required skills and levels go to the Framework once every source is in. ${done?'<b style="color:var(--g-ok)">Handed off.</b>':''}</p>
+    <div style="display:flex;gap:8px;margin-top:12px">${done?`<button class="btn" onclick="goToFramework()">Open Framework ›</button>`:`<button class="btn" onclick="jdApplyReal()">Confirm &amp; hand off</button>`}</div>
   </div>`; }
-  const foot = st<2 ? `<div class="wizfoot"><button class="btn ghost" onclick="closeSource()">‹ Back to sources</button><button class="btn" style="margin-left:auto" onclick="setJdStep(2)">Continue ›</button></div>` : `<div class="wizfoot"><button class="btn ghost" onclick="setJdStep(1)">‹ Back</button><button class="btn ghost" style="margin-left:auto" onclick="closeSource()">Back to sources</button></div>`;
-  return `<div class="ph"><div><div style="font-size:12px;color:var(--brass);font-weight:700;margin-bottom:4px"><span style="cursor:pointer" onclick="closeSource()">‹ Data import</span></div><h1>Job Descriptions</h1><p>214 role JDs — uploaded, parsed into proposed skills, then handed to the Framework.</p></div></div>${stepper}${body}${foot}`;
+  const foot = st<2 ? `<div class="wizfoot"><button class="btn ghost" onclick="closeSource()">‹ Back to sources</button><button class="btn" style="margin-left:auto" onclick="setJdStep(2)" ${state.jdRaw?'':'disabled style="opacity:.5;cursor:not-allowed;margin-left:auto"'}>Continue ›</button></div>` : `<div class="wizfoot"><button class="btn ghost" onclick="setJdStep(1)">‹ Back</button><button class="btn ghost" style="margin-left:auto" onclick="closeSource()">Back to sources</button></div>`;
+  return `<div class="ph"><div><div style="font-size:12px;color:var(--brass);font-weight:700;margin-bottom:4px"><span style="cursor:pointer" onclick="closeSource()">‹ Data import</span></div><h1>Job Descriptions</h1><p>Uploaded, parsed into required skills and competencies, then handed to the Framework.</p></div></div>${stepper}${body}${foot}`;
 }
 
 function vImpCF(){
@@ -3218,23 +3577,25 @@ function vImpCF(){
   let body;
   if(st===1){ body=`<div class="card">
     <div class="cardhead"><h3>Upload competency framework</h3><span class="chip">Excel</span></div>
-    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">The client's org-wide competencies with their behavioural statements.</p>
+    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">The client's skills taxonomy (domain → skill) and org-wide competency dictionary.</p>
     <div style="border:2px dashed var(--line);border-radius:11px;padding:26px;text-align:center;background:var(--paper)">
-      <div style="font-weight:600;margin-bottom:4px">Drop the competency file, or browse</div>
-      <div style="font-size:12.5px;color:var(--muted)">Excel · competency, statement 1–3, required level</div>
-      <button class="btn ghost" style="margin-top:12px" onclick="cfParse()">${state.cfState==='parsing'?'Reading…':'Browse files'}</button>
+      <div style="font-weight:600;margin-bottom:4px">Drop the framework file, or browse</div>
+      <div style="font-size:12.5px;color:var(--muted)">.xlsx · Skills Taxonomy + Competency Dictionary sheets</div>
+      <input type="file" id="cf-file-input" accept=".xlsx,.xls" style="display:none" onchange="handleCfFile(this)">
+      <button class="btn ghost" style="margin-top:12px" onclick="document.getElementById('cf-file-input').click()">${state.cfState==='parsing'?'Reading…':'Browse files'}</button>
     </div>
-    <div style="font-size:12.5px;color:var(--g-ok);font-weight:600;margin-top:10px">✓ 8 competencies · 24 statements detected</div>
+    ${state.cfRaw?`<div style="font-size:12.5px;color:var(--g-ok);font-weight:600;margin-top:10px">✓ ${new Set(state.cfRaw.domains.map(d=>d["Domain"])).size} domains · ${state.cfRaw.domains.length} skills · ${state.cfRaw.competencies.length} competencies detected in ${state.cfFileName}</div>`:''}
   </div>`; }
-  else { body=`<div class="card">
-    <div class="cardhead"><h3>Validate structure</h3><span class="chip">8 competencies</span></div>
-    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">Each competency needs exactly three behavioural statements and a required level.</p>
-    <table class="rtable"><thead><tr><th>Competency</th><th>Statements</th><th>Required level</th><th>Status</th></tr></thead>
-    <tbody>${COMPETENCIES.map(c=>{const cg=COMP_GAP.find(x=>x.c===c)||{req:3};return `<tr><td style="font-weight:600">${c}</td><td>3 / 3</td><td>${LVL[cg.req]} (L${cg.req})</td><td><span style="color:var(--g-ok);font-weight:700;font-size:11.5px">✓ valid</span></td></tr>`;}).join('')}</tbody></table>
-    <div style="display:flex;gap:8px;margin-top:12px">${done?`<span class="livebadge">✓ Applied to framework</span><button class="btn ghost" onclick="nav('framework')">Open Framework ›</button>`:`<button class="btn" onclick="cfApply()">Apply to framework</button>`}</div>
+  else { const comps=state.cfRaw?state.cfRaw.competencies:[];
+    body=`<div class="card">
+    <div class="cardhead"><h3>Validate structure</h3><span class="chip">${comps.length} competencies</span></div>
+    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">Each competency needs a name and a definition; required level is set per role once Job Descriptions is applied too.</p>
+    <table class="rtable"><thead><tr><th>Competency</th><th>Definition</th><th>Status</th></tr></thead>
+    <tbody>${comps.map(c=>`<tr><td style="font-weight:600">${c["Competency"]}</td><td style="font-size:12px;color:var(--muted)">${String(c["Definition"]||'').slice(0,70)}${String(c["Definition"]||'').length>70?'…':''}</td><td><span style="color:${c["Definition"]?'var(--g-ok)':'var(--g-hi)'};font-weight:700;font-size:11.5px">${c["Definition"]?'✓ valid':'missing definition'}</span></td></tr>`).join('')}</tbody></table>
+    <div style="display:flex;gap:8px;margin-top:12px">${done?`<span class="livebadge">✓ Applied to framework</span><button class="btn ghost" onclick="goToFramework()">Open Framework ›</button>`:`<button class="btn" onclick="cfApplyReal()">Apply to framework</button>`}</div>
   </div>`; }
-  const foot = st<2 ? `<div class="wizfoot"><button class="btn ghost" onclick="closeSource()">‹ Back to sources</button><button class="btn" style="margin-left:auto" onclick="setCfStep(2)">Continue ›</button></div>` : `<div class="wizfoot"><button class="btn ghost" onclick="setCfStep(1)">‹ Back</button><button class="btn ghost" style="margin-left:auto" onclick="closeSource()">Back to sources</button></div>`;
-  return `<div class="ph"><div><div style="font-size:12px;color:var(--brass);font-weight:700;margin-bottom:4px"><span style="cursor:pointer" onclick="closeSource()">‹ Data import</span></div><h1>Competency framework</h1><p>8 org-wide competencies — uploaded, validated, applied to the framework.</p></div></div>${stepper}${body}${foot}`;
+  const foot = st<2 ? `<div class="wizfoot"><button class="btn ghost" onclick="closeSource()">‹ Back to sources</button><button class="btn" style="margin-left:auto" onclick="setCfStep(2)" ${state.cfRaw?'':'disabled style="opacity:.5;cursor:not-allowed;margin-left:auto"'}>Continue ›</button></div>` : `<div class="wizfoot"><button class="btn ghost" onclick="setCfStep(1)">‹ Back</button><button class="btn ghost" style="margin-left:auto" onclick="closeSource()">Back to sources</button></div>`;
+  return `<div class="ph"><div><div style="font-size:12px;color:var(--brass);font-weight:700;margin-bottom:4px"><span style="cursor:pointer" onclick="closeSource()">‹ Data import</span></div><h1>Competency framework</h1><p>Uploaded, validated, applied to the framework.</p></div></div>${stepper}${body}${foot}`;
 }
 
 function vImpManual(){
@@ -3276,10 +3637,10 @@ function vImpMethod(){
     </div>
     <div style="margin-top:16px">
       ${m==='Excel'?(state.impFileState==='parsed'
-        ?`<div class="upl" style="border-color:#cfe0d6;background:var(--pine-050)">${svg('file')}<div style="flex:1"><div style="font-weight:600;font-size:13px">employee_master.xlsx</div><div style="font-size:12px;color:var(--muted)">1,200 rows · 11 columns parsed · ready to map</div></div><span class="ok">✓ Parsed</span><button class="btn ghost" style="padding:6px 10px" onclick="setF('impFileState','idle')">Replace</button></div>`
+        ?`<div class="upl" style="border-color:#cfe0d6;background:var(--pine-050)">${svg('file')}<div style="flex:1"><div style="font-weight:600;font-size:13px">${state.impFileName}</div><div style="font-size:12px;color:var(--muted)">${state.impRawRows.length.toLocaleString()} rows · ${state.impHeaders.length} columns parsed · ready to map</div></div><span class="ok">✓ Parsed</span><button class="btn ghost" style="padding:6px 10px" onclick="setF('impFileState','idle')">Replace</button></div>`
         :state.impFileState==='parsing'
-        ?`<div style="border:2px dashed #cfe0d6;border-radius:11px;padding:26px;text-align:center;background:var(--pine-050)"><div style="font-weight:600;margin-bottom:4px;color:var(--pine)">Reading employee_master.xlsx…</div><div style="font-size:12.5px;color:var(--muted)">Parsing rows and detecting columns</div></div>`
-        :`<div style="border:2px dashed var(--line);border-radius:11px;padding:26px;text-align:center;background:var(--paper)"><div style="font-weight:600;margin-bottom:4px">Drop employee_master.xlsx, or browse</div><div style="font-size:12.5px;color:var(--muted)">Client-provided list · Excel or CSV</div><button class="btn ghost" style="margin-top:12px" onclick="parseFile()">Browse files</button></div>`)
+        ?`<div style="border:2px dashed #cfe0d6;border-radius:11px;padding:26px;text-align:center;background:var(--pine-050)"><div style="font-weight:600;margin-bottom:4px;color:var(--pine)">Reading file…</div><div style="font-size:12.5px;color:var(--muted)">Parsing rows and detecting columns</div></div>`
+        :`<div style="border:2px dashed var(--line);border-radius:11px;padding:26px;text-align:center;background:var(--paper)"><div style="font-weight:600;margin-bottom:4px">Drop the employee master file, or browse</div><div style="font-size:12.5px;color:var(--muted)">Client-provided list · .xlsx or .csv</div><input type="file" id="emp-file-input" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleEmpFile(this)"><button class="btn ghost" style="margin-top:12px" onclick="document.getElementById('emp-file-input').click()">Browse files</button></div>`)
       :m==='HRIS sync'?(state.impSyncState==='synced'
         ?`<div class="upl" style="border-color:#cfe0d6;background:var(--pine-050)">${svg('layers')}<div style="flex:1"><div style="font-weight:600;font-size:13px">Workday connector</div><div style="font-size:12px;color:var(--muted)">Synced just now · 1,200 active employees pulled</div></div><span class="ok">✓ Synced</span><button class="btn ghost" style="padding:6px 10px" onclick="hrisSync()">Re-sync</button></div>`
         :state.impSyncState==='syncing'
@@ -3292,49 +3653,50 @@ function vImpMethod(){
 
 function vImpMap(){
   const fieldTargets=["Employee ID","Full name","Work email","Department","Business Unit","Job role / title","Job level / band","Reporting manager","Location / Site","Team","Consent flag","— unmapped —"];
-  const matched=IMP_COLMAP.filter(c=>c.status==='matched').length;
+  if(!state.impHeaders.length){
+    return `<div class="card" style="text-align:center;padding:36px 24px;color:var(--muted)">No file uploaded yet — go back to Method and upload the employee master file first.</div>`;
+  }
+  const mapped=Object.values(state.impColMapReal);
+  const matched=mapped.filter(t=>t!=='— unmapped —').length;
   return `
-  <div class="complete" style="margin-bottom:16px"><span style="font-weight:700">Column mapping</span><div class="compbar"><i style="width:${Math.round(matched/IMP_COLMAP.length*100)}%"></i></div><span>${matched} of ${IMP_COLMAP.length} columns auto-matched to your setup fields</span></div>
+  <div class="complete" style="margin-bottom:16px"><span style="font-weight:700">Column mapping</span><div class="compbar"><i style="width:${Math.round(matched/state.impHeaders.length*100)}%"></i></div><span>${matched} of ${state.impHeaders.length} columns auto-matched from ${state.impFileName}</span></div>
   <div class="card">
     <div class="cardhead"><h3>Map spreadsheet columns to fields</h3><span class="chip">against your ${state.setupModel} setup</span></div>
-    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">The importer proposes matches; confirm or change any. Unmapped columns are ignored; unmapped required fields block the import.</p>
+    <p style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px">Detected straight from the uploaded file. The importer proposes matches by column name; confirm or change any. Unmapped columns are ignored; unmapped required fields block the import.</p>
     <div class="maprow" style="border-bottom:2px solid var(--line);padding-bottom:8px"><div style="font-size:11px;font-weight:700;color:var(--muted)">Spreadsheet column</div><div></div><div style="font-size:11px;font-weight:700;color:var(--muted)">Engine field</div><div style="font-size:11px;font-weight:700;color:var(--muted);text-align:center">Status</div></div>
-    ${IMP_COLMAP.map(c=>`<div class="maprow"><div class="srcname">${c.src}</div><div style="text-align:center;color:var(--muted-2)">→</div><select>${fieldTargets.map(t=>`<option${t===c.tgt?' selected':''}>${t}</option>`).join('')}</select><div class="mstat ${c.status}">${c.status==='matched'?'Matched':c.status==='review'?'Review':'Unmapped'}</div></div>`).join('')}
+    ${state.impHeaders.map(h=>{const tgt=state.impColMapReal[h]||'— unmapped —';const status=tgt==='— unmapped —'?'unmapped':'matched';return `<div class="maprow"><div class="srcname">${h}</div><div style="text-align:center;color:var(--muted-2)">→</div><select onchange="setEmpColMap('${h.replace(/'/g,"\\'")}',this.value)">${fieldTargets.map(t=>`<option${t===tgt?' selected':''}>${t}</option>`).join('')}</select><div class="mstat ${status}">${status==='matched'?'Matched':'Unmapped'}</div></div>`;}).join('')}
   </div>`;
 }
 
 function vImpDryRun(){
   const kpi=(lab,val,sub,cls)=>`<div class="kpi"><div class="lab">${lab}</div><div class="val">${val}<small> ${sub}</small></div>${cls?`<div class="delta ${cls}">${cls==='up'?'clean':'to resolve'}</div>`:''}</div>`;
-  const totalIssues=IMP_ISSUES.reduce((s,i)=>s+i.n,0);
-  const resolved=Object.keys(state.impResolved).length;
-  const rows=SANITISE;
+  if(!state.impRawRows.length){
+    return `<div class="card" style="text-align:center;padding:36px 24px;color:var(--muted)">No file uploaded yet — go back to Method and upload the employee master file first.</div>`;
+  }
+  const {total,clean,issues}=computeImpPreview();
   return `
   <div class="grid" data-cols style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
-    ${kpi("Rows parsed","1,200","employees","up")}
-    ${kpi("Auto-cleaned","1,143","rows","up")}
-    ${kpi("Need review",totalIssues-resolved,"of "+totalIssues,"down")}
-  </div>
-  <div class="card" style="margin-bottom:16px">
-    <h3 style="margin-bottom:10px">Issues by type</h3>
-    ${IMP_ISSUES.map(i=>`<div class="issuebar"><div><span style="font-weight:600;font-size:13px">${i.type}</span><span style="font-size:12px;color:var(--muted);margin-left:8px">e.g. ${i.ex}</span></div><span class="act ${i.type.includes('PII')?'flag':i.type.includes('Missing')||i.type.includes('Referential')?'flag':'review'}">${i.n}</span></div>`).join('')}
+    ${kpi("Rows parsed",total.toLocaleString(),"employees","up")}
+    ${kpi("Clean rows",clean.toLocaleString(),"of "+total,"up")}
+    ${kpi("Need review",issues.length,"missing a required field","down")}
   </div>
   <div class="card pad0">
-    <div style="padding:16px 20px 0"><h3>Sanitisation dry-run</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 12px">Every proposed change, shown before it is applied. Accept or skip the ambiguous ones; auto items apply on Apply.</p></div>
-    <table class="diff"><thead><tr><th>Original</th><th>Proposed</th><th>Rule</th><th>Action</th><th></th></tr></thead>
-    <tbody>${rows.map((s,i)=>{const dec=state.impResolved[i];return `<tr${dec?' style="opacity:.6"':''}><td class="before">${s.before}</td><td class="after">${dec==='skip'?'<span style="color:var(--muted-2);text-decoration:line-through">'+s.after+'</span>':s.after}</td><td style="font-size:12.5px;color:var(--muted)">${s.rule}</td><td><span class="act ${s.act}">${s.act==='auto'?'Auto-apply':s.act==='review'?'Review':'Flag'}</span></td><td style="white-space:nowrap">${s.act==='auto'?'<span style="font-size:11px;color:var(--g-ok);font-weight:700">✓ auto</span>':dec?`<span style="font-size:11px;font-weight:700;color:${dec==='accept'?'var(--g-ok)':'var(--muted)'}">${dec==='accept'?'✓ applied':'↩ kept original'}</span>`:`<button class="expandbtn" onclick="resolveImp(${i},'accept')">Accept</button> <button class="expandbtn" style="color:var(--muted)" onclick="resolveImp(${i},'skip')">Skip</button>`}</td></tr>`;}).join('')}</tbody></table>
-    <div style="padding:14px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)">Auto items apply automatically; Review/Flag items need a decision. Nothing is written until the Apply step.</div>
+    <div style="padding:16px 20px 0"><h3>Real validation, from the mapped file</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 12px">Rows missing Employee ID, work email, department, role or level are listed below — everything else is ready to apply as-is.</p></div>
+    ${issues.length?`<table class="diff"><thead><tr><th>Row</th><th>Missing field(s)</th></tr></thead><tbody>${issues.slice(0,25).map(i=>`<tr><td>${i.row}</td><td style="color:var(--g-hi)">${i.missing.join(', ')}</td></tr>`).join('')}</tbody></table>${issues.length>25?`<div style="padding:10px 20px;font-size:12px;color:var(--muted)">+ ${issues.length-25} more rows with the same kind of issue.</div>`:''}`:`<div style="padding:20px;text-align:center;color:var(--g-ok);font-weight:600">✓ Every row has the required fields.</div>`}
+    <div style="padding:14px 20px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)">Clean rows import as-is; rows missing a required field still import with that field blank — nothing is silently dropped. Nothing is written until the Apply step.</div>
   </div>`;
 }
 
 function vImpApply(){
   const applied=state.impApplied;
+  const total=state.impRawRows.length;
   return `
   <div class="card" style="text-align:center;padding:36px 24px">
     <div class="ic" style="width:52px;height:52px;border-radius:13px;background:${applied?'#e3efe8':'var(--pine-050)'};color:${applied?'var(--g-ok)':'var(--pine)'};display:grid;place-items:center;margin:0 auto 14px">${svg(applied?'clipboard':'upload')}</div>
-    <div style="font-family:'Fraunces',serif;font-size:22px;font-weight:600;margin-bottom:6px">${applied?'1,200 employees imported':'Ready to apply'}</div>
-    <p style="color:var(--muted);font-size:13px;max-width:44ch;margin:0 auto 8px">${applied?'Clean rows written, changes audited, and the Data Context Meter updated. Return to sources to continue.':'Applies 1,143 auto-cleaned rows and your resolved items, writes the audit trail, and feeds the data-readiness meter.'}</p>
-    <div style="max-width:320px;margin:14px auto 0"><div class="complete"><span style="font-weight:700">Data readiness</span><div class="compbar"><i style="width:${applied?96:82}%"></i></div><span>${applied?'96%':'82%'}</span></div></div>
-    <button class="btn" style="margin-top:18px" onclick="${applied?"closeSource()":'applyImport()'}">${applied?'✓ Done — back to sources':'Apply import'}</button>
+    <div style="font-family:'Fraunces',serif;font-size:22px;font-weight:600;margin-bottom:6px">${applied?`${EMPLOYEES.length.toLocaleString()} employees imported`:total?`Ready to apply ${total.toLocaleString()} rows`:'No file uploaded yet'}</div>
+    <p style="color:var(--muted);font-size:13px;max-width:44ch;margin:0 auto 8px">${applied?'Written from your uploaded file, mapped to the engine fields, audited.':total?'Writes the mapped rows from '+state.impFileName+' as the live Employee Master.':'Go back to Method and upload a file first.'}</p>
+    <div style="max-width:320px;margin:14px auto 0"><div class="complete"><span style="font-weight:700">Data readiness</span><div class="compbar"><i style="width:${applied?96:total?82:0}%"></i></div><span>${applied?'96%':total?'82%':'0%'}</span></div></div>
+    ${total||applied?`<button class="btn" style="margin-top:18px" onclick="${applied?"closeSource()":'applyRealImport()'}">${applied?'✓ Done — back to sources':'Apply import'}</button>`:''}
   </div>`;
 }
 
@@ -3629,7 +3991,7 @@ function vEmpSurvey(){
     <div style="padding:16px 20px 4px"><h3>Skills (${R.skills.length})</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 0">How proficient are you in each, for your role? The required level isn't shown to you.</p></div>
     ${R.skills.map((sk,i)=>`<div class="pv-item" style="margin:8px 16px">
       <div class="sk">${sk[0]}</div>
-      <div class="pv-rate"><div class="rl">Your current proficiency</div>${opt('s'+i+'_p',SCALE.map(x=>x[0]))}</div>
+      <div class="pv-rate"><div class="rl">Your current proficiency</div>${profScale(A['s'+i+'_p'], v=>`setEmpAns('s${i}_p','${v}')`)}</div>
     </div>`).join('')}
   </div>
 
@@ -3677,13 +4039,198 @@ function vEmpMyGaps(){
 function vEmpMyPlan(){ return vIDPIndividual(state.meEmp); }
 function vEmpMyPath(){ return vPaths(state.meEmp); }
 
+/* ================= Department Head + Rating Calibration ================= */
+const DH_INFO={name:'V. Iyer', title:'Department Head', dept:'Engineering & Operations', managers:['D. Costa','J. Weber']};
+function dhManagers(){ return DH_INFO.managers.slice(); }
+function dhTeam(){ return EMPLOYEES.filter(e=>DH_INFO.managers.includes(e.mgr)); }
+function ck(emp,item){ return emp+'||'+item; }
+function calStore(){ state.calib=state.calib||{}; return state.calib; }
+function sbStore(){ state.sendback=state.sendback||{}; return state.sendback; }
+function effMgr(emp,item,orig){ const c=calStore()[ck(emp,item)]; return c?c.val:orig; }
+function calNow(){ const d=new Date(); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function jesc(s){ return (''+s).replace(/'/g,"\\'"); }
+function rr(){ const s=document.getElementById('scroll'); if(s) s.innerHTML=renderMain(); }
+window.rr=rr;
+function dhItems(emp){ const p=empProfile(emp); return [...p.skills,...p.comps].map(x=>({emp:emp.name,item:x.name,kind:x.kind,self:x.self,mgr:x.mgr,req:x.req})); }
+// exception heuristic — what a department head should actually look at (not every rating)
+function calExc(r){ const d=+Math.abs(r.self-r.mgr).toFixed(1); const gap=+(r.req-r.mgr).toFixed(1);
+  if(gap>=1.5 && d>=0.5) return {flag:true,why:'Large shortfall + self/manager disagree (Δ '+d+', gap '+gap+')'};
+  if(gap>=1.5) return {flag:true,why:'Rated well below required (gap '+gap+')'};
+  return {flag:false,why:''}; }
+function calRows(all){ const only=state.calibEmp; const rows=[];
+  dhTeam().forEach(e=>{ if(only&&e.name!==only) return;
+    if(!state.mgrSubmitted[e.name]) return; // no manager rating yet — nothing to calibrate
+    dhItems(e).forEach(r=>{ const ex=calExc(r); const key=ck(r.emp,r.item); const cal=calStore()[key], sb=sbStore()[key];
+      if(all||ex.flag||cal||sb){ rows.push({...r,why:ex.why,flag:ex.flag,mgrName:empManager(e.name),cal,sb}); } }); });
+  state._calRows=rows; return rows; }
+
+// ---- calibration actions ----
+function dhStartCal(i){ state.calibEdit=i; state.sendEdit=null; rr(); }
+function dhStartSend(i){ state.sendEdit=i; state.calibEdit=null; rr(); }
+function dhCancelEdit(){ state.calibEdit=null; state.sendEdit=null; rr(); }
+function dhApplyCal(i){ const row=state._calRows[i]; if(!row) return;
+  const v=+((document.getElementById('cal-val')||{}).value||0);
+  const reason=(((document.getElementById('cal-reason')||{}).value)||'').trim();
+  if(!v){ demoAction('Choose a calibrated level.'); return; }
+  if(reason.length<8){ demoAction('A reason referencing the level anchors is required.'); return; }
+  calStore()[ck(row.emp,row.item)]={orig:row.mgr,val:v,by:DH_INFO.name,when:calNow(),reason,item:row.item,emp:row.emp,kind:row.kind,mgr:row.mgrName};
+  logEvent('Calibration',`Calibrated ${row.emp}'s "${row.item}" rating ${row.mgr}\u2192${v} (originally ${row.mgrName}'s) — ${reason}`);
+  state.calibEdit=null; rr(); demoAction('Calibration recorded — original kept, manager notified, logged.'); }
+function dhApplySend(i){ const row=state._calRows[i]; if(!row) return;
+  const c=(((document.getElementById('sb-comment')||{}).value)||'').trim();
+  if(c.length<5){ demoAction('Add a note for the manager.'); return; }
+  sbStore()[ck(row.emp,row.item)]={by:DH_INFO.name,when:calNow(),comment:c,item:row.item,emp:row.emp,mgr:row.mgrName};
+  logEvent('Calibration',`Sent ${row.emp}'s "${row.item}" rating back to ${row.mgrName} to revise — ${c}`);
+  state.sendEdit=null; rr(); demoAction('Sent back to the manager to revise.'); }
+function dhUndoCal(i){ const row=state._calRows[i]; if(!row) return; delete calStore()[ck(row.emp,row.item)]; logEvent('Calibration',`Reverted calibration on ${row.emp}'s "${row.item}" rating`); rr(); }
+function dhClearSb(i){ const row=state._calRows[i]; if(!row) return; delete sbStore()[ck(row.emp,row.item)]; rr(); }
+window.dhStartCal=dhStartCal; window.dhStartSend=dhStartSend; window.dhCancelEdit=dhCancelEdit;
+window.dhApplyCal=dhApplyCal; window.dhApplySend=dhApplySend; window.dhUndoCal=dhUndoCal; window.dhClearSb=dhClearSb;
+
+// ---- Department Head views ----
+function dhKpi(l,v,s){ return `<div class="kpi"><div class="lab">${l}</div><div class="val">${v}${s?`<small> ${s}</small>`:''}</div></div>`; }
+function dhInitials(n){ return n.split(' ').map(w=>w[0]).join('').replace('.','').slice(0,2); }
+
+function vDhHome(){ const team=dhTeam(); const mgrs=dhManagers();
+  const rows=calRows(false); const exc=rows.filter(r=>r.flag&&!r.cal&&!r.sb).length;
+  const applied=Object.keys(calStore()).length, sent=Object.keys(sbStore()).length;
+  const submitted=team.filter(e=>state.mgrSubmitted[e.name]).length;
+  const byMgr=mgrs.map(m=>({m,team:team.filter(e=>e.mgr===m)}));
+  return `
+  <div class="ph"><div><h1>Department overview</h1><p>${DH_INFO.dept} — every team under you, in one place. You see all employees in your department, with drill-down; you oversee the managers who rate them.</p></div>
+    <button class="btn ghost" onclick="nav('dh_calibration')">Open rating calibration</button></div>
+  <div class="grid" data-cols style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+    ${dhKpi('Department size',team.length,'people')}
+    ${dhKpi('Managers',mgrs.length,'reporting to you')}
+    ${dhKpi('Ratings to review',exc,'flagged items')}
+    ${dhKpi('Calibrations applied',applied,sent?`· ${sent} sent back`:'')}
+  </div>
+  ${byMgr.map(g=>`
+  <div class="card pad0" style="margin-bottom:14px">
+    <div style="padding:14px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px">
+      <div class="ava" style="width:34px;height:34px;font-size:12px">${dhInitials(g.m)}</div>
+      <div><div style="font-weight:600">${g.m}</div><div style="font-size:11.5px;color:var(--muted)">Manager · ${g.team.length} reports</div></div>
+      <span style="margin-left:auto;font-size:11.5px;color:var(--muted)">${g.team.filter(e=>state.mgrSubmitted[e.name]).length} of ${g.team.length} rated</span>
+    </div>
+    <table><thead><tr><th>Name</th><th>Role</th><th>Top development area</th><th>Manager rating</th><th></th></tr></thead>
+    <tbody>${g.team.map(e=>{const top=empPlan(e)[0];const done=state.mgrSubmitted[e.name];return `<tr><td style="font-weight:600">${e.name}<div style="font-size:11px;color:var(--muted-2);font-weight:500">${e.dept} · ${e.lvl}</div></td><td style="color:var(--muted)">${e.role}</td><td>${top?top.name+' ':'—'}<span class="gapnum" style="color:${top?heatColor(top.gap):''}">${top?top.gap:''}</span></td><td>${done?'<span class="ustatus Active">✓ Submitted</span>':'<span class="ustatus Invited">Pending</span>'}</td><td>${done?`<button class="btn ghost" style="padding:6px 12px" onclick="state.calibEmp='${jesc(e.name)}';nav('dh_calibration')">Review ratings ›</button>`:`<span style="font-size:11.5px;color:var(--muted-2)">Awaiting manager</span>`}</td></tr>`;}).join('')}</tbody></table>
+  </div>`).join('')}`;
+}
+
+function vDhAssess(){ const team=dhTeam();
+  return `
+  <div class="ph"><div><h1>Team assessments</h1><p>Every employee in your department and the state of their assessment. Open anyone to review their manager's ratings and calibrate where needed. Employees self-assess; their manager rates them; you provide oversight.</p></div></div>
+  <div class="card pad0">
+    <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><h3>Department roster</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 0">${team.length} people across ${dhManagers().length} teams</p></div>
+    <table><thead><tr><th>Name</th><th>Manager</th><th>Role</th><th>Self</th><th>Manager rating</th><th>Calibrated</th><th></th></tr></thead>
+    <tbody>${team.map(e=>{const done=state.mgrSubmitted[e.name];
+      const nCal=Object.values(calStore()).filter(c=>c.emp===e.name).length;
+      const nSb=Object.values(sbStore()).filter(c=>c.emp===e.name).length;
+      return `<tr><td style="font-weight:600">${e.name}<div style="font-size:11px;color:var(--muted-2);font-weight:500">${e.dept} · ${e.lvl}</div></td><td style="color:var(--muted)">${e.mgr}</td><td style="color:var(--muted)">${e.role}</td><td><span class="ustatus Active">✓</span></td><td>${done?'<span class="ustatus Active">✓ Submitted</span>':'<span class="ustatus Invited">Pending</span>'}</td><td>${nCal?`<span class="crit" style="background:var(--brass-050);color:#795618;border-color:#e8d6ad">${nCal} calibrated</span>`:nSb?`<span class="crit" style="background:#eef1ee;color:var(--muted);border-color:#dde3de">${nSb} sent back</span>`:'<span style="color:var(--muted-2)">—</span>'}</td><td>${done?`<button class="btn ghost" style="padding:6px 12px" onclick="state.calibEmp='${jesc(e.name)}';nav('dh_calibration')">Open ratings ›</button>`:`<span style="font-size:11.5px;color:var(--muted-2)">Awaiting manager</span>`}</td></tr>`;}).join('')}</tbody></table>
+  </div>`;
+}
+
+function vDhCalibration(){ const all=!!state.calibAll; const rows=calRows(all);
+  const flagged=rows.filter(r=>r.flag&&!r.cal&&!r.sb).length;
+  const applied=Object.keys(calStore()).length, sent=Object.keys(sbStore()).length;
+  const filt=state.calibEmp;
+  const awaiting=dhTeam().filter(e=>!state.mgrSubmitted[e.name]);
+  const scaleOpts=(sel)=>PROF7.map(o=>`<option value="${o[0]}"${(+sel===+o[0])?' selected':''}>${/\.5$/.test(o[0])?o[0]+' · between levels':o[0]+' · '+o[1]}</option>`).join('');
+  const anchorHint=SCALE.map((x,k)=>`${k+1} ${x[0]} — ${x[1]}`).join(' · ');
+  const head=`
+  <div class="ph"><div><h1>Rating calibration</h1><p>Review your managers' ratings and calibrate for consistency across teams — fairly, transparently, and on the record. This shapes development plans, not pay or ranking.</p></div>
+    <div style="display:flex;gap:8px">${filt?`<button class="btn ghost" onclick="state.calibEmp=null;rr()">Clear filter: ${filt} ✕</button>`:''}<button class="btn ghost" onclick="setF('calibAll',${all?'false':'true'})">${all?'Exceptions only':'Show all rated items'}</button></div></div>
+  <div class="anchornote">${svg('sliders')}<div><b>Non-blocking &amp; exception-based.</b> Ratings flow into analysis exactly as the manager submitted them. Calibration never overwrites the manager's number — it records an <b>attributed adjustment</b>, keeps the original, preserves the self-vs-manager perception gap, notifies the manager, and is written to the audit log. Default action is to send it back to the manager to revise; override is the fallback.</div></div>
+  ${awaiting.length?`<div class="anchornote" style="border-color:var(--brass);background:var(--brass-050)">${svg('clipboard')}<div><b>${awaiting.length} ${awaiting.length===1?'employee is':'employees are'} still awaiting manager ratings.</b> Calibration opens for a person only once their manager has submitted — a rating that hasn't been given can't be calibrated. Waiting on: ${awaiting.map(e=>e.name+' ('+e.mgr+')').join(', ')}.</div></div>`:''}
+  <div class="grid" data-cols style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+    ${dhKpi('Flagged for review',flagged,'need a look')}
+    ${dhKpi('Calibrated',applied,'attributed overrides')}
+    ${dhKpi('Sent back',sent,'to managers')}
+    ${dhKpi('Awaiting manager',awaiting.length,'not yet ratable')}
+  </div>`;
+  if(filt && !state.mgrSubmitted[filt]) return head+`<div class="card" style="text-align:center;color:var(--muted);padding:30px"><b style="color:var(--ink)">${filt}</b>'s manager (${empManager(filt)}) hasn't submitted ratings yet.<br>There is nothing to calibrate until the manager completes their assessment.</div>`;
+  if(!rows.length) return head+`<div class="card" style="text-align:center;color:var(--muted);padding:30px">Nothing flagged${filt?' for '+filt:''} among submitted ratings.${awaiting.length?' Some employees are still awaiting manager ratings (see above).':''} Switch to "Show all rated items" to review anything specifically.</div>`;
+  const body=`<div class="card pad0"><table><thead><tr><th>Employee</th><th>Manager</th><th>Item</th><th>Self</th><th>Mgr (orig)</th><th>Req</th><th>Why flagged</th><th style="min-width:230px">Calibration</th></tr></thead>
+  <tbody>${rows.map((r,i)=>{
+    const delta=+(r.self-r.mgr).toFixed(1);
+    let status;
+    if(r.cal){ status=`<div style="font-size:12px"><span class="crit" style="background:var(--brass-050);color:#795618;border-color:#e8d6ad">Calibrated ${r.cal.orig}→${r.cal.val}</span> <span style="color:var(--muted-2)">by ${r.cal.by}, ${r.cal.when}</span><div style="color:var(--muted);margin-top:3px">“${r.cal.reason}”</div><button class="expandbtn" onclick="dhUndoCal(${i})">Undo</button></div>`; }
+    else if(r.sb){ status=`<div style="font-size:12px"><span class="crit" style="background:#eef1ee;color:var(--muted);border-color:#dde3de">Sent back</span> <span style="color:var(--muted-2)">${r.sb.when}</span><div style="color:var(--muted);margin-top:3px">“${r.sb.comment}”</div><button class="expandbtn" onclick="dhClearSb(${i})">Clear</button></div>`; }
+    else if(state.calibEdit===i){ status=`<div style="font-size:12px;display:grid;gap:6px">
+      <div style="color:var(--muted-2);font-size:10.5px;line-height:1.4">Anchors: ${anchorHint}</div>
+      <select id="cal-val" style="font-family:inherit;font-size:12px;padding:6px 9px;border:1px solid var(--line);border-radius:7px">${scaleOpts(snapHalf(r.mgr))}</select>
+      <textarea id="cal-reason" placeholder="Reason (reference the anchor evidence, e.g. 'work matches Level 2 definition — independent on routine cases only')" style="font-family:inherit;font-size:12px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;min-height:52px;resize:vertical"></textarea>
+      <div style="display:flex;gap:6px"><button class="btn" style="padding:6px 12px" onclick="dhApplyCal(${i})">Save calibration</button><button class="btn ghost" style="padding:6px 12px" onclick="dhCancelEdit()">Cancel</button></div></div>`; }
+    else if(state.sendEdit===i){ status=`<div style="font-size:12px;display:grid;gap:6px">
+      <textarea id="sb-comment" placeholder="What should the manager reconsider?" style="font-family:inherit;font-size:12px;padding:7px 9px;border:1px solid var(--line);border-radius:7px;min-height:52px;resize:vertical"></textarea>
+      <div style="display:flex;gap:6px"><button class="btn" style="padding:6px 12px" onclick="dhApplySend(${i})">Send to manager</button><button class="btn ghost" style="padding:6px 12px" onclick="dhCancelEdit()">Cancel</button></div></div>`; }
+    else { status=`<div style="display:flex;gap:6px"><button class="btn ghost" style="padding:6px 11px" onclick="dhStartSend(${i})">Send back</button><button class="btn ghost" style="padding:6px 11px" onclick="dhStartCal(${i})">Calibrate</button></div>`; }
+    return `<tr><td style="font-weight:600">${r.emp}</td><td style="color:var(--muted)">${r.mgrName}</td><td>${r.item} <span class="kindtag ${r.kind}">${r.kind}</span></td><td>${r.self}</td><td>${r.mgr}</td><td>${r.req}</td><td style="font-size:11.5px;color:${r.flag?'var(--g-hi)':'var(--muted-2)'}">${r.why||'—'}<div style="color:var(--muted-2);font-weight:600">Δ self−mgr ${delta>0?'+':''}${delta}</div></td><td>${status}</td></tr>`;
+  }).join('')}</tbody></table>
+  <div style="padding:12px 20px;font-size:11.5px;color:var(--muted-2);border-top:1px solid var(--line)">The perception gap is always computed on the manager's original rating, so calibration never hides a genuine self-vs-manager disagreement. Calibrated levels are used for gap ranking and marked as calibrated. Every action here is in the Activity Log and visible to HR.</div></div>`;
+  return head+body;
+}
+
+function vDhGaps(){ const team=dhTeam(); const agg={};
+  team.forEach(e=>dhItems(e).forEach(r=>{ const ev=effMgr(r.emp,r.item,r.mgr); const gap=+(r.req-ev).toFixed(1); if(gap>0){ const k=r.item; if(!agg[k])agg[k]={name:k,kind:r.kind,n:0,gapSum:0,cal:false}; agg[k].n++; agg[k].gapSum+=gap; if(calStore()[ck(r.emp,r.item)])agg[k].cal=true; } }));
+  const rows=Object.values(agg).map(r=>({...r,avg:+(r.gapSum/r.n).toFixed(1)})).sort((a,b)=>b.n-a.n||b.avg-a.avg);
+  return `
+  <div class="ph"><div><h1>Department gaps</h1><p>The shared development areas across every team in your department — where a department-wide programme may beat scattered individual training. Calibrated ratings are applied here and marked.</p></div></div>
+  <div class="card pad0"><div style="padding:16px 20px 12px"><h3>Shared gaps across ${team.length} people</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 0">${rows.length} distinct areas</p></div>
+    <table><thead><tr><th>Skill / competency</th><th>People with gap</th><th>Avg gap</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td style="font-weight:600">${r.name} <span class="kindtag ${r.kind}">${r.kind}</span>${r.cal?' <span class="crit" style="background:var(--brass-050);color:#795618;border-color:#e8d6ad;font-size:9px">calibrated</span>':''}</td><td>${r.n} of ${team.length}</td><td class="gapnum" style="color:${heatColor(r.avg)}">${r.avg}</td></tr>`).join('')}</tbody></table>
+  </div>`;
+}
+
+function vDhPlans(){ const team=dhTeam().map(e=>e.name); if(!state.dhPick||!team.includes(state.dhPick)) state.dhPick=team[0];
+  return `
+  <div class="ph"><div><h1>Department plans</h1><p>Review and adjust the development plans for anyone in your department.</p></div>
+    <select onchange="setF('dhPick',this.value)" style="font-family:inherit;font-size:12.5px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer">${team.map(n=>`<option${n===state.dhPick?' selected':''}>${n}</option>`).join('')}</select></div>
+  ${vIDPIndividual(state.dhPick)}`;
+}
+function vDhPaths(){ const team=dhTeam().map(e=>e.name); if(!state.dhPick||!team.includes(state.dhPick)) state.dhPick=team[0];
+  return `
+  <div class="ph"><div><h1>Department learning paths</h1><p>Accept or modify the AI-suggested learning path for anyone in your department.</p></div>
+    <select onchange="setF('dhPick',this.value)" style="font-family:inherit;font-size:12.5px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer">${team.map(n=>`<option${n===state.dhPick?' selected':''}>${n}</option>`).join('')}</select></div>
+  ${vPaths(state.dhPick)}`;
+}
+
+// ---- HR / Admin oversight of calibration ("watch the watcher") ----
+function vCalibrationAdmin(){ const cals=Object.values(calStore()), sbs=Object.values(sbStore());
+  const up=cals.filter(c=>c.val>c.orig).length, down=cals.filter(c=>c.val<c.orig).length;
+  const net=cals.reduce((a,c)=>a+(c.val-c.orig),0);
+  const byHead={}; cals.forEach(c=>{byHead[c.by]=(byHead[c.by]||0)+1;});
+  const kpi=(l,v,s)=>`<div class="kpi"><div class="lab">${l}</div><div class="val">${v}${s?`<small> ${s}</small>`:''}</div></div>`;
+  const all=[...cals.map(c=>({...c,type:'Calibrated'})),...sbs.map(c=>({...c,type:'Sent back'}))];
+  return `
+  <div class="ph"><div><h1>Rating calibration — oversight</h1><p>HR-level view of every calibration department heads have made this cycle. New authority needs its own oversight: this makes override volume and direction visible so calibration stays fair, not a back door.</p></div></div>
+  <div class="anchornote">${svg('sliders')}<div><b>Every adjustment is attributed and reversible.</b> Managers' original ratings are always preserved; the perception gap is computed on the original; nothing here is hidden from HR. A department head who systematically deflates ratings will show up in the direction and per-head figures below.</div></div>
+  <div class="grid" data-cols style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+    ${kpi('Calibrations',cals.length,'this cycle')}
+    ${kpi('Direction',(net>0?'+':'')+ (+net.toFixed(1)),`net · ${up} up / ${down} down`)}
+    ${kpi('Sent back',sbs.length,'to managers')}
+    ${kpi('Dept heads active',Object.keys(byHead).length||0,'making changes')}
+  </div>
+  ${Object.keys(byHead).length?`<div class="card pad0" style="margin-bottom:16px"><div style="padding:14px 20px 4px"><h3>By department head</h3></div>
+    <table><thead><tr><th>Department head</th><th>Calibrations</th></tr></thead><tbody>${Object.entries(byHead).map(([k,v])=>`<tr><td style="font-weight:600">${k}</td><td>${v}</td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="card pad0"><div style="padding:16px 20px 4px"><h3>Calibration activity</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 10px">Every recorded action, newest first.</p></div>
+    ${all.length?`<table><thead><tr><th>Action</th><th>Employee</th><th>Item</th><th>Change</th><th>By</th><th>When</th><th>Reason / note</th></tr></thead>
+    <tbody>${all.map(a=>`<tr><td>${a.type==='Calibrated'?'<span class="crit" style="background:var(--brass-050);color:#795618;border-color:#e8d6ad">Calibrated</span>':'<span class="crit" style="background:#eef1ee;color:var(--muted);border-color:#dde3de">Sent back</span>'}</td><td style="font-weight:600">${a.emp}</td><td>${a.item}</td><td>${a.type==='Calibrated'?`${a.orig}→${a.val}`:'—'}</td><td>${a.by}</td><td style="color:var(--muted);white-space:nowrap">${a.when}</td><td style="color:var(--muted);font-size:12px">${a.reason||a.comment||''}</td></tr>`).join('')}</tbody></table>`:'<div style="text-align:center;color:var(--muted);padding:26px">No calibrations yet this cycle. When a department head calibrates or sends back a rating, it appears here.</div>'}
+  </div>`;
+}
+window.vDhHome=vDhHome;window.vDhAssess=vDhAssess;window.vDhCalibration=vDhCalibration;window.vDhGaps=vDhGaps;window.vDhPlans=vDhPlans;window.vDhPaths=vDhPaths;window.vCalibrationAdmin=vCalibrationAdmin;
+
 function vMgrAssess(){
   if(state.mgrRateEmp) return vMgrRate(state.mgrRateEmp);
   const team=mgrTeam(state.mgrEmp).map(n=>EMPLOYEES.find(e=>e.name===n)).filter(Boolean);
   const done=team.filter(e=>state.mgrSubmitted[e.name]).length;
+  const myCal=Object.values(calStore()).filter(c=>c.mgr===state.mgrEmp);
+  const mySb=Object.values(sbStore()).filter(c=>c.mgr===state.mgrEmp);
+  const mgrNotes=(myCal.length||mySb.length)?`<div class="anchornote" style="border-color:var(--brass);background:var(--brass-050)">${svg('sliders')}<div><b>Calibration from your department head.</b> ${myCal.map(c=>`On <b>${c.emp}</b> · ${c.item}: adjusted ${c.orig}→${c.val} — “${c.reason}”.`).join(' ')} ${mySb.map(c=>`On <b>${c.emp}</b> · ${c.item}: sent back to revise — “${c.comment}”.`).join(' ')} Your original ratings are preserved — speak with ${DH_INFO.name} to discuss.</div></div>`:'';
   const kpi=(l,v,s)=>`<div class="kpi"><div class="lab">${l}</div><div class="val">${v}<small> ${s}</small></div></div>`;
   return `
   <div class="ph"><div><h1>Team assessments</h1><p>Rate each of your reports on the skills and competencies their role requires. Your ratings anchor their gap analysis; the self-vs-manager difference is the perception gap.</p></div></div>
+  ${mgrNotes}
   <div class="grid" data-cols style="grid-template-columns:repeat(3,1fr);margin-bottom:16px">
     ${kpi("To rate",team.length,"reports")}${kpi("Submitted",done,"of "+team.length)}${kpi("Outstanding",team.length-done,"still to do")}
   </div>
@@ -3698,6 +4245,7 @@ function vMgrRate(name){
   const R=SURVEY_ROLES[emp.role]||SURVEY_ROLES["Process Operator"];
   const AGREE=["Rarely","Sometimes","Often","Consistently"];
   const A=state.mgrAnswers[name]||{}, submitted=state.mgrSubmitted[name];
+  const jn=name.replace(/'/g,"\\'");
   let need=R.skills.length + R.comps.reduce((a,c)=>a+(COMP_STATEMENTS[c]||[]).length,0), got=0;
   R.skills.forEach((s,i)=>{ if(A['s'+i]) got++; });
   R.comps.forEach((c,i)=>{ (COMP_STATEMENTS[c]||[]).forEach((_,j)=>{ if(A['c'+i+'_'+j]) got++; }); });
@@ -3714,7 +4262,7 @@ function vMgrRate(name){
   ${profKey()}
   <div class="card pad0" style="margin-bottom:16px">
     <div style="padding:16px 20px 4px"><h3>Skills (${R.skills.length})</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 0">How proficient is ${emp.name.split(' ')[0]} in each, in your assessment?</p></div>
-    ${R.skills.map((sk,i)=>`<div class="pv-item" style="margin:8px 16px"><div class="sk">${sk[0]}</div><div class="pv-rate"><div class="rl">Observed proficiency</div>${opt('s'+i,SCALE.map(x=>x[0]))}</div></div>`).join('')}
+    ${R.skills.map((sk,i)=>`<div class="pv-item" style="margin:8px 16px"><div class="sk">${sk[0]}</div><div class="pv-rate"><div class="rl">Observed proficiency</div>${profScale(A['s'+i], v=>`setMgrAns('${jn}','s${i}','${v}')`)}</div></div>`).join('')}
   </div>
   <div class="card pad0" style="margin-bottom:16px">
     <div style="padding:16px 20px 4px"><h3>Competencies (${R.comps.length})</h3><p style="color:var(--muted);font-size:12.5px;margin:2px 0 0">How often does each statement describe ${emp.name.split(' ')[0]}?</p></div>
@@ -3838,7 +4386,7 @@ function vServices(){
   return header+body;
 }
 function logEvent(area,action){
-  const who={Admin:{a:'R. Kulkarni',r:'Prog Admin'},Manager:{a:state.mgrEmp||'D. Costa',r:'Manager'},Employee:{a:state.meEmp||'P. Nair',r:'Employee'}}[state.role]||{a:'R. Kulkarni',r:'Prog Admin'};
+  const who={Admin:{a:'R. Kulkarni',r:'Prog Admin'},Manager:{a:state.mgrEmp||'D. Costa',r:'Manager'},Employee:{a:state.meEmp||'P. Nair',r:'Employee'},DeptHead:{a:DH_INFO.name,r:'Department Head'}}[state.role]||{a:'R. Kulkarni',r:'Prog Admin'};
   const d=new Date();
   const when=d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+', '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   ACTIVITY.unshift({when,actor:who.a,role:who.r,area,action});
@@ -3981,6 +4529,13 @@ function renderMain(){
   if(v==="mgr_gaps")return vMgrGaps();
   if(v==="mgr_plans")return vMgrPlans();
   if(v==="mgr_paths")return vMgrPaths();
+  if(v==="dh_home")return vDhHome();
+  if(v==="dh_assess")return vDhAssess();
+  if(v==="dh_calibration")return vDhCalibration();
+  if(v==="dh_gaps")return vDhGaps();
+  if(v==="dh_plans")return vDhPlans();
+  if(v==="dh_paths")return vDhPaths();
+  if(v==="calibration")return vCalibrationAdmin();
   if(v==="dashboard")return vDashboard();
   if(v==="gaps")return vGaps();
   if(v==="calendar")return vCalendar();
@@ -4015,11 +4570,12 @@ function render(){
           <span class="chip"><span class="d"></span>Cycle ${ORG.cycle}</span>
           <div class="toggle" style="border-color:var(--line)">
             <button class="${state.role==='Admin'?'on':''}" onclick="setRole('Admin')">Admin</button>
+            <button class="${state.role==='DeptHead'?'on':''}" onclick="setRole('DeptHead')">Dept Head</button>
             <button class="${state.role==='Manager'?'on':''}" onclick="setRole('Manager')">Manager</button>
             <button class="${state.role==='Employee'?'on':''}" onclick="setRole('Employee')">Employee</button>
           </div>
           ${svg('bell').replace('<svg','<svg style="width:18px;height:18px;color:#5c6b64"')}
-          <div class="ava" title="${state.role==='Manager'?state.mgrEmp:state.role==='Employee'?state.meEmp:'Programme Admin'}">${state.role==='Manager'?'DC':state.role==='Employee'?'PN':'RK'}</div>
+          <div class="ava" title="${state.role==='Manager'?state.mgrEmp:state.role==='Employee'?state.meEmp:state.role==='DeptHead'?DH_INFO.name:'Programme Admin'}">${state.role==='Manager'?'DC':state.role==='Employee'?'PN':state.role==='DeptHead'?'VI':'RK'}</div>
         </div>
       </header>
       <div class="scroll" id="scroll">${renderMain()}</div>
@@ -4061,7 +4617,7 @@ function addP(){ const nm=(document.getElementById('fgd-nm')||{}).value, dep=(do
   if(nm&&nm.trim()){ ROSTER.push({name:nm.trim(),dep:dep||DEPTS[0],role:(role||'').trim()||'Participant',group:""}); document.getElementById('scroll').innerHTML=renderMain(); } }
 function autoAssign(){ const gids=FGD_GROUPS.map(x=>x.id); let k=0; ROSTER.forEach(p=>{ if(!p.group){ p.group=gids[k%gids.length]; k++; } }); document.getElementById('scroll').innerHTML=renderMain(); }
 function openGapDrillBySkill(sk){ const item=GAPX.find(x=>x.skill===sk); if(item){ state.gapDrill={type:'skill',item}; document.getElementById('scroll').innerHTML=renderMain(); } }
-function openGapDrillByComp(c){ const g=COMP_GAP.find(x=>x.c===c); if(g){ state.gapDrill={type:'competency',item:{...g,skill:g.c}}; document.getElementById('scroll').innerHTML=renderMain(); } }
+function openGapDrillByComp(c){ const g=COMP_GAP_LEGACY.find(x=>x.c===c); if(g){ state.gapDrill={type:'competency',item:{...g,skill:g.c}}; document.getElementById('scroll').innerHTML=renderMain(); } }
 function closeGapDrill(){ state.gapDrill=null; document.getElementById('scroll').innerHTML=renderMain(); }
 function openEmpByName(nm){ if(!nm) return; const e=EMPLOYEES.find(x=>x.name===nm); if(e){ state.gapEmp=e; state.gapDrill=null; document.getElementById('scroll').innerHTML=renderMain(); } }
 function closeEmp(){ state.gapEmp=null; document.getElementById('scroll').innerHTML=renderMain(); }
@@ -4260,7 +4816,28 @@ function fgdExtractRun(){ state.fgdExtractState='working'; document.getElementBy
 function acceptExtract(i){ const g=state.fgdCapture; const d=state.fgdExtract[i]; if(d&&g){ OBS.push({key:slug(d.skill),group:g,skill:d.skill,dir:d.dir,cause:d.cause,sev:d.sev,note:d.note}); state.fgdExtract=state.fgdExtract.filter((_,x)=>x!==i); } document.getElementById('scroll').innerHTML=renderMain(); }
 function acceptAllExtract(){ const g=state.fgdCapture; state.fgdExtract.forEach(d=>OBS.push({key:slug(d.skill),group:g,skill:d.skill,dir:d.dir,cause:d.cause,sev:d.sev,note:d.note})); state.fgdExtract=[]; document.getElementById('scroll').innerHTML=renderMain(); }
 function discardExtract(i){ state.fgdExtract=state.fgdExtract.filter((_,x)=>x!==i); document.getElementById('scroll').innerHTML=renderMain(); }
-window.fgdExtractRun=fgdExtractRun; window.acceptExtract=acceptExtract; window.acceptAllExtract=acceptAllExtract; window.discardExtract=discardExtract;
+function saveExtractEdit(i){
+  const g=id=>{ const el=document.getElementById(id); return el?el.value:null; };
+  const d=state.fgdExtract[i]; if(!d) return;
+  const skill=g('fx-skill-'+i), dir=g('fx-dir-'+i), cause=g('fx-cause-'+i), sev=g('fx-sev-'+i), note=g('fx-note-'+i);
+  state.fgdExtract=state.fgdExtract.map((x,idx)=>idx===i?{...x,skill:skill!=null?skill:x.skill,dir:dir!=null?dir:x.dir,cause:cause!=null?cause:x.cause,sev:sev!=null?sev:x.sev,note:note!=null?note:x.note}:x);
+  state.fgdExtractEditing=null;
+  document.getElementById('scroll').innerHTML=renderMain();
+}
+function cancelExtractEdit(){ state.fgdExtractEditing=null; document.getElementById('scroll').innerHTML=renderMain(); }
+function saveThemeReclass(key){
+  const g=id=>{ const el=document.getElementById(id); return el?el.value:null; };
+  const th=FGD_THEMES.find(t=>t.key===key); if(!th) return;
+  const dir=g('th-dir-'+key), cause=g('th-cause-'+key), sev=g('th-sev-'+key);
+  const changed = dir!==th.dir || cause!==th.cause || sev!==th.sev;
+  if(dir!=null) th.dir=dir; if(cause!=null) th.cause=cause; if(sev!=null) th.sev=sev;
+  if(changed){ th.reclassified=true; logEvent('Focus groups', `Reclassified theme "${th.nm}" → ${th.dir} · ${th.cause} · ${th.sev}`); }
+  state.themeEditing=null;
+  document.getElementById('scroll').innerHTML=renderMain();
+}
+function cancelThemeReclass(){ state.themeEditing=null; document.getElementById('scroll').innerHTML=renderMain(); }
+window.saveThemeReclass=saveThemeReclass; window.cancelThemeReclass=cancelThemeReclass;
+window.fgdExtractRun=fgdExtractRun; window.acceptExtract=acceptExtract; window.acceptAllExtract=acceptAllExtract; window.discardExtract=discardExtract; window.saveExtractEdit=saveExtractEdit; window.cancelExtractEdit=cancelExtractEdit;
 window.deploySurvey=deploySurvey; window.sendFgdInvite=sendFgdInvite; window.assignP=assignP; window.addP=addP; window.autoAssign=autoAssign;
 render();
 </script>

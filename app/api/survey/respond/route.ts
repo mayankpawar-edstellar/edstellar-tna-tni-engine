@@ -10,7 +10,7 @@ import { getActiveOrg } from "@/lib/org";
 const schema = z.object({
   employeeId: z.string(),
   raterType: z.enum(["self", "manager"]),
-  ratings: z.array(z.object({ itemType: z.enum(["skill", "competency"]), itemKey: z.string(), level: z.number().int().min(1).max(5) })),
+  ratings: z.array(z.object({ itemType: z.enum(["skill", "competency"]), itemKey: z.string(), level: z.number().min(1).max(4) })),
   devRequest: z.object({ what: z.string(), why: z.string().optional(), format: z.string().optional() }).optional(),
   submit: z.boolean().optional(),
 });

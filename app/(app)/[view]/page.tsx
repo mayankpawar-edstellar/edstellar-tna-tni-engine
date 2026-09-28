@@ -25,9 +25,14 @@ import { ServicesView } from "@/components/services/ServicesView";
 import { AiView } from "@/components/ai/AiView";
 import { AnalyticsView } from "@/components/analytics/AnalyticsView";
 import { MeGapsView, MePlanView, MePathView, MgrHomeView, MgrGapsView, MgrPlansView, MgrPathsView } from "@/components/portal/PortalViews";
+import { DhHomeView, DhAssessView, DhGapsView, DhPlansView, DhPathsView } from "@/components/portal/DhViews";
+import { CalibrationView } from "@/components/calibration/CalibrationView";
+import { OversightView } from "@/components/calibration/OversightView";
+
+interface ViewCtx { subject?: string }
 
 // Views with a real module component built. Others fall back to a placeholder.
-const IMPLEMENTED: Record<string, () => Promise<React.ReactNode> | React.ReactNode> = {
+const IMPLEMENTED: Record<string, (ctx: ViewCtx) => Promise<React.ReactNode> | React.ReactNode> = {
   setup: () => <SetupView />,
   import: () => <ImportView />,
   framework: () => <FrameworkView />,
@@ -53,17 +58,28 @@ const IMPLEMENTED: Record<string, () => Promise<React.ReactNode> | React.ReactNo
   me_gaps: () => <MeGapsView />,
   me_plan: () => <MePlanView />,
   me_path: () => <MePathView />,
-  // Manager / Dept Head portal
+  // Manager portal
   mgr_home: () => <MgrHomeView />,
   mgr_gaps: () => <MgrGapsView />,
   mgr_plans: () => <MgrPlansView />,
   mgr_paths: () => <MgrPathsView />,
+  // Department Head portal (BRD §3/§6.4b, v1.9)
+  dh_home: () => <DhHomeView />,
+  dh_assess: () => <DhAssessView />,
+  dh_calibration: (ctx) => <CalibrationView subject={ctx.subject} />,
+  dh_gaps: () => <DhGapsView />,
+  dh_plans: () => <DhPlansView />,
+  dh_paths: () => <DhPathsView />,
+  // Admin: HR calibration oversight
+  calibration: () => <OversightView />,
 };
 
 // Central module router. Validates the view belongs to the signed-in user's portal, then
 // renders the module. Phase 0 renders placeholders; later phases swap in real components here.
-export default async function ViewPage({ params }: { params: Promise<{ view: string }> }) {
+export default async function ViewPage({ params, searchParams }: { params: Promise<{ view: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { view } = await params;
+  const sp = await searchParams;
+  const empParam = Array.isArray(sp.emp) ? sp.emp[0] : sp.emp;
   const user = await requireUser();
   const portal = portalFor(user);
 
@@ -80,7 +96,7 @@ export default async function ViewPage({ params }: { params: Promise<{ view: str
   if (!meta) notFound();
 
   const impl = IMPLEMENTED[view];
-  if (impl) return <>{await impl()}</>;
+  if (impl) return <>{await impl({ subject: empParam })}</>;
 
   // Not yet built in the current phase — placeholder.
   return <ModulePlaceholder meta={meta} />;

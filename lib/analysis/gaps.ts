@@ -20,14 +20,24 @@ export interface EmployeeGap {
   criticality: string;
   required: number;
   self: number | null;
-  manager: number | null;
+  manager: number | null; // effective (calibrated where a calibration exists), used for the gap
+  managerOriginal: number | null; // the manager's original rating, used for the perception gap
   current: number; // anchor
   gap: number; // max(0, required - current)
-  perception: number | null; // self - manager
+  perception: number | null; // self - managerOriginal (never hidden by calibration)
   lowConfidence: boolean; // no manager rating
+  calibrated: boolean; // a Department Head calibrated the manager rating for this item
 }
 
 interface RatingMaps { self: Map<string, number>; manager: Map<string, number> }
+
+/** Calibrated levels keyed `${employeeId}:${itemType}:${itemKey}` (action = calibrate only). */
+async function calibrationMap(organisationId: string): Promise<Map<string, number>> {
+  const cals = await prisma.ratingCalibration.findMany({ where: { organisationId, action: "calibrate", calibratedLevel: { not: null } } });
+  const m = new Map<string, number>();
+  for (const c of cals) if (c.calibratedLevel != null) m.set(`${c.employeeId}:${c.itemType}:${c.itemKey}`, c.calibratedLevel);
+  return m;
+}
 
 /** All per-employee, per-item gap records for the org (only items that have at least one rating). */
 export async function computeEmployeeGaps(organisationId: string): Promise<EmployeeGap[]> {
@@ -46,6 +56,7 @@ export async function computeEmployeeGaps(organisationId: string): Promise<Emplo
     for (const rt of r.ratings) (r.raterType === "self" ? m.self : m.manager).set(`${rt.itemType}:${rt.itemKey}`, rt.level);
     byEmp.set(r.employeeId, m);
   }
+  const calMap = await calibrationMap(organisationId);
 
   // Cache instruments per role title.
   const instCache = new Map<string, Awaited<ReturnType<typeof getRoleInstrument>>>();
@@ -60,14 +71,18 @@ export async function computeEmployeeGaps(organisationId: string): Promise<Emplo
 
     const push = (itemType: "skill" | "competency", itemKey: string, name: string, domain: string | null, criticality: string, required: number) => {
       const self = ratings.self.get(`${itemType}:${itemKey}`) ?? null;
-      const manager = ratings.manager.get(`${itemType}:${itemKey}`) ?? null;
+      const managerOriginal = ratings.manager.get(`${itemType}:${itemKey}`) ?? null;
+      const calibrated = calMap.get(`${e.id}:${itemType}:${itemKey}`);
+      // Effective manager value drives the gap/ranking; the original drives the perception gap.
+      const manager = calibrated ?? managerOriginal;
       const current = manager ?? self;
       if (current == null) return;
       out.push({
         employeeId: e.id, employeeName: e.fullName, department: e.department, businessUnit: e.businessUnit,
         role: e.jobRole, level: e.jobLevel, itemType, itemKey, name, domain, criticality,
-        required, self, manager, current, gap: Math.max(0, required - current),
-        perception: self != null && manager != null ? self - manager : null, lowConfidence: manager == null,
+        required, self, manager, managerOriginal, current, gap: Math.max(0, required - current),
+        perception: self != null && managerOriginal != null ? self - managerOriginal : null,
+        lowConfidence: managerOriginal == null, calibrated: calibrated != null,
       });
     };
     inst.skills.forEach((s) => push("skill", s.skillId, s.name, s.domain, s.criticality, s.requiredLevel));
@@ -142,7 +157,7 @@ export function domainGaps(gaps: EmployeeGap[]): { domain: string; gap: number }
 }
 
 // --- Single-employee gap profile (BRD §6.8 drill-down) -----------------------
-export interface ProfileItem { name: string; domain: string | null; criticality: string; required: number; self: number | null; manager: number | null; current: number | null; gap: number; perception: number | null }
+export interface ProfileItem { name: string; domain: string | null; criticality: string; required: number; self: number | null; manager: number | null; managerOriginal: number | null; current: number | null; gap: number; perception: number | null; calibrated: boolean }
 export interface EmployeeProfile {
   employeeId: string; name: string; role: string; department: string; level: string; managerName: string | null;
   skills: ProfileItem[]; competencies: ProfileItem[];
@@ -158,12 +173,15 @@ export async function computeEmployeeProfile(organisationId: string, employeeId:
   const responses = survey ? await prisma.surveyResponse.findMany({ where: { surveyId: survey.id, employeeId }, include: { ratings: true } }) : [];
   const self = new Map<string, number>(), manager = new Map<string, number>();
   responses.forEach((r) => r.ratings.forEach((rt) => (r.raterType === "self" ? self : manager).set(`${rt.itemType}:${rt.itemKey}`, rt.level)));
+  const calMap = await calibrationMap(organisationId);
 
   const build = (itemType: "skill" | "competency", key: string, name: string, domain: string | null, criticality: string, required: number): ProfileItem => {
     const s = self.get(`${itemType}:${key}`) ?? null;
-    const m = manager.get(`${itemType}:${key}`) ?? null;
+    const mOriginal = manager.get(`${itemType}:${key}`) ?? null;
+    const calibrated = calMap.get(`${employeeId}:${itemType}:${key}`);
+    const m = calibrated ?? mOriginal; // effective manager value for the gap
     const current = m ?? s;
-    return { name, domain, criticality, required, self: s, manager: m, current, gap: current == null ? 0 : Math.max(0, required - current), perception: s != null && m != null ? s - m : null };
+    return { name, domain, criticality, required, self: s, manager: m, managerOriginal: mOriginal, current, gap: current == null ? 0 : Math.max(0, required - current), perception: s != null && mOriginal != null ? s - mOriginal : null, calibrated: calibrated != null };
   };
   const skills = inst.skills.map((sk) => build("skill", sk.skillId, sk.name, sk.domain, sk.criticality, sk.requiredLevel)).sort((a, b) => b.gap - a.gap);
   const competencies = inst.competencies.map((c) => build("competency", c.competencyId, c.name, null, "C2", c.requiredLevel)).sort((a, b) => b.gap - a.gap);
@@ -189,7 +207,8 @@ export function perceptionRows(gaps: EmployeeGap[]): PerceptionRow[] {
   });
   return [...map.values()].map((g) => {
     const selfs = g.map((x) => x.self!).filter((v) => v != null);
-    const mgrs = g.map((x) => x.manager!).filter((v) => v != null);
+    // Perception is measured against the manager's ORIGINAL rating, never the calibrated value.
+    const mgrs = g.map((x) => x.managerOriginal!).filter((v) => v != null);
     return {
       itemType: g[0].itemType, itemKey: g[0].itemKey, name: g[0].name,
       avgSelf: round1(avg(selfs)), avgManager: round1(avg(mgrs)), delta: round1(avg(selfs) - avg(mgrs)),

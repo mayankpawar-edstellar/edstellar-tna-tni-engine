@@ -20,7 +20,11 @@ const jsonPath = process.argv[2] || "prisma/data/hsbc.json";
 const D: Data = JSON.parse(readFileSync(jsonPath, "utf8"));
 
 const num = (v: string, d = 0) => { const n = Number(v); return Number.isFinite(n) ? n : d; };
-const clampLvl = (v: string) => Math.max(1, Math.min(5, Math.round(num(v, 3))));
+// The HSBC source is on a 1–5 scale; the BRD proficiency scale is 1–4 (Awareness, Working,
+// Practitioner, Expert). Cap onto 1–4 — the source's fifth level lands on Expert — so required
+// levels and ratings stay coherent on one scale (BRD §6.4a). Individual ratings are whole here;
+// half-steps enter through calibration and manual/self entry.
+const clampLvl = (v: string) => Math.max(1, Math.min(4, Math.round(num(v, 3))));
 
 function critOf(isCritical: string, impact: string, futureRel: string): string {
   const y = (isCritical || "").trim().toUpperCase().startsWith("Y");
@@ -35,6 +39,7 @@ function critOf(isCritical: string, impact: string, futureRel: string): string {
 async function wipe() {
   // Order matters (FKs). Clear all business data; keep User rows but unlink employees first.
   await prisma.user.updateMany({ data: { employeeId: null } });
+  await prisma.ratingCalibration.deleteMany({});
   await prisma.rating.deleteMany({});
   await prisma.surveyResponse.deleteMany({});
   await prisma.devRequest.deleteMany({});
@@ -242,9 +247,24 @@ async function main() {
   if (linkEmp) await prisma.user.updateMany({ where: { email: "employee@edstellar.local" }, data: { employeeId: linkEmp } });
   if (linkMgr) await prisma.user.updateMany({ where: { email: "manager@edstellar.local" }, data: { employeeId: linkMgr } });
 
+  // Department Head (v1.9): link to a senior person in the manager's department so the DH
+  // oversees real managers-with-reports and the calibration queue has content.
+  const managersWithReports = new Set(D.employees.map((x) => x["Manager ID"]).filter(Boolean));
+  const mgrDept = anyMgrEmp?.["Department"];
+  let dhEmp: (typeof D.employees)[number] | undefined;
+  if (mgrDept) {
+    const bossId = anyMgrEmp!["Manager ID"];
+    const boss = bossId ? D.employees.find((e) => e["Employee ID"] === bossId) : undefined;
+    if (boss && boss["Department"] === mgrDept) dhEmp = boss;
+    if (!dhEmp) dhEmp = D.employees.find((e) => e["Department"] === mgrDept && e["Employee ID"] !== anyMgrEmp!["Employee ID"] && managersWithReports.has(e["Employee ID"]));
+    if (!dhEmp) dhEmp = D.employees.find((e) => e["Department"] === mgrDept && e["Employee ID"] !== anyMgrEmp!["Employee ID"]);
+  }
+  const linkDh = dhEmp ? empIdByCode.get(dhEmp["Employee ID"]) : undefined;
+  if (linkDh) await prisma.user.updateMany({ where: { email: "depthead@edstellar.local" }, data: { employeeId: linkDh } });
+
   console.log(`\n✓ HSBC import complete: ${D.employees.length} employees, ${D.skillsMaster.length} skills, ${D.competencyMaster.length} competencies, ${roleIdByTitle.size} roles.`);
   console.log(`  Framework v1 locked · survey closed with ${selfRatings.length + mgrRatings.length} ratings.`);
-  console.log(`  employee@edstellar.local → ${anyEmp["Employee Name"]}; manager@edstellar.local → ${anyMgrEmp?.["Employee Name"] ?? "—"}`);
+  console.log(`  employee@edstellar.local → ${anyEmp["Employee Name"]}; manager@edstellar.local → ${anyMgrEmp?.["Employee Name"] ?? "—"}; depthead@edstellar.local → ${dhEmp?.["Employee Name"] ?? "—"} (${mgrDept ?? "—"})`);
 }
 
 main().catch((e) => { console.error(e); process.exit(1); }).finally(() => prisma.$disconnect());

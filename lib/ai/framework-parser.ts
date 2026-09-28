@@ -97,5 +97,5 @@ ${text.slice(0, 30000)}
 
 function clampLevel(n: unknown): number {
   const v = Math.round(Number(n) || 3);
-  return Math.max(1, Math.min(5, v));
+  return Math.max(1, Math.min(4, v));
 }

@@ -5,7 +5,7 @@ import { employeeScopeWhere } from "@/lib/auth/scope";
 import { computeEmployeeGaps, type EmployeeGap } from "@/lib/analysis/gaps";
 import { PageHeader } from "@/components/PageHeader";
 import { PathsView } from "@/components/paths/PathsView";
-import { LEVEL_NAME } from "@/lib/constants";
+import { LEVEL_NAME, levelLabel } from "@/lib/constants";
 
 function heat(gap: number): string {
   if (gap >= 2) return "var(--g-crit)";
@@ -47,7 +47,7 @@ export async function MeGapsView() {
         <div className="card pad0">
           <table><thead><tr><th>Skill / competency</th><th>Required</th><th>Your level</th><th>Gap</th></tr></thead>
             <tbody>{data.gaps.sort((a, b) => b.gap - a.gap).map((g, i) => (
-              <tr key={i}><td style={{ fontWeight: 600 }}>{g.name}</td><td><span className="lvlbadge">{LEVEL_NAME[g.required]}</span></td><td><span className="lvlbadge">{LEVEL_NAME[g.current]}</span></td><td className="gapnum" style={{ color: heat(g.gap) }}>{g.gap > 0 ? g.gap.toFixed(1) : "—"}</td></tr>
+              <tr key={i}><td style={{ fontWeight: 600 }}>{g.name}</td><td><span className="lvlbadge">{LEVEL_NAME[g.required]}</span></td><td><span className="lvlbadge">{levelLabel(g.current)}</span></td><td className="gapnum" style={{ color: heat(g.gap) }}>{g.gap > 0 ? g.gap.toFixed(1) : "—"}</td></tr>
             ))}</tbody></table>
         </div>
       )}
@@ -67,7 +67,7 @@ export async function MePlanView() {
         <div className="card pad0">
           <table><thead><tr><th>Development area</th><th>Current</th><th>Target</th><th>Intervention</th></tr></thead>
             <tbody>{needs.map((g, i) => (
-              <tr key={i}><td style={{ fontWeight: 600 }}>{g.name}</td><td><span className="lvlbadge">{LEVEL_NAME[g.current]}</span></td><td><span className="lvlbadge">{LEVEL_NAME[g.required]}</span></td><td style={{ color: "var(--muted)" }}>{interventionFor(g.itemType, g.gap)}</td></tr>
+              <tr key={i}><td style={{ fontWeight: 600 }}>{g.name}</td><td><span className="lvlbadge">{levelLabel(g.current)}</span></td><td><span className="lvlbadge">{LEVEL_NAME[g.required]}</span></td><td style={{ color: "var(--muted)" }}>{interventionFor(g.itemType, g.gap)}</td></tr>
             ))}</tbody></table>
         </div>
       )}

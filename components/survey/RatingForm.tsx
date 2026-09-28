@@ -1,10 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PROFICIENCY_SCALE } from "@/lib/constants";
+import { PROF7 } from "@/lib/constants";
 
 const AGREE = ["Rarely", "Sometimes", "Often", "Consistently"];
-const SCALE_NAMES = PROFICIENCY_SCALE.map((s) => s.name);
 
 export interface FormInstrument {
   skills: { skillId: string; name: string }[];
@@ -54,10 +53,13 @@ export function RatingForm({
   instrument.competencies.forEach((c) => c.statements.forEach((_, j) => { if (stmtAns[`${c.competencyId}_${j}`]) got++; }));
   const pct = needed ? Math.round((got / needed) * 100) : 0;
 
+  // Rolled-up competency level = average of the behavioural-statement responses (BRD §6.4a).
+  // A statement average is a legitimate fraction (kept to one decimal), on the 1–4 scale.
   function compLevel(compId: string, statements: string[]): number | null {
     const vals = statements.map((_, j) => stmtAns[`${compId}_${j}`]).filter(Boolean) as number[];
     if (vals.length < statements.length) return null;
-    return Math.max(1, Math.min(5, Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)));
+    const a = vals.reduce((x, y) => x + y, 0) / vals.length;
+    return Math.max(1, Math.min(4, Math.round(a * 10) / 10));
   }
 
   async function submit(finalize: boolean) {
@@ -94,8 +96,8 @@ export function RatingForm({
           <div className="pv-item" key={s.skillId} style={{ margin: "8px 16px" }}>
             <div className="sk">{s.name}</div>
             <div className="pv-rate"><div className="rl">{raterType === "self" ? "Your current proficiency" : "Observed proficiency"}</div>
-              <div className="pv-scale">{SCALE_NAMES.map((name, i) => (
-                <div key={name} className={`pv-opt ${skillAns[s.skillId] === i + 1 ? "req" : ""}`} style={{ cursor: "pointer" }} onClick={() => setSkillAns((a) => ({ ...a, [s.skillId]: i + 1 }))}>{name}</div>
+              <div className="pv-scale">{PROF7.map((o) => (
+                <div key={o.value} className={`pv-opt ${skillAns[s.skillId] === o.value ? "req" : ""}`} style={{ cursor: "pointer" }} title={o.hint || undefined} onClick={() => setSkillAns((a) => ({ ...a, [s.skillId]: o.value }))}>{Number.isInteger(o.value) ? o.name : o.value}</div>
               ))}</div>
             </div>
           </div>

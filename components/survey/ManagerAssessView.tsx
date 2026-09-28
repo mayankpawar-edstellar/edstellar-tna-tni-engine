@@ -23,9 +23,25 @@ export async function ManagerAssessView() {
     selfSubmitted: selfSub.has(e.id), mgrSubmitted: mgrSub.has(e.id),
   }));
 
+  // Calibration feedback from the Department Head on this manager's reports (BRD §6.4b, v1.9).
+  const cals = await prisma.ratingCalibration.findMany({ where: { organisationId: org.id, employeeId: { in: team.map((e) => e.id) } }, orderBy: { createdAt: "desc" } });
+  const calibrated = cals.filter((c) => c.action === "calibrate");
+  const sentBack = cals.filter((c) => c.action === "send_back");
+  const dhName = cals[0]?.byName ?? "your department head";
+
   return (
     <>
       <PageHeader title="Team assessments" subtitle="Rate each of your reports on the skills and competencies their role requires. Your ratings anchor their gap analysis; the self-vs-manager difference is the perception gap." />
+      {(calibrated.length > 0 || sentBack.length > 0) && (
+        <div className="anchornote" style={{ borderColor: "var(--brass)", background: "var(--brass-050)" }}>
+          <div>
+            <b>Calibration from your department head.</b>{" "}
+            {calibrated.map((c) => `On ${c.employeeName} · ${c.itemName}: adjusted ${c.originalLevel}→${c.calibratedLevel} — “${c.reason}”.`).join(" ")}{" "}
+            {sentBack.map((c) => `On ${c.employeeName} · ${c.itemName}: sent back to revise — “${c.reason}”.`).join(" ")}{" "}
+            Your original ratings are preserved — speak with {dhName} to discuss.
+          </div>
+        </div>
+      )}
       {!survey ? (
         <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>The survey isn&apos;t open yet</div></div>
       ) : rows.length === 0 ? (

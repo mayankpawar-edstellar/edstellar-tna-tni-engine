@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { LEVEL_NAME } from "@/lib/constants";
+import { LEVEL_NAME, levelLabel } from "@/lib/constants";
 
 export interface IdpData {
   orgName: string;
@@ -34,7 +34,7 @@ export function IdpClient({ data }: { data: IdpData }) {
             <table>
               <thead><tr><th>Skill / competency</th><th>Current</th><th>Required</th><th>Intervention</th></tr></thead>
               <tbody>{emp.needs.map((n, i) => (
-                <tr key={i}><td style={{ fontWeight: 600 }}>{n.name}</td><td><span className="lvlbadge">{LEVEL_NAME[n.current] || n.current}</span></td><td><span className="lvlbadge">{LEVEL_NAME[n.required] || n.required}</span></td><td style={{ color: "var(--muted)" }}>{n.intervention}</td></tr>
+                <tr key={i}><td style={{ fontWeight: 600 }}>{n.name}</td><td><span className="lvlbadge">{levelLabel(n.current)}</span></td><td><span className="lvlbadge">{LEVEL_NAME[n.required] || n.required}</span></td><td style={{ color: "var(--muted)" }}>{n.intervention}</td></tr>
               ))}</tbody>
             </table>
           </div>

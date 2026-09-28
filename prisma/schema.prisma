@@ -399,17 +399,47 @@ model SurveyResponse {
   @@index([surveyId])
 }
 
-/// One rating per assessed item (skill or competency) on the 1-4 proficiency scale.
+/// One rating per assessed item (skill or competency) on the 1–4 proficiency scale with
+/// half-steps (BRD §6.4a): an individual rating is whole or half (1, 1.5 … 4); a competency's
+/// rolled-up level may carry a statement-average fraction. Float for that reason.
 model Rating {
   id         String   @id @default(cuid())
   responseId String
   response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
   itemType   String   // skill | competency
   itemKey    String   // skillId | competencyId
-  level      Int      // 1..4
+  level      Float    // 1..4 (half-steps)
 
   @@unique([responseId, itemType, itemKey])
   @@index([responseId])
+}
+
+/// Rating calibration by a Department Head (BRD §6.4b, v1.9). A governance layer over manager
+/// ratings that never overwrites the manager's number: the original is preserved, the adjustment
+/// is attributed (who / when / from / to / why) and reversible, and it is written to the audit
+/// log. `action` = calibrate (adjusted level + reason) or send_back (returned to the manager with
+/// a comment). One active record per (employee, item); undo/clear removes it (history stays in the
+/// Activity Log). The perception gap is always computed on the manager's original rating.
+model RatingCalibration {
+  id              String   @id @default(cuid())
+  organisationId  String
+  employeeId      String   // the subject whose rating is calibrated
+  employeeName    String   // denormalised for the queue / oversight views
+  itemType        String   // skill | competency
+  itemKey         String   // skillId | competencyId
+  itemName        String   // denormalised item label
+  managerName     String   // the manager who submitted the original rating
+  action          String   // calibrate | send_back
+  originalLevel   Float    // the manager's original rating (preserved)
+  calibratedLevel Float?   // the adjusted level (action = calibrate)
+  reason          String?  // calibrate: framework-anchored reason; send_back: comment to manager
+  byUserId        String?
+  byName          String   // the Department Head
+  createdAt       DateTime @default(now())
+
+  @@unique([organisationId, employeeId, itemType, itemKey])
+  @@index([organisationId])
+  @@index([employeeId])
 }
 
 /// Employee-submitted development request (BRD §6.4) → feeds TNI employee-request consolidation.

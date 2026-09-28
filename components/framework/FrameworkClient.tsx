@@ -239,7 +239,7 @@ function AddSkill({ domains, defaultDomain, onDone }: { domains: FwData["domains
       <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr 1fr 1fr auto", gap: 8, alignItems: "end" }}>
         <div><div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 600, marginBottom: 3 }}>Skill name</div><input style={inp} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Incident Investigation" /></div>
         <div><div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 600, marginBottom: 3 }}>Domain</div><select style={{ ...inp, cursor: "pointer" }} value={domainId} onChange={(e) => setDomainId(e.target.value)}>{domains.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></div>
-        <div><div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 600, marginBottom: 3 }}>Required level</div><select style={{ ...inp, cursor: "pointer" }} value={level} onChange={(e) => setLevel(Number(e.target.value))}>{[1, 2, 3, 4, 5].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select></div>
+        <div><div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 600, marginBottom: 3 }}>Required level</div><select style={{ ...inp, cursor: "pointer" }} value={level} onChange={(e) => setLevel(Number(e.target.value))}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select></div>
         <div><div style={{ fontSize: 10.5, color: "var(--muted)", fontWeight: 600, marginBottom: 3 }}>Criticality</div><select style={{ ...inp, cursor: "pointer" }} value={crit} onChange={(e) => setCrit(e.target.value as Criticality)}>{CRITICALITY.map((c) => <option key={c}>{c}</option>)}</select></div>
         <button className="btn" onClick={add} disabled={!name}>Add</button>
       </div>
@@ -348,7 +348,7 @@ function AddCompetency({ onDone }: { onDone: () => void }) {
     <div className="card" style={{ marginBottom: 14, background: "var(--pine-050)", border: "1px solid #cfe0d6" }}>
       <div style={{ display: "grid", gridTemplateColumns: "1.6fr 1fr 1fr", gap: 8, marginBottom: 8 }}>
         <input style={inp} placeholder="Competency name" value={name} onChange={(e) => setName(e.target.value)} />
-        <select style={{ ...inp, cursor: "pointer" }} value={level} onChange={(e) => setLevel(Number(e.target.value))}>{[1, 2, 3, 4, 5].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select>
+        <select style={{ ...inp, cursor: "pointer" }} value={level} onChange={(e) => setLevel(Number(e.target.value))}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select>
         <select style={{ ...inp, cursor: "pointer" }} value={crit} onChange={(e) => setCrit(e.target.value as Criticality)}>{CRITICALITY.map((c) => <option key={c}>{c}</option>)}</select>
       </div>
       <input style={{ ...inp, marginBottom: 8 }} placeholder="Behavioural statements, separated by ;" value={statements} onChange={(e) => setStatements(e.target.value)} />

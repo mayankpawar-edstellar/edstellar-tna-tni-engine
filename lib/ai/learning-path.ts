@@ -38,4 +38,4 @@ Return JSON: { "steps": [ {"title","itemName","currentLevel","targetLevel","inte
   }));
 }
 
-const clamp = (n: unknown) => Math.max(1, Math.min(5, Math.round(Number(n) || 2)));
+const clamp = (n: unknown) => Math.max(1, Math.min(4, Math.round(Number(n) || 2)));

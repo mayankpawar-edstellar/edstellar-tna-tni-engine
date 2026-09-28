@@ -14,8 +14,10 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:import-hsbc": "tsx prisma/import-hsbc.ts",
     "db:seed:fgd": "tsx prisma/seed-fgd-hsbc.ts",
+    "db:seed:calibration": "tsx prisma/seed-calibration-hsbc.ts",
     "db:derive": "tsx prisma/derive-artifacts.ts",
     "db:provision": "tsx prisma/provision.ts",
+    "db:reset-empty": "tsx prisma/reset-empty.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force"
   },

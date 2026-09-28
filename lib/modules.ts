@@ -71,6 +71,8 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   ai: { title: "AI & Deployment", icon: "cpu",
     subtitle: "Where the model runs and how AI is used. Every AI step is Accept / Modify / Manual, with a No-AI mode.",
     will: ["Deployment mode: Standard / Private-AI / No-AI", "Per-step human-in-the-loop control", "Anonymise-at-the-boundary", "Full AI audit trail"] },
+  calibration: { title: "Rating Calibration — oversight", icon: "target",
+    subtitle: "HR-level oversight of every rating calibration department heads make this cycle: volume, direction and a per-head breakdown, so new authority carries its own oversight." },
   access: { title: "Users & Access", icon: "users",
     subtitle: "Role-based access with row-level data scope: managers see their team, department heads their department.",
     will: ["Role & scope matrix", "Row-level data scope", "Approval routes", "Audit log"] },
@@ -84,6 +86,14 @@ export const MODULE_META: Record<string, ModuleMeta> = {
   mgr_gaps: { title: "Team gaps", icon: "target", subtitle: "Skill and competency gaps for your direct reports, with drill-down." },
   mgr_plans: { title: "Team plans", icon: "users", subtitle: "Review and edit development plans for your team." },
   mgr_paths: { title: "Team learning paths", icon: "grad", subtitle: "Review and edit sequenced learning paths for your team." },
+
+  // --- Department Head portal (BRD §3/§6.4b, v1.9) ---
+  dh_home: { title: "Department overview", icon: "dashboard", subtitle: "Every team under you, in one place — with the managers who rate them." },
+  dh_assess: { title: "Team assessments", icon: "clipboard", subtitle: "Every employee in your department and the state of their assessment — open anyone to review and calibrate." },
+  dh_calibration: { title: "Rating calibration", icon: "target", subtitle: "Review your managers' ratings and calibrate for consistency across teams — attributed, non-blocking, on the record." },
+  dh_gaps: { title: "Department gaps", icon: "target", subtitle: "Shared development areas across every team in your department." },
+  dh_plans: { title: "Department plans", icon: "users", subtitle: "Review and adjust development plans for anyone in your department." },
+  dh_paths: { title: "Department learning paths", icon: "grad", subtitle: "Accept or modify the AI-suggested learning path for anyone in your department." },
 
   // --- Employee portal ---
   me_survey: { title: "My assessment", icon: "clipboard", subtitle: "Complete your self-assessment and development requests." },
