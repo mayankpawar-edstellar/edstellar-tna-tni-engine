@@ -28,6 +28,8 @@ import { MeGapsView, MePlanView, MePathView, MgrHomeView, MgrGapsView, MgrPlansV
 import { DhHomeView, DhAssessView, DhGapsView, DhPlansView, DhPathsView } from "@/components/portal/DhViews";
 import { CalibrationView } from "@/components/calibration/CalibrationView";
 import { OversightView } from "@/components/calibration/OversightView";
+import { LockedView } from "@/components/common/LockedView";
+import { getReadiness, GATED_VIEWS } from "@/lib/readiness";
 
 interface ViewCtx { subject?: string }
 
@@ -45,7 +47,7 @@ const IMPLEMENTED: Record<string, (ctx: ViewCtx) => Promise<React.ReactNode> | R
   tna: () => <TnaView />,
   tni: () => <TniView />,
   idp: () => <IdpView />,
-  paths: () => <PathsView />,
+  paths: (ctx) => <PathsView initialEmployeeId={ctx.subject} />,
   roadmap: () => <RoadmapView />,
   calendar: () => <CalendarView />,
   dashboard: () => <DashboardView />,
@@ -62,14 +64,14 @@ const IMPLEMENTED: Record<string, (ctx: ViewCtx) => Promise<React.ReactNode> | R
   mgr_home: () => <MgrHomeView />,
   mgr_gaps: () => <MgrGapsView />,
   mgr_plans: () => <MgrPlansView />,
-  mgr_paths: () => <MgrPathsView />,
+  mgr_paths: (ctx) => <MgrPathsView emp={ctx.subject} />,
   // Department Head portal (BRD §3/§6.4b, v1.9)
   dh_home: () => <DhHomeView />,
   dh_assess: () => <DhAssessView />,
   dh_calibration: (ctx) => <CalibrationView subject={ctx.subject} />,
   dh_gaps: () => <DhGapsView />,
   dh_plans: () => <DhPlansView />,
-  dh_paths: () => <DhPathsView />,
+  dh_paths: (ctx) => <DhPathsView emp={ctx.subject} />,
   // Admin: HR calibration oversight
   calibration: () => <OversightView />,
 };
@@ -94,6 +96,15 @@ export default async function ViewPage({ params, searchParams }: { params: Promi
 
   const meta = MODULE_META[view];
   if (!meta) notFound();
+
+  // Empty-until-built gate (prototype v2.0): downstream screens stay blank until Setup →
+  // Import (2 required sources) → Framework build. The framework screen itself is gated only
+  // until the two required imports are in.
+  if (GATED_VIEWS.has(view) || view === "framework") {
+    const r = await getReadiness();
+    const blocked = view === "framework" ? !r.frameworkBuilt && !r.importDone : !r.frameworkBuilt;
+    if (blocked) return <LockedView title={meta.title} desc={meta.subtitle} r={r} canOpen={portal === "admin"} />;
+  }
 
   const impl = IMPLEMENTED[view];
   if (impl) return <>{await impl({ subject: empParam })}</>;

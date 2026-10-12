@@ -6,6 +6,7 @@ import { computeEmployeeGaps, type EmployeeGap } from "@/lib/analysis/gaps";
 import { calibrationQueue } from "@/lib/analysis/calibration";
 import { PageHeader } from "@/components/PageHeader";
 import { PathsView } from "@/components/paths/PathsView";
+import { IdpView } from "@/components/idp/IdpView";
 
 function heat(gap: number): string {
   if (gap >= 2) return "var(--g-crit)";
@@ -179,25 +180,12 @@ export async function DhGapsView() {
 export async function DhPlansView() {
   const d = await deptData();
   if (!d) return <><PageHeader title="Department plans" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
-  const byEmp = new Map<string, { name: string; role: string; needs: number }>();
-  d.gaps.filter((g) => g.gap > 0).forEach((g) => { const e = byEmp.get(g.employeeId) || { name: g.employeeName, role: g.role, needs: 0 }; e.needs++; byEmp.set(g.employeeId, e); });
-  return (
-    <>
-      <div className="ph"><div><h1>Department plans</h1><p>Review and adjust the development plans for anyone in your department.</p></div></div>
-      {byEmp.size === 0 ? <div className="emptybox">No plans yet.</div> : (
-        <div className="card pad0">
-          <table><thead><tr><th>Employee</th><th>Role</th><th>Development areas</th></tr></thead>
-            <tbody>{[...byEmp.values()].sort((a, b) => b.needs - a.needs).map((e, i) => <tr key={i}><td style={{ fontWeight: 600 }}>{e.name}</td><td style={{ color: "var(--muted)" }}>{e.role}</td><td>{e.needs}</td></tr>)}</tbody>
-          </table>
-        </div>
-      )}
-    </>
-  );
+  return <IdpView scopeIds={d.team.map((e) => e.id)} title="Department plans" />;
 }
 
 // ---- Department learning paths (scoped person picker) ----
-export async function DhPathsView() {
+export async function DhPathsView({ emp }: { emp?: string } = {}) {
   const d = await deptData();
   if (!d) return <><PageHeader title="Department learning paths" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
-  return <PathsView scopeIds={d.team.map((e) => e.id)} />;
+  return <PathsView scopeIds={d.team.map((e) => e.id)} initialEmployeeId={emp} />;
 }

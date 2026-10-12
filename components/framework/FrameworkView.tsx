@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
 import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
-import { isConfigured } from "@/lib/ai/provider";
+import { modeConfigured } from "@/lib/ai/provider";
+import { stepControl } from "@/lib/ai/governance";
 import { PageHeader } from "@/components/PageHeader";
 import { Icon } from "@/components/Icon";
 import { FrameworkClient, type FwData } from "@/components/framework/FrameworkClient";
@@ -25,7 +26,9 @@ export async function FrameworkView() {
     );
   }
 
-  const [version, versions, domains, skills, competencies, roles, flags] = await Promise.all([
+  // AI governance (BRD §10.4): the JD-parsing step's effective control in the selected mode.
+  const ai = await stepControl("JD parsing");
+  const [version, versions, domains, skills, competencies, roles, flags, employees] = await Promise.all([
     prisma.frameworkVersion.findFirst({ where: { organisationId: org.id, current: true } }),
     prisma.frameworkVersion.findMany({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } }),
     prisma.domain.findMany({ where: { organisationId: org.id }, orderBy: { rank: "asc" }, include: { _count: { select: { skills: true } } } }),
@@ -33,13 +36,18 @@ export async function FrameworkView() {
     prisma.competency.findMany({ where: { organisationId: org.id, retired: false }, include: { statements: { orderBy: { order: "asc" } } }, orderBy: { name: "asc" } }),
     prisma.role.findMany({ where: { organisationId: org.id }, include: { roleSkills: { include: { skill: true } }, roleCompetencies: { include: { competency: true } } }, orderBy: { title: "asc" } }),
     prisma.flagQueueItem.findMany({ where: { organisationId: org.id, status: "open" }, orderBy: { createdAt: "asc" } }),
+    prisma.employee.findMany({ where: { organisationId: org.id, active: true }, select: { fullName: true, jobRole: true, department: true, jobLevel: true }, orderBy: { fullName: "asc" } }),
   ]);
+  const headByRole = new Map<string, number>();
+  employees.forEach((e) => headByRole.set(e.jobRole, (headByRole.get(e.jobRole) || 0) + 1));
 
   const data: FwData = {
     hasFramework: skills.length > 0,
     locked: version?.status === "locked",
     version: version?.version ?? null,
-    aiConfigured: isConfigured(),
+    aiConfigured: ai.control !== "Manual" && modeConfigured(ai.mode),
+    aiMode: ai.mode,
+    aiControl: ai.control,
     canBuild: can(user.role, "framework.build", "F"),
     canAuthor: can(user.role, "framework.authoring", "E"),
     canLock: can(user.role, "framework.lock", "A"),
@@ -52,7 +60,10 @@ export async function FrameworkView() {
       knowledgeArea: s.domain?.knowledgeArea ?? null, criticality: s.criticality,
       typicalRequired: s.typicalRequired ?? null, manuallyAdded: s.manuallyAdded,
       roles: s.roleSkills.map((rs) => ({ role: rs.role.title, level: rs.requiredLevel })).sort((a, b) => b.level - a.level),
+      minRequired: s.roleSkills.length ? Math.min(...s.roleSkills.map((rs) => rs.requiredLevel)) : (s.typicalRequired ?? null),
+      people: s.roleSkills.reduce((n, rs) => n + (headByRole.get(rs.role.title) || 0), 0),
     })),
+    employees: employees.map((e) => ({ name: e.fullName, role: e.jobRole, dept: e.department, level: e.jobLevel })),
     unfiled: skills.filter((s) => !s.domainId).map((s) => ({ id: s.id, name: s.name, typicalRequired: s.typicalRequired ?? 3 })),
     competencies: competencies.map((c) => ({ id: c.id, name: c.name, category: c.category, criticality: c.criticality, requiredLevel: c.requiredLevel, manuallyAdded: c.manuallyAdded, statements: c.statements.map((st) => st.text) })),
     roles: roles.map((r) => ({

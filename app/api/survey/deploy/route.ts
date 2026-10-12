@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 
 // Deploy the survey: status → live, and notify employees + their managers (BRD §9.1).
+// Programme Admin only, and only once the HR Head has locked the instrument.
 export async function POST() {
   return handle(async () => {
     const user = await requireApiUser();
@@ -16,6 +17,11 @@ export async function POST() {
 
     const survey = await prisma.survey.findFirst({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } });
     if (!survey) return NextResponse.json({ error: "Configure the survey first." }, { status: 409 });
+    if (survey.status === "live") return NextResponse.json({ error: "The survey is already live." }, { status: 409 });
+    if (survey.status === "closed") return NextResponse.json({ error: "The survey window has closed." }, { status: 409 });
+    // Separation of duties (prototype v2.0): deploy only after the HR Head validated & locked it.
+    if (!survey.generatedAt) return NextResponse.json({ error: "Generate the survey questions first." }, { status: 409 });
+    if (!survey.instrumentLocked) return NextResponse.json({ error: "The HR Head must validate and lock the instrument before it can be deployed." }, { status: 409 });
 
     const empCount = await prisma.employee.count({ where: { organisationId: org.id, active: true, consent: true } });
     if (empCount === 0) return NextResponse.json({ error: "No consented employees to survey. Import employees first." }, { status: 409 });

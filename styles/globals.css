@@ -334,6 +334,7 @@ tbody tr:hover{background:#fafcfb;}
 .stpill.scheduled{background:var(--brass-050); color:#795618;}
 .stpill.done{background:#e3efe8; color:var(--g-ok);}
 .stpill.invited{background:#e7eef7; color:#2c5b8f;}
+.stpill.draft{background:#eef1ee; color:#5c6b64;}
 .memchip{display:inline-flex; align-items:center; gap:7px; font-size:12px; padding:6px 10px; border:1px solid var(--line); border-radius:20px; background:#fff; margin:0 6px 8px 0;}
 .memchip .dep{font-size:10.5px; font-weight:700; color:var(--muted-2); background:var(--paper); padding:1px 6px; border-radius:5px;}
 .deptmix{display:flex; gap:5px; flex-wrap:wrap; margin-top:8px;}

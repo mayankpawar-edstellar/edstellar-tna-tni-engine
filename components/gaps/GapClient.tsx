@@ -15,6 +15,8 @@ export interface GapData {
   itemDepts: Record<string, string[]>;
   roleDepts: Record<string, string[]>;
   perceptionDist: { aligned: number; over: number; under: number };
+  /** Confirmed focus-group themes with a facilitator verdict (item null = net-new). */
+  themes: { name: string; item: string | null; direction: string; rootCause: string }[];
 }
 
 function heatColor(gap: number): string {
@@ -44,7 +46,7 @@ export function GapClient({ data }: { data: GapData }) {
   return (
     <>
       <div className="ph">
-        <div><h1 className="serif">Gap Analysis</h1><p>Two gaps from the same data: the <b>proficiency gap</b> (required − current) drives training needs; the <b>perception gap</b> (self − manager) is a data-quality signal, not a need. Everything is clickable — matrix cells, gap rows and people all drill down.</p></div>
+        <div><h1 className="serif">Gap Analysis</h1><p>Two gaps from the same data: the <b>proficiency gap</b> (required − current) drives training needs; the <b>perception gap</b> (self − manager) is a data-quality and self-awareness signal — not a training need, and never part of the ranking. Everything is clickable — matrix cells, gap rows and people all drill down.</p></div>
       </div>
       <div className="tabs">
         <button className={tab === "proficiency" ? "on" : ""} onClick={() => setTab("proficiency")}>Proficiency gap</button>
@@ -65,6 +67,10 @@ function Proficiency({ data, onEmployee }: { data: GapData; onEmployee: (id: str
   const [matrixMode, setMatrixMode] = useState<"required" | "gap">("gap");
   const [drillItem, setDrillItem] = useState<string | null>(null); // `${itemType}:${itemKey}`
   const [cell, setCell] = useState<{ role: string; itemKey: string; itemType: "skill" | "competency"; itemName: string } | null>(null);
+  // Focus-group verdict filter (set by the clickable chips in the triangulation panel). Skills only.
+  const [triFilter, setTriFilterRaw] = useState<string | null>(null);
+  const setTriFilter = (dir: string) => { const next = triFilter === dir ? null : dir; setTriFilterRaw(next); if (next) setView("skill"); };
+  const switchView = (v: "skill" | "competency") => { setView(v); if (v === "competency") setTriFilterRaw(null); };
 
   const baseMatrix = view === "skill" ? data.matrixSkills : data.matrixComps;
   // Narrow the matrix: columns to roles in the chosen department, rows to the chosen criticality.
@@ -77,7 +83,8 @@ function Proficiency({ data, onEmployee }: { data: GapData; onEmployee: (id: str
 
   const rows = useMemo(() => data.items.filter((i) => i.itemType === view)
     .filter((i) => crit === "All" || i.criticality === crit)
-    .filter((i) => dept === "All" || (data.itemDepts[`${i.itemType}:${i.itemKey}`] || []).includes(dept)), [data, view, crit, dept]);
+    .filter((i) => dept === "All" || (data.itemDepts[`${i.itemType}:${i.itemKey}`] || []).includes(dept))
+    .filter((i) => !triFilter || i.triangulation === triFilter), [data, view, crit, dept, triFilter]);
 
   const drillData = drillItem ? data.items.find((i) => `${i.itemType}:${i.itemKey}` === drillItem) : null;
 
@@ -85,7 +92,7 @@ function Proficiency({ data, onEmployee }: { data: GapData; onEmployee: (id: str
     <>
       <div className="anchornote"><div><b>Proficiency gap = required − current</b>, current anchored on the manager rating (self as low-confidence fallback). Click a <b>matrix cell</b> for the role-by-item detail, a <b>gap row</b> for the people behind it, or a <b>person</b> for their full profile.</div></div>
       <div className="filters">
-        <div className="toggle"><button className={view === "skill" ? "on" : ""} onClick={() => setView("skill")}>Skills</button><button className={view === "competency" ? "on" : ""} onClick={() => setView("competency")}>Competencies</button></div>
+        <div className="toggle"><button className={view === "skill" ? "on" : ""} onClick={() => switchView("skill")}>Skills</button><button className={view === "competency" ? "on" : ""} onClick={() => switchView("competency")}>Competencies</button></div>
         <div className="sel"><label>Department</label><select value={dept} onChange={(e) => setDept(e.target.value)}><option>All</option>{data.departments.map((d) => <option key={d}>{d}</option>)}</select></div>
         <div className="sel"><label>Criticality</label><select value={crit} onChange={(e) => setCrit(e.target.value)}><option>All</option>{["C1", "C2", "C3", "C4"].map((c) => <option key={c}>{c}</option>)}</select></div>
         <div className="sel"><label>Look up an employee</label><select value="" onChange={(e) => e.target.value && onEmployee(e.target.value)}><option value="">Look up an employee…</option>{data.employees.map((em) => <option key={em.id} value={em.id}>{em.name} · {em.dept}</option>)}</select></div>
@@ -118,15 +125,18 @@ function Proficiency({ data, onEmployee }: { data: GapData; onEmployee: (id: str
         </div>
       )}
 
+      {data.themes.length > 0 && <TriPanel themes={data.themes} active={triFilter} onPick={setTriFilter} />}
+      {triFilter && <TriBanner dir={triFilter} count={rows.length} extendNames={data.themes.filter((t) => t.direction === "Extends").map((t) => t.name)} onClear={() => setTriFilter(triFilter)} />}
+
       <div className="card pad0">
         <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--line)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 12.5, color: "var(--muted)" }}><b style={{ color: "var(--ink)" }}>{rows.length}</b> {view === "skill" ? "skill" : "competency"} gaps</div>
+          <div style={{ fontSize: 12.5, color: "var(--muted)" }}><b style={{ color: "var(--ink)" }}>{rows.length}</b> {view === "skill" ? "skill" : "competency"} gaps{triFilter && <> · <span className={`tag ${DIRCLS[triFilter]}`}>{triFilter}</span></>}</div>
           <div style={{ fontSize: 12, color: "var(--muted)" }}>Click a row to see the people behind the gap</div>
         </div>
         <table>
           <thead><tr><th>{view === "skill" ? "Skill" : "Competency"}</th><th>Domain</th><th>Required</th><th>Current</th><th>Gap</th><th>Coverage</th><th>Affected</th><th>Criticality</th></tr></thead>
           <tbody>
-            {rows.length === 0 ? <tr><td colSpan={8} style={{ textAlign: "center", color: "var(--muted)", padding: 28 }}>No gaps match these filters.</td></tr> :
+            {rows.length === 0 ? <tr><td colSpan={8} style={{ textAlign: "center", color: "var(--muted)", padding: 28 }}>{triFilter === "Extends" ? "Extends findings are net-new needs — they are not measured as gaps this cycle." : "No gaps match these filters."}</td></tr> :
               rows.map((r) => (
                 <tr key={r.itemKey} className="clickrow" onClick={() => setDrillItem(`${r.itemType}:${r.itemKey}`)}>
                   <td style={{ fontWeight: 600 }}>{r.name}{r.triangulation && <><br /><span className={`tag ${DIRCLS[r.triangulation]}`} style={{ marginTop: 3 }}>{r.triangulation}</span></>}</td>
@@ -206,7 +216,7 @@ function Proficiency({ data, onEmployee }: { data: GapData; onEmployee: (id: str
   );
 }
 
-function ProfileDrill({ profile, scale, onClose }: { profile: EmployeeProfile; scale: GapData["scale"]; onClose: () => void }) {
+export function ProfileDrill({ profile, scale, onClose }: { profile: EmployeeProfile; scale: GapData["scale"]; onClose: () => void }) {
   const initials = profile.name.split(/\s+/).map((w) => w[0]).join("").replace(".", "").slice(0, 2).toUpperCase();
   const row = (x: EmployeeProfile["skills"][number]) => (
     <tr key={x.name}>
@@ -247,7 +257,7 @@ function Perception({ data }: { data: GapData }) {
     <>
       <div className="card" style={{ marginBottom: 16, background: "var(--pine-050)", borderColor: "#cfe0d6" }}>
         <h3 style={{ marginBottom: 6 }}>What the perception gap is</h3>
-        <p style={{ fontSize: 13, color: "#2c4a40", margin: 0 }}>Perception gap = <b>self rating − manager rating</b> for the same person and item. It does <b>not</b> add a training need — it tells you whether employee and manager <b>agree</b> on the current level, which is how much you can trust the proficiency gap. Rating yourself above your manager (over-confident) often means the real gap is <b>bigger</b> than you think; rating below (under-confident) may mean confidence or exposure is needed more than training.</p>
+        <p style={{ fontSize: 13, color: "#2c4a40", margin: 0 }}>Perception gap = <b>self rating − manager rating</b> for the same person and item. It is a <b>data-quality and self-awareness signal</b>, not a training need, and it never enters the gap-importance ranking. It does <b>not</b> add a training need — it tells you whether employee and manager <b>agree</b> on the current level, which is how much you can trust the proficiency gap. Rating yourself above your manager (over-confident) often means the real gap is <b>bigger</b> than you think; rating below (under-confident) may mean confidence or exposure is needed more than training.</p>
       </div>
       <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(3,1fr)", marginBottom: 18 }}>
         <div className="dirbucket"><div className="big" style={{ color: "var(--g-ok)" }}>{d.aligned}%</div><div className="lab" style={{ color: "var(--g-ok)" }}>Aligned</div><div className="ds">Self and manager agree. The proficiency gap here is trustworthy.</div></div>
@@ -272,6 +282,53 @@ function Perception({ data }: { data: GapData }) {
         </div>
       )}
     </>
+  );
+}
+
+const TRI_LABEL: Record<string, string> = { Corroborates: "corroborate", Contradicts: "contradict", Extends: "extend" };
+
+function TriPanel({ themes, active, onPick }: { themes: GapData["themes"]; active: string | null; onPick: (dir: string) => void }) {
+  const count = (d: string) => themes.filter((t) => t.direction === d).length;
+  return (
+    <div className="card" style={{ marginBottom: 16, borderLeft: "3px solid var(--brass)" }}>
+      <div className="cardhead"><h3>Focus groups say <span style={{ fontWeight: 400, color: "var(--muted)", fontSize: 12.5 }}>— the third input, triangulated against these gaps</span></h3>
+        <div style={{ display: "flex", gap: 6 }}>{["Corroborates", "Contradicts", "Extends"].map((d) => {
+          const on = active === d;
+          return <span key={d} className={`tag ${DIRCLS[d]}`} onClick={() => onPick(d)} title={`Filter the gaps table to ${TRI_LABEL[d]} gaps`} style={{ cursor: "pointer", userSelect: "none", ...(on ? { outline: "2px solid var(--ink)", outlineOffset: 1, fontWeight: 800 } : {}) }}>{count(d)} {TRI_LABEL[d]}{on ? " ✕" : ""}</span>;
+        })}</div>
+      </div>
+      <div style={{ fontSize: 11, color: "var(--muted-2)", margin: "-4px 0 10px" }}>Click a verdict to filter the gaps table to the skills carrying it{active ? <> — <b>showing {active}</b>. <span style={{ cursor: "pointer", textDecoration: "underline" }} onClick={() => onPick(active)}>Clear</span></> : "."}</div>
+      <div style={{ display: "grid", gap: 7 }}>
+        {themes.map((t, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 12.5, cursor: "pointer" }} onClick={() => onPick(t.direction)}>
+            <span className={`tag ${DIRCLS[t.direction]}`} style={{ flex: "0 0 auto" }}>{t.direction}</span>
+            <span style={{ fontWeight: 600 }}>{t.item ?? t.name}</span>
+            {t.item && <span style={{ color: "var(--muted)" }}>{t.name}</span>}
+            <span className="rootcause" style={{ marginLeft: "auto" }}>root cause: {t.rootCause}</span>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 10 }}>Corroborated gaps gain confidence; <b style={{ color: "var(--g-hi)" }}>contradicted</b> ones are held for review before spend; extended ones are net-new, routed to framework. Matched gaps are tagged in the table below.</div>
+    </div>
+  );
+}
+
+function TriBanner({ dir, count, extendNames, onClear }: { dir: string; count: number; extendNames: string[]; onClear: () => void }) {
+  const isExt = dir === "Extends";
+  const bg = dir === "Contradicts" ? "#f7e4de" : isExt ? "var(--brass-050)" : "#e3efe8";
+  const bd = dir === "Contradicts" ? "#e8b7a6" : isExt ? "#e8d6ad" : "#bfe0cd";
+  return (
+    <div className="card" style={{ marginBottom: 12, background: bg, borderColor: bd, display: "flex", alignItems: "center", gap: 12, padding: "12px 16px" }}>
+      <span className={`tag ${DIRCLS[dir]}`} style={{ flex: "0 0 auto" }}>Focus groups: {dir}</span>
+      <div style={{ fontSize: 12.5, color: "#33403a" }}>
+        {isExt
+          ? <><b>Extends findings are net-new needs</b> — surfaced only in focus groups, not measured as gaps this cycle, so they don&apos;t appear below. They&apos;re routed to framework review{extendNames.length ? <>: <b>{extendNames.join(", ")}</b></> : ""}.</>
+          : dir === "Corroborates"
+            ? <>Showing the <b>{count}</b> gap{count === 1 ? "" : "s"} the focus groups <b>confirmed</b> — higher confidence these are real training needs.</>
+            : <>Showing the <b>{count}</b> gap{count === 1 ? "" : "s"} the focus groups <b>contradicted</b> — held for review before spend, as the root cause looks like process or tooling, not skills.</>}
+      </div>
+      <button className="btn ghost" style={{ marginLeft: "auto", padding: "6px 12px", whiteSpace: "nowrap" }} onClick={onClear}>Clear filter ✕</button>
+    </div>
   );
 }
 

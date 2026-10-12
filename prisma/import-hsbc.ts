@@ -73,6 +73,17 @@ async function wipe() {
 }
 
 async function main() {
+  // HARD GUARD: loading the HSBC demo wipes ALL existing data first. Never let that happen by
+  // accident or against real client data. Require an explicit confirmation.
+  if (process.env.CONFIRM_RESET !== "ERASE-ALL-DATA") {
+    const orgs = await prisma.organisation.count().catch(() => 0);
+    const emps = await prisma.employee.count().catch(() => 0);
+    console.error("REFUSING to load the HSBC demo: it deletes ALL existing data first and cannot be undone.");
+    console.error(`  Current data: ${orgs} organisation(s), ${emps} employee(s).`);
+    console.error("  To proceed, re-run with:  CONFIRM_RESET=ERASE-ALL-DATA npm run db:import-hsbc");
+    process.exitCode = 1;
+    return;
+  }
   console.log("Wiping demo data…");
   await wipe();
 

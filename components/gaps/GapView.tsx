@@ -26,6 +26,8 @@ export async function GapView() {
   const themes = await prisma.theme.findMany({ where: { organisationId: org.id, status: "confirmed", linkedItemKey: { not: null } } });
   const themeByItem: Record<string, { name: string; direction: string | null; rootCause: string }> = {};
   themes.forEach((t) => { if (t.linkedItemKey && !themeByItem[t.linkedItemKey]) themeByItem[t.linkedItemKey] = { name: t.name, direction: t.surveyRelation, rootCause: t.rootCause }; });
+  // Every confirmed, judged theme (incl. net-new Extends with no canonical item) for the triangulation panel.
+  const judged = await prisma.theme.findMany({ where: { organisationId: org.id, status: "confirmed", surveyRelation: { not: null } }, orderBy: { createdAt: "asc" } });
 
   // Employee counts per role (for coverage), and the lookup list.
   const roleCounts = await prisma.employee.groupBy({ by: ["jobRole"], where: { organisationId: org.id, active: true }, _count: true });
@@ -79,6 +81,7 @@ export async function GapView() {
     matrixSkills, matrixComps, perception, drill, roleDepts,
     itemDepts: Object.fromEntries(items.map((i) => [`${i.itemType}:${i.itemKey}`, i.departments])),
     perceptionDist: { aligned: pct(aligned), over: pct(over), under: pct(under) },
+    themes: judged.map((t) => ({ name: t.name, item: t.linkedItemType === "net-new" || !t.linkedItemKey ? null : t.linkedItemName, direction: t.surveyRelation!, rootCause: t.rootCause })),
   };
   return <GapClient data={data} />;
 }

@@ -8,6 +8,8 @@ export interface PathsData {
   employees: { id: string; name: string; role: string; dept: string }[];
   selectedId: string;
   aiConfigured: boolean;
+  aiMode: string; // BRD §10.4 deployment mode
+  aiControl: "Accept" | "Modify" | "Manual"; // effective control for "Learning-path generation"
   canEdit: boolean;
   canGenerate: boolean;
   steps: { id: string; order: number; title: string; itemName: string; currentLevel: number; targetLevel: number; intervention: string; quarter: string | null; prerequisite: boolean; status: string; isModified: boolean }[];
@@ -33,9 +35,10 @@ export function PathsClient({ data }: { data: PathsData }) {
     setEmpId(id);
     await loadSteps(id);
   }
-  async function generate() {
+  const aiOff = data.aiControl === "Manual";
+  async function generate(mode: "ai" | "manual" = "ai") {
     setBusy(true); setErr(null);
-    const res = await fetch("/api/paths/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: empId }) });
+    const res = await fetch("/api/paths/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ employeeId: empId, mode }) });
     const d = await res.json();
     setBusy(false);
     if (!res.ok) { setErr(d.error || "Failed"); return; }
@@ -51,8 +54,22 @@ export function PathsClient({ data }: { data: PathsData }) {
   return (
     <>
       <div className="ph"><div><h1 className="serif">Learning Paths</h1><p>AI-personalised, sequenced learning paths per employee — prerequisites first, paced against available training capacity. Each step is Accept / Modify / Manual.</p></div>
-        {data.canGenerate && <button className="btn" disabled={busy || !data.aiConfigured} onClick={generate}><Icon name="cpu" size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{busy ? "Sequencing…" : steps.length ? "Regenerate path" : "Generate path"}</button>}
+        {data.canGenerate && (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span className={`chip ${aiOff ? "" : "brass"}`}><Icon name="cpu" size={12} style={{ verticalAlign: -2, marginRight: 4 }} />AI: {aiOff ? (data.aiMode === "No-AI" ? "No-AI" : "Manual") : data.aiMode}</span>
+            {aiOff ? (
+              <button className="btn" disabled={busy} onClick={() => generate("manual")}>{busy ? "Building…" : steps.length ? "Rebuild manual path" : "Build manual path"}</button>
+            ) : (
+              <>
+                <button className="btn ghost" disabled={busy} onClick={() => generate("manual")}>Manual path</button>
+                <button className="btn" disabled={busy || !data.aiConfigured} onClick={() => generate("ai")}><Icon name="cpu" size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{busy ? "Sequencing…" : steps.length ? "Regenerate path" : "Generate path"}</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
+      {data.canGenerate && aiOff && <div className="anchornote" style={{ marginBottom: 12 }}><div><b>AI disabled for this step.</b> {data.aiMode === "No-AI" ? "The cycle runs in No-AI mode" : "Learning-path generation is set to Manual on the AI & Deployment page"} — paths are built by rules (criticality, then gap size, two steps a quarter) and every step is yours to modify.</div></div>}
+      {data.canGenerate && !aiOff && !data.aiConfigured && <div className="anchornote" style={{ marginBottom: 12 }}><div><b>No model endpoint configured for {data.aiMode} mode.</b> Configure it on the AI &amp; Deployment page, or build a manual path.</div></div>}
       {err && <div className="login-error" style={{ marginBottom: 12 }}>{err}</div>}
 
       {!data.fixed && (
@@ -62,7 +79,7 @@ export function PathsClient({ data }: { data: PathsData }) {
       {emp && <div style={{ fontSize: 13, color: "var(--muted)", marginBottom: 14 }}>Path for <b style={{ color: "var(--ink)" }}>{emp.name}</b> · {emp.role} · {emp.dept}</div>}
 
       {steps.length === 0 ? (
-        <div className="emptybox">No path yet. {data.canGenerate ? "Click “Generate path” to sequence this person’s gaps with AI." : ""}</div>
+        <div className="emptybox">No path yet. {data.canGenerate ? (aiOff ? "Click “Build manual path” to sequence this person’s gaps by rule." : "Click “Generate path” to sequence this person’s gaps with AI, or build a manual path.") : ""}</div>
       ) : (
         <div className="stepflow">
           {steps.map((s, i) => (
@@ -95,7 +112,7 @@ export function PathsClient({ data }: { data: PathsData }) {
           ))}
         </div>
       )}
-      {steps.length > 0 && <p style={{ color: "var(--muted-2)", fontSize: 11.5, marginTop: 10 }}>Abstract sequence — skills/competencies with an intervention per step, not named courses. AI-generated and human-reviewable; edits protected by is_modified.</p>}
+      {steps.length > 0 && <p style={{ color: "var(--muted-2)", fontSize: 11.5, marginTop: 10 }}>Abstract sequence — skills/competencies with an intervention per step, not named courses. AI-generated (or rule-built in Manual) and human-reviewable; edits protected by is_modified and recorded in the AI audit trail.</p>}
     </>
   );
 }

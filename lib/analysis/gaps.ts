@@ -225,15 +225,43 @@ export interface MatrixData {
   cells: Record<string, { required: number | null; gap: number | null }>; // key `${role}|${itemKey}`
 }
 
+// Canonical role order (prototype v2.0): frontline → leadership, used everywhere roles are placed
+// so the Required and Gap matrices (and any role list) stay in sync. Ordered by the role's job
+// level (band rank, else the numeric part of the code), then its type, then title.
+const TYPE_RANK: Record<string, number> = { frontline: 0, "individual contributor": 1, specialist: 2, supervisor: 3, manager: 4, leader: 5, executive: 6 };
+
+/** Sort key per role title: [levelRank, typeRank, title]. */
+export async function roleOrderKeys(organisationId: string): Promise<Map<string, [number, number, string]>> {
+  const [roles, bands] = await Promise.all([
+    prisma.role.findMany({ where: { organisationId }, select: { title: true, jobLevel: true, type: true } }),
+    prisma.jobLevelBand.findMany({ where: { organisationId }, select: { code: true, name: true, rank: true } }),
+  ]);
+  const bandRank = new Map<string, number>();
+  bands.forEach((b) => { bandRank.set(b.code.toLowerCase(), b.rank); bandRank.set(b.name.toLowerCase(), b.rank); });
+  const levelRank = (lvl: string | null) => {
+    if (!lvl) return 999;
+    const r = bandRank.get(lvl.toLowerCase());
+    if (r != null) return r;
+    const n = lvl.match(/\d+/);
+    return n ? Number(n[0]) : 999;
+  };
+  return new Map(roles.map((r) => [r.title, [levelRank(r.jobLevel), TYPE_RANK[(r.type || "").toLowerCase()] ?? 99, r.title]]));
+}
+
+/** Sort role titles into canonical order (unknown titles last, alphabetical). */
+export function sortRoles<T>(items: T[], title: (t: T) => string, keys: Map<string, [number, number, string]>): T[] {
+  const k = (t: T): [number, number, string] => keys.get(title(t)) ?? [999, 99, title(t)];
+  return [...items].sort((a, b) => { const x = k(a), y = k(b); return x[0] - y[0] || x[1] - y[1] || x[2].localeCompare(y[2]); });
+}
+
 /** Build a role × item matrix for skills or competencies (required level and gap per cell). */
 export async function roleItemMatrix(organisationId: string, itemType: "skill" | "competency", gaps: EmployeeGap[]): Promise<MatrixData> {
-  const roles = await prisma.role.findMany({
+  const roles = sortRoles(await prisma.role.findMany({
     where: { organisationId },
     include: itemType === "skill"
       ? { roleSkills: { include: { skill: true } } }
       : { roleCompetencies: { include: { competency: true } } },
-    orderBy: { title: "asc" },
-  });
+  }), (r) => r.title, await roleOrderKeys(organisationId));
   const itemMap = new Map<string, { key: string; name: string; criticality: string }>();
   const required = new Map<string, number>(); // `${role}|${key}`
   for (const r of roles) {

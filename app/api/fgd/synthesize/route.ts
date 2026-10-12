@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
-import { isConfigured } from "@/lib/ai/provider";
+import { assertAiStep, logAiAction } from "@/lib/ai/governance";
 import { synthesiseThemes } from "@/lib/ai/fgd-synthesis";
 import { computeSurveyAnalysis } from "@/lib/analysis/survey-analysis";
 import { startJob } from "@/lib/jobs/runner";
@@ -18,7 +18,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "fgd.manage", "E");
-    if (!isConfigured()) return NextResponse.json({ error: "AI is not configured. Set ANTHROPIC_API_KEY to synthesise themes." }, { status: 503 });
+    const { control } = await assertAiStep("Focus-group synthesis");
     const org = await getActiveOrg();
     if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
 
@@ -76,6 +76,7 @@ export async function POST(req: Request) {
       }
       await ctx.setProgress(100);
       await logActivity({ actor: user, category: "Focus Groups", action: `AI synthesised ${created} themes from focus-group notes`, entityType: "Organisation", entityId: org.id });
+      await logAiAction({ actor: user, step: "Focus-group synthesis", action: control, detail: `synthesised ${created} draft themes` });
       return { created };
     });
 

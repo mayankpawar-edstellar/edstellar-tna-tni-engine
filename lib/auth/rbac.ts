@@ -24,6 +24,7 @@ export const ACTIONS = [
   "framework.edit",
   "framework.lock",
   "survey.configure",
+  "survey.lock",
   "survey.self",
   "survey.manager",
   "rating.calibrate",
@@ -46,6 +47,7 @@ export const ACTIONS = [
   "notify.configure",
   "users.manage",
   "activity.view",
+  "ai.configure",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -60,6 +62,9 @@ const MATRIX: Record<Action, [string, string, string, string, string, string]> =
   "framework.edit":       ["E", "A", "A/D", "-", "-", "-"],
   "framework.lock":       ["E", "A", "-", "-", "-", "-"],
   "survey.configure":     ["F", "E", "-", "-", "-", "-"],
+  // Survey instrument validation (prototype v2.0): the HR Head validates & locks the generated
+  // questionnaires; the Programme Admin can only deploy once locked (separation of duties).
+  "survey.lock":          ["E", "A", "-", "-", "-", "-"],
   "survey.self":          ["-", "-", "-", "-", "E/O", "-"],
   "survey.manager":       ["-", "-", "E/D", "E/T", "-", "-"],
   // Rating calibration (BRD §6.4b, v1.9): Department Head only, within their department.
@@ -86,6 +91,8 @@ const MATRIX: Record<Action, [string, string, string, string, string, string]> =
   "notify.configure":     ["F", "E", "-", "-", "-", "-"],
   "users.manage":         ["F", "-", "-", "-", "-", "-"],
   "activity.view":        ["V", "V", "-", "-", "-", "-"],
+  // AI governance (BRD §10.4, v2.0): deployment mode + per-step control.
+  "ai.configure":         ["F", "V", "-", "-", "-", "-"],
 };
 
 function parseCode(code: string): Perm {
@@ -123,14 +130,14 @@ export function canApprove(role: Role, action: Action): boolean {
 export const ACTION_LABELS: Record<Action, string> = {
   "org.setup": "Organisation setup", "data.import": "Data import & sanitisation", "framework.import": "JD & framework import",
   "framework.build": "Trigger framework build", "framework.authoring": "Framework authoring & taxonomy", "framework.edit": "Framework edit & validate",
-  "framework.lock": "Framework lock & publish", "survey.configure": "Configure survey", "survey.self": "Complete self-assessment",
+  "framework.lock": "Framework lock & publish", "survey.configure": "Configure survey", "survey.lock": "Validate & lock survey instrument", "survey.self": "Complete self-assessment",
   "survey.manager": "Complete manager ratings", "rating.calibrate": "Calibrate manager ratings", "calibration.oversight": "Calibration oversight (view)",
   "surveyAnalysis.view": "Survey analysis (view)", "fgd.manage": "Focus group setup & notes",
   "skillsMatrix.view": "View Skills Matrix", "gaps.view": "View gap analysis", "tna.run": "Run & generate TNA", "tna.approve": "Approve TNA report",
   "tni.generate": "Generate TNI / non-training", "idp.edit": "View & edit IDPs", "paths.edit": "View & edit learning paths",
   "roadmap.create": "Roadmap create & sequence", "budget.edit": "Budgeting", "calendar.modify": "Calendar draft, modify & status",
   "calendar.lock": "Calendar approve & lock", "services.request": "Edstellar Services request", "reports.view": "View & export reports",
-  "notify.configure": "Configure notifications", "users.manage": "User management", "activity.view": "Activity log / audit",
+  "notify.configure": "Configure notifications", "users.manage": "User management", "activity.view": "Activity log / audit", "ai.configure": "AI deployment & per-step control",
 };
 
 /** The raw §11.3 code for a role+action (for the matrix display). */

@@ -7,6 +7,17 @@ import { PrismaClient } from "@prisma/client";
 const prisma = new PrismaClient();
 
 async function main() {
+  // HARD GUARD: this permanently deletes ALL business data. It must never run by accident or
+  // against a database someone is using. Require an explicit, deliberate confirmation.
+  if (process.env.CONFIRM_RESET !== "ERASE-ALL-DATA") {
+    const orgs = await prisma.organisation.count().catch(() => 0);
+    const emps = await prisma.employee.count().catch(() => 0);
+    console.error("REFUSING TO RESET. This permanently deletes ALL business data and cannot be undone.");
+    console.error(`  Current data: ${orgs} organisation(s), ${emps} employee(s).`);
+    console.error("  To proceed, re-run with:  CONFIRM_RESET=ERASE-ALL-DATA npm run db:reset-empty");
+    process.exitCode = 1;
+    return;
+  }
   console.log("Reset: emptying the business database (keeping login accounts)…");
   // Order respects FKs (children before parents). Cascades cover most, but delete explicitly.
   await prisma.ratingCalibration.deleteMany({});

@@ -10,23 +10,37 @@ function heatColor(gap: number): string {
   return "var(--g-ok)";
 }
 
+export interface SurveyRole {
+  title: string;
+  type: string | null;
+  skills: { name: string; requiredLevel: number }[];
+  competencies: { name: string; requiredLevel: number; statements: string[] }[];
+}
+
 export interface SurveyData {
   analysis: SurveyAnalysis | null;
   frameworkVersion: string;
   status: "none" | "draft" | "live" | "closed";
-  selfEnabled: boolean;
-  managerEnabled: boolean;
-  canConfigure: boolean;
-  roleSummary: { title: string; type: string | null; skills: number; comps: number; skillQ: number; compQ: number; total: number }[];
+  canConfigure: boolean; // Programme Admin: set counts, generate, deploy
+  canLock: boolean; // HR Head: validate & lock / unlock the instrument
+  qPerSkill: number;
+  qPerComp: number;
+  generated: boolean;
+  instrumentLocked: boolean;
+  lockedByName: string | null;
+  lockedAt: string | null;
+  opensAt: string | null;
+  closesAt: string | null;
   empCount: number;
   consented: number;
+  managerCount: number;
   scale: { level: number; name: string; descriptor: string }[];
-  qPerComp: number;
-  roleTitles: string[];
-  preview: { role: string; total: number; skills: { name: string; requiredLevel: number }[]; competencies: { name: string; statements: string[] }[] } | null;
+  roles: SurveyRole[];
 }
 
 const AGREE = ["Rarely", "Sometimes", "Often", "Consistently"];
+const sel: React.CSSProperties = { fontFamily: "inherit", fontSize: 13, padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 8, background: "#fff", cursor: "pointer" };
+const critStyle = (c: string): React.CSSProperties | undefined => (c !== "C1" ? { background: "#eef1ee", borderColor: "#dde3de", color: "#5c6b64" } : undefined);
 
 export function SurveyClient({ data }: { data: SurveyData }) {
   const [tab, setTab] = useState<"configure" | "track" | "analysis">(data.status === "live" || data.status === "closed" ? "track" : "configure");
@@ -42,190 +56,303 @@ export function SurveyClient({ data }: { data: SurveyData }) {
         <button className={tab === "track" ? "on" : ""} onClick={() => setTab("track")}>Track completion</button>
         <button className={tab === "analysis" ? "on" : ""} onClick={() => setTab("analysis")}>Survey analysis</button>
       </div>
-      {tab === "configure" ? <Configure data={data} /> : tab === "track" ? <Track data={data} /> : <Analysis data={data} />}
+      {tab === "configure" ? <Configure data={data} onTrack={() => setTab("track")} /> : tab === "track" ? <Track data={data} /> : <Analysis data={data} />}
     </>
   );
 }
 
 function Analysis({ data }: { data: SurveyData }) {
+  const router = useRouter();
   const a = data.analysis;
   if (!a || !a.hasData) {
-    return <div className="card" style={{ textAlign: "center", padding: "44px 20px" }}><div className="serif" style={{ fontSize: 20, fontWeight: 600, marginBottom: 6 }}>No findings yet</div><p style={{ color: "var(--muted)", fontSize: 13 }}>Once the survey has submitted responses, the first-cut findings and the gaps-to-probe agenda appear here.</p></div>;
+    return <div className="card" style={{ textAlign: "center", padding: "44px 20px" }}><div className="serif" style={{ fontSize: 20, fontWeight: 600, marginBottom: 6 }}>No findings yet</div><p style={{ color: "var(--muted)", fontSize: 13 }}>Once the survey has submitted responses, the first read and the focus-group agenda appear here.</p></div>;
   }
-  const sec = (n: string) => <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".05em", margin: "4px 0 8px" }}>{n}</div>;
+  const sec = (n: React.ReactNode, top = 4) => <div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textTransform: "uppercase", letterSpacing: ".05em", margin: `${top}px 0 8px` }}>{n}</div>;
+  const q = a.quality;
+  const maxDom = Math.max(1, ...a.headline.domainGap.map((d) => d.gap));
+  const big = (v: React.ReactNode, lab: string, color?: string) => (
+    <div style={{ textAlign: "center" }}><div className="serif" style={{ fontSize: 22, fontWeight: 600, color }}>{v}</div><div style={{ fontSize: 10.5, color: "var(--muted)" }}>{lab}</div></div>
+  );
+  const topDoms = a.headline.domainGap.slice(0, 2).map((d) => d.domain);
   return (
     <>
-      <div className="anchornote"><div><b>First-cut findings from the survey.</b> The headline picture and the shortlist of gaps to probe in focus groups — before the full modelling in Gap Analysis. Trust the coverage first, then the findings.</div></div>
+      <div className="anchornote"><div><b>Survey closed — the first read.</b> Where the numbers stand now, and the short list of questions the focus groups will answer. Full modelling comes later in Gap Analysis.</div></div>
 
-      {sec("1 · Response & data quality")}
-      <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(4,1fr)", marginBottom: 8 }}>
-        <div className="kpi"><div className="lab">Self-rating completion</div><div className="val">{a.quality.selfPct}<small>%</small></div></div>
-        <div className="kpi"><div className="lab">Manager-rating completion</div><div className="val">{a.quality.mgrPct}<small>%</small></div></div>
-        <div className="kpi"><div className="lab">Departments well-covered</div><div className="val">{a.quality.deptsWellCovered}<small> of {a.quality.deptsTotal}</small></div></div>
-        <div className="kpi"><div className="lab">Rated above manager</div><div className="val">{a.quality.perceptionPct}<small>%</small></div></div>
+      {sec("1 · Where we stand")}
+      <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(4,1fr)", marginBottom: 10 }}>
+        <div className="kpi"><div className="lab">Employees responded</div><div className="val">{q.selfPct}<small>%</small></div><div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>self-rated</div></div>
+        <div className="kpi"><div className="lab">Managers responded</div><div className="val">{q.mgrPct}<small>%</small></div><div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>{q.mgrPct < q.selfPct ? "a little thinner" : "rated their reports"}</div></div>
+        <div className="kpi"><div className="lab">Departments covered</div><div className="val">{q.deptsWellCovered}<small> of {q.deptsTotal}</small></div><div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>≥70% responded</div></div>
+        <div className="kpi"><div className="lab">Rated self above manager</div><div className="val">{q.perceptionPct}<small>%</small></div><div style={{ fontSize: 11, color: "var(--muted)", marginTop: 3 }}>perception gap</div></div>
       </div>
-      <div className="card" style={{ marginBottom: 18 }}><div style={{ fontSize: 12.5, color: "#33403a" }}><b>Data-quality read:</b> {a.quality.perceptionPct}% of rated items were self-rated above the manager, so self-only findings are treated with care.{a.quality.lowCoverageDepts.length ? ` Coverage is thin in ${a.quality.lowCoverageDepts.slice(0, 3).join(", ")}.` : " Coverage is solid across departments."} <b>Findings below 60% coverage are flagged low-confidence and are not used to drive spend.</b></div></div>
+      {q.lowCoverageDepts.length > 0 && <div style={{ fontSize: 11.5, color: "var(--muted)", margin: "0 0 4px", padding: "0 2px" }}>Coverage is thin in <b style={{ color: "#33403a" }}>{q.lowCoverageDepts.slice(0, 3).join(", ")}{q.lowCoverageDepts.length > 3 ? ` +${q.lowCoverageDepts.length - 3} more` : ""}</b> — findings there are lower-confidence.</div>}
 
-      {sec("2 · The headline picture")}
-      <div className="grid" data-cols style={{ gridTemplateColumns: "1.1fr 1fr", marginBottom: 18 }}>
-        <div className="card"><div className="cardhead"><h3>What the survey found</h3></div>
-          <div className="grid" style={{ gridTemplateColumns: "repeat(3,1fr)", gap: 10, marginBottom: 12 }}>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Avg gap</div><div className="val" style={{ fontSize: 20 }}>{a.headline.avgGap}</div></div>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Material gaps</div><div className="val" style={{ fontSize: 20 }}>{a.headline.materialGaps}</div></div>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Critical (C1)</div><div className="val" style={{ fontSize: 20 }}>{a.headline.c1Count}</div></div>
-          </div>
-          <p style={{ fontSize: 12.5, color: "#33403a", margin: 0 }}>Gaps computed as required − current (manager-anchored). The domain breakdown shows where they concentrate.</p>
+      {sec("2 · What the survey found", 16)}
+      <div className="card" style={{ marginBottom: 12, borderLeft: "3px solid var(--pine)", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+        <div style={{ fontSize: 13.5, color: "#33403a", flex: 1, minWidth: 240 }}>
+          {a.headline.materialGaps <= Math.max(3, a.topGaps.length)
+            ? <><b>Gaps are narrow &amp; deep, not broad</b>{topDoms.length ? <> — concentrated in {topDoms.join(" and ")}.</> : "."}</>
+            : <><b>Gaps are broad</b>{topDoms.length ? <> — largest in {topDoms.join(" and ")}.</> : "."}</>}
+          {" "}{a.headline.c1Count > 0 ? `${a.headline.c1Count} critical (C1) item${a.headline.c1Count === 1 ? "" : "s"} carry a gap.` : "No critical (C1) item carries a gap."} Ratings show where the gap is — the focus groups test why.
         </div>
-        <div className="card"><div className="cardhead"><h3>Gap by domain</h3><span className="chip">required − current</span></div>
+        <div style={{ display: "flex", gap: 18 }}>
+          {big(a.headline.avgGap, "avg gap")}
+          {big(a.headline.materialGaps, "material gaps")}
+          {big(a.headline.c1Count, "critical (C1)", "var(--g-hi)")}
+        </div>
+      </div>
+      <div style={{ fontSize: 11.5, color: "var(--muted)", margin: "-4px 0 18px", padding: "0 2px" }}><b style={{ color: "#33403a" }}>Material gap</b> = a shortfall big enough to act on: required level minus current (manager-rated) level of <b>0.8 of a level or more</b>. Smaller gaps usually close with practice, not formal training. <b style={{ color: "#33403a" }}>C1</b> marks the most business-critical skills and competencies.</div>
+      <div className="grid" data-cols style={{ gridTemplateColumns: "1fr 1fr", marginBottom: 18, alignItems: "start" }}>
+        <div className="card" style={{ marginBottom: 0 }}><div className="cardhead"><h3>Where the gap sits</h3><span className="chip">by domain</span></div>
           <div className="hbars">{a.headline.domainGap.length === 0 ? <div style={{ color: "var(--muted)", fontSize: 12.5 }}>No domain gaps yet.</div> : a.headline.domainGap.map((d) => (
-            <div className="hbar-row" key={d.domain}><span className="hbar-lab">{d.domain}</span><div className="hbar-track"><i style={{ width: `${(d.gap / 3) * 100}%`, background: heatColor(d.gap) }} /></div><span className="hbar-val">{d.gap.toFixed(1)}</span></div>
+            <div className="hbar-row" key={d.domain}><span className="hbar-lab">{d.domain}</span><div className="hbar-track"><i style={{ width: `${(d.gap / maxDom) * 100}%`, background: heatColor(d.gap) }} /></div><span className="hbar-val">{d.gap.toFixed(1)}</span></div>
           ))}</div>
         </div>
+        <div className="card pad0" style={{ marginBottom: 0 }}>
+          <div style={{ padding: "16px 18px 4px" }}><div className="cardhead" style={{ margin: 0 }}><h3>Biggest single gaps</h3><span className="chip">top {a.topGaps.length}</span></div></div>
+          <table><thead><tr><th>Skill</th><th>Gap</th><th>Crit</th><th>People</th></tr></thead>
+            <tbody>{a.topGaps.map((r) => (
+              <tr key={r.itemType + r.itemKey}><td style={{ fontWeight: 600 }}>{r.name}<div style={{ fontSize: 11, color: "var(--muted)", fontWeight: 400 }}>{r.domain || "competency"}</div></td><td className="gapnum" style={{ color: heatColor(r.gap) }}>{r.gap}</td><td><span className="crit" style={critStyle(r.criticality)}>{r.criticality}</span></td><td>{r.headcount}</td></tr>
+            ))}</tbody></table>
+          <div style={{ padding: "11px 18px", fontSize: 11, color: "var(--muted-2)", borderTop: "1px solid var(--line)" }}>Ranked by gap × criticality × headcount. Full model in <span style={{ color: "var(--pine)", fontWeight: 600, cursor: "pointer" }} onClick={() => router.push("/gaps")}>Gap Analysis ›</span></div>
+        </div>
       </div>
 
-      {sec("3 · Top flagged gaps")}
-      <div className="card pad0" style={{ marginBottom: 18 }}>
-        <table><thead><tr><th>Skill / competency</th><th>Domain</th><th>Gap</th><th>Criticality</th><th>Affected</th></tr></thead>
-          <tbody>{a.topGaps.map((r) => (
-            <tr key={r.itemKey}><td style={{ fontWeight: 600 }}>{r.name}</td><td>{r.domain ? <span className="pill">{r.domain}</span> : <span style={{ color: "var(--muted-2)" }}>competency</span>}</td><td className="gapnum" style={{ color: heatColor(r.gap) }}>{r.gap}</td><td><span className="crit" style={r.criticality !== "C1" ? { background: "#eef1ee", borderColor: "#dde3de", color: "#5c6b64" } : {}}>{r.criticality}</span></td><td>{r.headcount}</td></tr>
-          ))}</tbody></table>
-        <div style={{ padding: "12px 20px", fontSize: 11.5, color: "var(--muted-2)", borderTop: "1px solid var(--line)" }}>Ranked by gap × criticality × headcount. The full filterable model is in Gap Analysis.</div>
-      </div>
-
-      {sec("4 · Gaps to probe in focus groups — the FGD agenda")}
+      {sec(<>3 · Take these to the focus groups <span style={{ color: "var(--brass)" }}>— FGD agenda</span></>)}
       <div className="card">
-        <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "-4px 0 14px" }}>These are the gaps the focus groups will test. Ratings can&apos;t say <i>why</i> a gap exists; the group can. Each becomes a question — the answer determines whether the survey reading is <b>corroborated</b>, <b>contradicted</b>, or <b>extended</b>.</p>
-        <div style={{ display: "grid", gap: 10 }}>{a.probe.map((x, i) => (
-          <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", padding: "11px 13px", border: "1px solid var(--line)", borderRadius: 9, background: "var(--paper)" }}>
-            <span style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--pine-050)", color: "var(--pine)", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 11, flex: "0 0 22px", marginTop: 1 }}>{i + 1}</span>
-            <div style={{ flex: 1 }}><div style={{ fontSize: 13, fontWeight: 600, color: "#33403a" }}>{x.question}</div><div style={{ fontSize: 11.5, color: "var(--muted)", marginTop: 3 }}>Survey finding: <b style={{ color: "#33403a" }}>{x.name}</b> · gap {x.gap} · {x.criticality} · {x.headcount} people · <span style={{ color: "var(--brass)" }}>{x.why}</span></div></div>
+        <p style={{ fontSize: 12.5, color: "#33403a", margin: "-4px 0 14px" }}><b>The survey shows the gap; only the room shows the cause.</b> Each card below is one question a facilitator takes into a focus group — the answer confirms, challenges or adds to the survey reading.</p>
+        <div className="grid" data-cols style={{ gridTemplateColumns: "1fr 1fr", gap: 12 }}>{a.probe.map((x, i) => (
+          <div key={i} style={{ border: "1px solid var(--line)", borderRadius: 10, padding: "13px 15px", background: "#fff", display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", gap: 9, alignItems: "flex-start", marginBottom: 10 }}>
+              <span style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--pine)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontSize: 11, flex: "0 0 22px", marginTop: 1 }}>{i + 1}</span>
+              <div style={{ fontSize: 13, fontWeight: 600, color: "#33403a", lineHeight: 1.35, flex: 1 }}>{x.question}</div>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center", marginTop: "auto" }}>
+              <span className="pill">{x.name}</span>
+              <span className="crit" style={critStyle(x.criticality)}>{x.criticality}</span>
+              <span className="chip">gap {x.gap}</span>
+              <span className="chip">{x.headcount} people</span>
+            </div>
+            <div style={{ fontSize: 10.5, color: "var(--brass)", fontWeight: 700, marginTop: 9, textTransform: "uppercase", letterSpacing: ".04em" }}>Why this one · {x.why}</div>
           </div>
         ))}</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16, flexWrap: "wrap", gap: 10 }}>
+          <span style={{ fontSize: 11.5, color: "var(--muted-2)" }}>Coverage caveats above apply to every finding.</span>
+          <button className="btn" onClick={() => router.push("/fgd")}>Take agenda to focus groups ›</button>
+        </div>
       </div>
     </>
   );
 }
 
-function Configure({ data }: { data: SurveyData }) {
+function Configure({ data, onTrack }: { data: SurveyData; onTrack: () => void }) {
   const router = useRouter();
-  const totals = data.roleSummary.map((r) => r.total).filter((t) => t > 0);
-  const avg = totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : 0;
-  const lo = totals.length ? Math.min(...totals) : 0;
-  const hi = totals.length ? Math.max(...totals) : 0;
-  const [previewRole, setPreviewRole] = useState(data.preview?.role ?? data.roleTitles[0] ?? "");
+  const [previewRole, setPreviewRole] = useState(data.roles[0]?.title ?? "");
   const [previewMode, setPreviewMode] = useState<"respondent" | "admin">("respondent");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const live = data.status === "live";
+  const closed = data.status === "closed";
+  const locked = data.instrumentLocked;
+  const generated = data.generated || locked || live;
+  const qs = data.qPerSkill, qc = data.qPerComp;
 
-  const reqBySkill = new Map((data.preview?.skills || []).map((s) => [s.name, s.requiredLevel]));
+  const calc = (r: SurveyRole) => {
+    const s = r.skills.length, c = r.competencies.length;
+    return { s, c, sq: s * qs, cq: c * qc, tot: s * qs + c * qc };
+  };
+  const totals = data.roles.map((r) => calc(r).tot).filter((t) => t > 0);
+  const avg = totals.length ? Math.round(totals.reduce((x, y) => x + y, 0) / totals.length) : 0;
+  const lo = totals.length ? Math.min(...totals) : 0;
+  const hi = totals.length ? Math.max(...totals) : 0;
+  const role = data.roles.find((r) => r.title === previewRole) ?? data.roles[0];
+  const me = role ? calc(role) : null;
+  const admin = previewMode === "admin";
 
-  async function deploy() {
-    if (!data.canConfigure) { setErr("Only the Programme Admin can deploy the survey."); return; }
-    setBusy(true); setErr(null);
-    // ensure a survey exists, then deploy
-    let res = await fetch("/api/survey", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
-    let d = await res.json();
-    if (!res.ok) { setErr(d.error || "Failed"); setBusy(false); return; }
-    res = await fetch("/api/survey/deploy", { method: "POST" });
-    d = await res.json();
-    if (!res.ok) { setErr(d.error || "Deploy failed"); setBusy(false); return; }
-    router.refresh();
-    setBusy(false);
+  async function post(url: string, body: unknown, key: string) {
+    setBusy(key); setErr(null);
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await res.json().catch(() => ({} as { error?: string }));
+      if (!res.ok) { setErr(d.error || `Request failed (HTTP ${res.status}).`); return false; }
+      router.refresh();
+      return true;
+    } catch { setErr("Network error — please try again."); return false; }
+    finally { setBusy(null); }
   }
+  const setQ = (which: "qPerSkill" | "qPerComp", v: number) => {
+    if (!data.canConfigure) { setErr("Only the Programme Admin can change the question counts."); return; }
+    void post("/api/survey", { [which]: v }, which);
+  };
+  const generate = () => {
+    if (!data.canConfigure) { setErr("Only the Programme Admin can generate the survey questions."); return; }
+    void post("/api/survey", { action: "generate" }, "generate");
+  };
+  const toggleLock = () => {
+    if (!data.canLock) { setErr("Only the HR Head can validate and lock the instrument (separation of duties). Sign in as the HR Head to approve it."); return; }
+    void post("/api/survey/lock", { action: locked ? "unlock" : "lock" }, "lock");
+  };
+  async function deploy() {
+    if (live) { onTrack(); return; }
+    if (!data.canConfigure) { setErr("Only the Programme Admin can deploy the survey."); return; }
+    if (await post("/api/survey/deploy", {}, "deploy")) onTrack();
+  }
+
+  const qSelect = (which: "qPerSkill" | "qPerComp", val: number, max: number) =>
+    locked || closed ? <span className="chip">{val}</span> : (
+      <select value={val} disabled={busy !== null || !data.canConfigure} onChange={(e) => setQ(which, +e.target.value)} style={sel}>
+        {Array.from({ length: max }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+      </select>
+    );
 
   return (
     <>
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="cardhead"><h3>Instrument &amp; question count</h3><span className="chip">auto-generated from Framework {data.frameworkVersion}</span></div>
-        <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 14px" }}>You do not write questions. Each mapped skill asks <b>1 proficiency rating</b>; each competency asks <b>{data.qPerComp} behavioural statements</b>. Question count varies by role.</p>
-        <div className="card pad0" style={{ border: "1px solid var(--line)" }}>
-          <table>
-            <thead><tr><th>Role</th><th>Type</th><th>Skills</th><th>Skill Qs</th><th>Competencies</th><th>Comp Qs</th><th>Total questions</th></tr></thead>
-            <tbody>
-              {data.roleSummary.map((r) => {
-                const on = r.title === previewRole;
-                return (
-                  <tr key={r.title} style={on ? { background: "var(--pine-050)" } : undefined}>
-                    <td style={{ fontWeight: 600 }}>{r.title}</td><td style={{ color: "var(--muted)", fontSize: 12.5 }}>{r.type || "—"}</td>
-                    <td>{r.skills}</td><td>{r.skills} × 1 = {r.skillQ}</td><td>{r.comps}</td><td>{r.comps} × {data.qPerComp} = {r.compQ}</td>
-                    <td style={{ fontWeight: 700, color: on ? "var(--pine)" : "var(--ink)" }}>{r.total}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 12px" }}>You do not write the questions themselves — but you set how many each mapped skill and each competency asks. The whole table recalculates as you change them.</p>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--paper)" }}>
+            <div><div style={{ fontSize: 12.5, fontWeight: 600 }}>Questions per skill</div><div style={{ fontSize: 11, color: "var(--muted)" }}>proficiency ratings each</div></div>
+            {qSelect("qPerSkill", qs, 5)}
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 10, background: "var(--paper)" }}>
+            <div><div style={{ fontSize: 12.5, fontWeight: 600 }}>Questions per competency</div><div style={{ fontSize: 11, color: "var(--muted)" }}>behavioural statements each</div></div>
+            {qSelect("qPerComp", qc, 8)}
+          </div>
+          {locked || closed
+            ? <div style={{ display: "flex", alignItems: "center", fontSize: 11.5, color: "var(--muted)" }}>{closed ? "The survey window has closed." : "Locked by HR Head — unlock below to change."}</div>
+            : <button className="btn" style={{ alignSelf: "stretch" }} disabled={busy !== null} onClick={generate}>{busy === "generate" ? "Generating…" : generated ? "Regenerate questions" : "Generate survey questions"}</button>}
         </div>
-        <div style={{ display: "flex", gap: 24, marginTop: 14, flexWrap: "wrap" }}>
-          <div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Typical employee</div><div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>~{avg} questions</div></div>
-          <div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Range across roles</div><div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>{lo}–{hi}</div></div>
-          <div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Same instrument again for</div><div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>the manager</div></div>
-        </div>
+        {generated ? (
+          <>
+            <div className="card pad0" style={{ border: "1px solid var(--line)" }}>
+              <table>
+                <thead><tr><th>Role</th><th>Type</th><th>Skills</th><th>Skill Qs</th><th>Competencies</th><th>Comp Qs</th><th>Total questions</th></tr></thead>
+                <tbody>
+                  {data.roles.map((r) => {
+                    const x = calc(r); const on = r.title === role?.title;
+                    return (
+                      <tr key={r.title} style={on ? { background: "var(--pine-050)", cursor: "pointer" } : { cursor: "pointer" }} onClick={() => setPreviewRole(r.title)}>
+                        <td style={{ fontWeight: 600 }}>{r.title}</td><td style={{ color: "var(--muted)", fontSize: 12.5 }}>{r.type || "—"}</td>
+                        <td>{x.s}</td><td>{x.s} × {qs} = {x.sq}</td><td>{x.c}</td><td>{x.c} × {qc} = {x.cq}</td>
+                        <td style={{ fontWeight: 700, color: on ? "var(--pine)" : "var(--ink)" }}>{x.tot}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div style={{ display: "flex", gap: 24, marginTop: 14, flexWrap: "wrap" }}>
+              <div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Typical employee</div><div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>~{avg} questions</div></div>
+              <div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Range across roles</div><div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>{lo}–{hi}</div></div>
+              <div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>Same instrument again for</div><div className="serif" style={{ fontSize: 24, fontWeight: 600 }}>the manager</div></div>
+            </div>
+          </>
+        ) : (
+          <div style={{ textAlign: "center", padding: "30px 20px", border: "1px dashed var(--line)", borderRadius: 11, background: "var(--paper)" }}>
+            <div className="serif" style={{ fontSize: 17, fontWeight: 600, marginBottom: 5 }}>Questions not generated yet</div>
+            <div style={{ fontSize: 12.5, color: "var(--muted)", maxWidth: 460, margin: "0 auto" }}>Set the questions per skill and per competency above, then use <b>Generate survey questions</b>. The per-role question counts and the full survey will appear.</div>
+          </div>
+        )}
       </div>
 
-      <div className="grid" data-cols style={{ gridTemplateColumns: "1fr 1fr", alignItems: "start" }}>
-        <div>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <h3 style={{ marginBottom: 12 }}>Rating sources</h3>
-            <div className="srcrow"><div className="sw on" /><div><div className="nm">Self-assessment</div><div className="ds">Each employee rates their own proficiency</div></div></div>
-            <div className="srcrow"><div className="sw on" /><div><div className="nm">Manager rating</div><div className="ds">Line manager rates each direct report (Team Assessments)</div></div></div>
-            <div className="srcrow off"><div className="sw lock" /><div><div className="nm">360-degree</div><div className="ds">Out of scope for this cycle</div></div></div>
-          </div>
-          <div className="card" style={{ marginBottom: 16 }}>
-            <div className="cardhead"><h3>Proficiency scale</h3><span className="chip">from framework</span></div>
-            {data.scale.map((s) => (
-              <div className="scalerow" key={s.level}><span className="lv">{s.level}</span><span style={{ fontWeight: 600 }}>{s.name}</span><span style={{ color: "var(--muted)" }}>{s.descriptor}</span></div>
-            ))}
-          </div>
-          <div className="deploybar">
-            <div><div className="t">{live ? "Survey is live" : "Ready to deploy"}</div><div className="s">{live ? `Invites sent to ${data.consented} employees and their managers` : `Sends invites to ${data.consented} consented employees and their managers`}</div></div>
-            <button className="btn white" disabled={busy || !data.canConfigure} onClick={live ? () => location.reload() : deploy}>{live ? "View tracking" : busy ? "Deploying…" : "Deploy survey"}</button>
-          </div>
-          {err && <div className="login-error" style={{ marginTop: 12 }}>{err}</div>}
-        </div>
+      {err && <div className="login-error" style={{ marginBottom: 16 }}>{err}</div>}
 
-        <div className="card">
-          <div className="cardhead"><h3>Actual survey preview</h3>
-            <select value={previewRole} onChange={(e) => setPreviewRole(e.target.value)} style={{ fontFamily: "inherit", fontSize: 12.5, padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 8, background: "#fff", cursor: "pointer" }}>
-              {data.roleTitles.map((r) => <option key={r}>{r}</option>)}
-            </select>
-          </div>
-          <div className="toggle" style={{ marginBottom: 12 }}>
-            <button className={previewMode === "respondent" ? "on" : ""} onClick={() => setPreviewMode("respondent")}>Respondent view</button>
-            <button className={previewMode === "admin" ? "on" : ""} onClick={() => setPreviewMode("admin")}>Admin view</button>
-          </div>
-          <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "0 0 12px" }}>
-            {previewMode === "admin"
-              ? <><b>Admin view.</b> Shows the required level for each item so you can sanity-check the mapping. The respondent never sees this.</>
-              : <><b>Respondent view.</b> Exactly what the employee sees: neutral options, nothing pre-selected, required level hidden.</>}
-          </p>
-          {data.preview && previewRole === data.preview.role ? (
-            <div className="pv">
-              <div className="pv-head"><div className="who">{data.preview.role} · self-assessment · {data.preview.total} questions</div><div className="q">Rate yourself honestly against each item</div></div>
-              <div className="pv-sec"><span className="lab">Skills</span><span className="ct">{data.preview.skills.length} skills</span></div>
-              {data.preview.skills.map((s) => (
-                <div className="pv-item" key={s.name}>
-                  <div className="sk">{s.name}</div>
-                  {previewMode === "admin" && <div className="rq adminline">Required for this role: L{s.requiredLevel} · admin only, hidden from respondent</div>}
-                  <div className="pv-rate"><div className="rl">Current proficiency</div>
-                    <div className="pv-scale">{data.scale.map((x) => <div key={x.level} className={`pv-opt ${previewMode === "admin" && x.level === reqBySkill.get(s.name) ? "req" : ""}`}>{x.name}</div>)}</div>
+      {generated && role && me && (
+        <>
+          <div className="card" style={{ marginBottom: 16 }}>
+            <div className="cardhead"><h3>The survey, by role</h3>
+              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <select value={role.title} onChange={(e) => setPreviewRole(e.target.value)} style={{ ...sel, fontSize: 12.5 }}>{data.roles.map((r) => <option key={r.title}>{r.title}</option>)}</select>
+                <span className={`chip ${locked ? "" : "brass"}`}>{locked ? "Locked by HR Head" : "Draft · awaiting HR Head"}</span>
+              </div>
+            </div>
+            <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 12px" }}>Generated automatically from the locked framework for <b>{role.title}</b> — <b>{me.tot} questions</b> ({me.s} skills, {me.c} competencies). This is the actual instrument: switch between what the respondent sees and the admin check of the required level behind each item.</p>
+            <div style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "12px 14px", background: "var(--pine-050)", border: "1px solid #cfe0d6", borderRadius: 10, marginBottom: 14 }}>
+              <span style={{ width: 22, height: 22, borderRadius: "50%", background: "var(--pine)", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 22px", fontWeight: 700, fontSize: 12, marginTop: 1 }}>2</span>
+              <div style={{ fontSize: 12.5, color: "#33403a" }}><b>One instrument, two raters.</b> The same questionnaire goes to the <b>employee</b> (as a self-assessment) and to their <b>line manager</b> (rating that same person). Comparing the two ratings is what surfaces perception gaps in the analysis.</div>
+            </div>
+            <div className="toggle" style={{ marginBottom: 12 }}>
+              <button className={!admin ? "on" : ""} onClick={() => setPreviewMode("respondent")}>Respondent view</button>
+              <button className={admin ? "on" : ""} onClick={() => setPreviewMode("admin")}>Admin view (required levels)</button>
+            </div>
+            <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "0 0 12px" }}>
+              {admin
+                ? <><b>Admin view.</b> Shows the required level for each item (from the framework) so you can sanity-check the mapping — the respondent never sees this.</>
+                : <><b>Respondent view.</b> Exactly what the employee and the manager see: neutral options, nothing pre-selected, required level hidden.</>}
+            </p>
+            {me.tot === 0 ? (
+              <div style={{ fontSize: 12.5, color: "var(--muted)", padding: 16 }}>“{role.title}” has no mapped skills or competencies in the framework, so it has no questions.</div>
+            ) : (
+              <div className="pv">
+                <div className="pv-head"><div className="who">{role.title} · self &amp; manager · {me.tot} questions each</div><div className="q">Rate honestly against each item</div></div>
+                <div className="pv-sec"><span className="lab">Skills</span><span className="ct">{me.s} skills · {me.sq} questions</span></div>
+                {role.skills.map((s) => (
+                  <div className="pv-item" key={s.name}>
+                    <div className="sk">{s.name}</div>
+                    {admin && <div className="rq adminline">Required for this role: L{s.requiredLevel} · admin only, hidden from respondent</div>}
+                    {Array.from({ length: qs }, (_, i) => (
+                      <div className="pv-rate" key={i}><div className="rl">{qs > 1 ? `Current proficiency — rating ${i + 1}` : "Current proficiency"}</div>
+                        <div className="pv-scale">{data.scale.map((x) => <div key={x.level} className={`pv-opt ${admin && x.level === s.requiredLevel ? "req" : ""}`}>{x.name}</div>)}</div>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+                <div className="pv-sec"><span className="lab">Competencies</span><span className="ct">{me.c} competencies · {me.cq} questions</span></div>
+                {role.competencies.map((c) => (
+                  <div className="pv-item" key={c.name}>
+                    <div className="sk">{c.name}</div>
+                    <div className="rq">Rated through {qc} behavioural statement{qc > 1 ? "s" : ""}, averaged into a level</div>
+                    {admin && <div className="rq adminline">Required for this role: L{c.requiredLevel} · admin only</div>}
+                    {c.statements.map((st, i) => <div key={i}><div className="pv-stmt">{i + 1}. {st}</div><div className="pv-scale">{AGREE.map((o) => <div key={o} className="pv-opt">{o}</div>)}</div></div>)}
+                  </div>
+                ))}
+                <div className="pv-sec"><span className="lab">Development requests</span><span className="ct">optional</span></div>
+                <div className="pv-item">
+                  <div className="sk">Is there training you&apos;d like that isn&apos;t covered above?</div>
+                  <div className="rq">Self-nominated — own goals, a career move, or a new tool. Reviewed by the manager; consolidated across everyone.</div>
+                  <div style={{ marginTop: 9, display: "grid", gap: 7 }}>
+                    <input placeholder="Training or skill you'd like to develop" readOnly style={{ fontFamily: "inherit", fontSize: 12.5, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 7, outline: 0 }} />
+                    <input placeholder="Why (optional): career move, new tool, aspiration" readOnly style={{ fontFamily: "inherit", fontSize: 12.5, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 7, outline: 0 }} />
+                    <div style={{ display: "flex", gap: 6 }}>{["Classroom", "On-the-job", "Self-paced", "Coaching"].map((o) => <span key={o} className="pv-opt">{o}</span>)}</div>
                   </div>
                 </div>
-              ))}
-              <div className="pv-sec"><span className="lab">Competencies</span><span className="ct">{data.preview.competencies.length} competencies</span></div>
-              {data.preview.competencies.map((c) => (
-                <div className="pv-item" key={c.name}>
-                  <div className="sk">{c.name}</div>
-                  <div className="rq">Rated through {c.statements.length} behavioural statements, averaged into a level</div>
-                  {c.statements.map((st, i) => <div key={i}><div className="pv-stmt">{i + 1}. {st}</div><div className="pv-scale">{AGREE.map((o) => <div key={o} className="pv-opt">{o}</div>)}</div></div>)}
-                </div>
-              ))}
+              </div>
+            )}
+          </div>
+
+          <div className="card" style={{ marginBottom: 16 }}>
+            <h3 style={{ marginBottom: 12 }}>Window &amp; reminders</h3>
+            <div className="comp-row" style={{ gridTemplateColumns: "150px 1fr" }}><span className="dn">Opens</span><span style={{ fontSize: 13, color: "#33403a" }}>{data.opensAt ?? "On deploy"}</span></div>
+            <div className="comp-row" style={{ gridTemplateColumns: "150px 1fr" }}><span className="dn">Closes</span><span style={{ fontSize: 13, color: "#33403a" }}>{data.closesAt ?? "3 weeks after opening"}</span></div>
+            <div className="comp-row" style={{ gridTemplateColumns: "150px 1fr" }}><span className="dn">Reminders</span><span style={{ fontSize: 13, color: "#33403a" }}>Every 3 days to non-completers and their manager</span></div>
+          </div>
+
+          <div className="grid" data-cols style={{ gridTemplateColumns: "1fr 1fr", alignItems: "stretch" }}>
+            <div className="card" style={{ marginBottom: 0, border: `1px solid ${locked ? "#cfe0d6" : "var(--line-2)"}`, background: locked ? "var(--pine-050)" : "#fff", display: "flex", flexDirection: "column" }}>
+              <div className="cardhead"><h3>1 · Validation — HR Head</h3><span className={`chip ${locked ? "" : "brass"}`}>{locked ? "Locked" : "Pending"}</span></div>
+              <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-4px 0 14px", flex: 1 }}>
+                {locked
+                  ? `${data.lockedByName ?? "The HR Head"} validated and locked the questionnaires for all roles${data.lockedAt ? ` on ${data.lockedAt}` : ""}. Unlocking reopens them for revision${live ? " and recalls the live survey until it is re-approved" : ""}.`
+                  : "The competent authority — HR Head — reviews the questions for every role above, then validates and locks them. Nothing can be deployed until this is done."}
+              </p>
+              {!closed && <button className={`btn ${locked ? "ghost" : ""}`} style={{ width: "100%" }} disabled={busy !== null} onClick={toggleLock}>{busy === "lock" ? "Saving…" : locked ? "Unlock instrument" : "Validate & lock (HR Head)"}</button>}
+              {!data.canLock && !closed && <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 8 }}>Only the HR Head can validate, lock or unlock the instrument.</div>}
             </div>
-          ) : (
-            <div style={{ fontSize: 12.5, color: "var(--muted)", padding: 16 }}>No framework role matches “{previewRole}”. Roles come from the parsed JDs; this role has no mapped items.</div>
-          )}
-        </div>
-      </div>
+            <div className="card" style={{ marginBottom: 0, display: "flex", flexDirection: "column" }}>
+              <div className="cardhead"><h3>2 · Deploy — Admin</h3><span className={`chip ${live || closed ? "" : "brass"}`}>{closed ? "Closed" : live ? "Live" : locked ? "Ready" : "Waiting on lock"}</span></div>
+              <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-4px 0 14px", flex: 1 }}>
+                {closed ? "The survey window has closed — see the Survey analysis tab."
+                  : live ? `Invites have been sent — the same survey went to ${data.consented} employees and their ${data.managerCount} managers.`
+                  : locked ? `HR Head has locked the instrument, so you can deploy now. The same survey goes to ${data.consented} consented employees and their ${data.managerCount} managers.`
+                  : "Deployment unlocks once HR Head validates and locks the instrument."}
+              </p>
+              {!closed && <button className="btn" style={{ width: "100%", ...(!live && !locked ? { opacity: 0.45, cursor: "not-allowed" } : {}) }} disabled={busy !== null || (!live && !locked)} onClick={deploy}>{busy === "deploy" ? "Deploying…" : live ? "View tracking" : "Deploy survey"}</button>}
+              {!data.canConfigure && !live && !closed && <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 8 }}>Only the Programme Admin can deploy the survey.</div>}
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

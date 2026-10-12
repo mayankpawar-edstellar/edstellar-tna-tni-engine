@@ -8,6 +8,7 @@ export interface ParsedSkill {
   name: string;
   requiredLevel: number; // 1..4
   domain: string | null;
+  criticality?: string | null; // from the framework file's Criticality column, when present
 }
 export interface ParsedRole {
   title: string;
@@ -27,11 +28,26 @@ const LEVEL_GUIDE =
   "Proficiency levels: 1=Awareness (aware, needs guidance), 2=Working (applies with support), " +
   "3=Practitioner (works independently), 4=Expert (leads and coaches).";
 
-export async function parseJobDescriptions(jdText: string): Promise<ParsedJD> {
+/** Organisation strategic context (BRD §7.1, v2.0) — scoping context only, never a priority lane. */
+export interface StrategicContext { vision?: string | null; goals?: string | null; priorities?: string | null; standards?: string[] }
+
+function contextBlock(ctx?: StrategicContext): string {
+  if (!ctx) return "";
+  const lines = [
+    ctx.vision && `Vision: ${ctx.vision}`,
+    ctx.goals && `Strategic goals: ${ctx.goals}`,
+    ctx.priorities && `Transformation priorities: ${ctx.priorities}`,
+    ctx.standards?.length && `Regulatory / standards: ${ctx.standards.join(", ")}`,
+  ].filter(Boolean);
+  if (!lines.length) return "";
+  return `\nORGANISATION STRATEGIC CONTEXT (use only to scope and name skills sensibly — e.g. recognise standards-driven skills; do NOT invent skills the JDs don't require and do NOT change required levels because of it):\n${lines.join("\n")}\n`;
+}
+
+export async function parseJobDescriptions(jdText: string, ctx?: StrategicContext): Promise<ParsedJD> {
   const prompt = `You are ingesting job descriptions for a Training Needs Analysis. From the JD text below, extract the role architecture.
 
 ${LEVEL_GUIDE}
-
+${contextBlock(ctx)}
 Rules:
 - One entry per ROLE (not per person). Reconcile duplicate role titles to one canonical title.
 - Canonicalise skill names: collapse synonyms/abbreviations to one clear name (e.g. "Sr. SW Engg" and "Senior Software Engineer" are the same).
@@ -53,7 +69,7 @@ JOB DESCRIPTIONS:
 ${jdText.slice(0, 40000)}
 """`;
 
-  const parsed = await completeJson<ParsedJD>(prompt, { effort: "high", maxTokens: 12000 });
+  const parsed = await completeJson<ParsedJD>(prompt, { effort: "high", maxTokens: 12000, step: "JD parsing" });
   // Defensive defaults.
   parsed.roles = (parsed.roles || []).map((r) => ({
     ...r,
@@ -70,6 +86,7 @@ export interface ParsedCompetency {
   definition: string | null;
   category: string | null;
   requiredLevel: number;
+  criticality?: string | null; // from the framework file, when present
   statements: string[]; // behavioural statements
 }
 
@@ -85,7 +102,7 @@ COMPETENCY FRAMEWORK:
 """
 ${text.slice(0, 30000)}
 """`;
-  const res = await completeJson<{ competencies: ParsedCompetency[] }>(prompt, { effort: "medium", maxTokens: 8000 });
+  const res = await completeJson<{ competencies: ParsedCompetency[] }>(prompt, { effort: "medium", maxTokens: 8000, step: "Skill canonicalisation" });
   return (res.competencies || []).filter((c) => c?.name).map((c) => ({
     name: c.name,
     definition: c.definition || null,

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
-import { isConfigured } from "@/lib/ai/provider";
+import { assertAiStep, logAiAction } from "@/lib/ai/governance";
 import { computeTnaReport } from "@/lib/analysis/tna";
 import { generateTnaNarrative } from "@/lib/ai/tna-narrative";
 import { logActivity } from "@/lib/activity";
@@ -23,15 +23,17 @@ export async function POST(req: Request) {
 
     if (body.action === "generate") {
       assertCan(user, "tna.run", "F");
-      if (!isConfigured()) return NextResponse.json({ error: "AI is not configured." }, { status: 503 });
+      const { control } = await assertAiStep("Report narrative"); // BRD §10.4 mode + per-step control
       const data = await computeTnaReport(org.id);
-      const narrative = await generateTnaNarrative(org.name, data);
+      const standards = (() => { try { return JSON.parse(org.standardsJson || "[]") as string[]; } catch { return []; } })();
+      const narrative = await generateTnaNarrative(org.name, data, { vision: org.vision, goals: org.goals, priorities: org.priorities, standards });
       await prisma.tnaReport.upsert({
         where: { organisationId: org.id },
         update: { narrativeJson: JSON.stringify(narrative) },
         create: { organisationId: org.id, narrativeJson: JSON.stringify(narrative) },
       });
       await logActivity({ actor: user, category: "Report", action: "Generated TNA report narrative (AI)", entityType: "TnaReport", entityId: org.id });
+      await logAiAction({ actor: user, step: "Report narrative", action: control, detail: "TNA narrative drafted", entityType: "TnaReport", entityId: org.id });
       return NextResponse.json({ ok: true, narrative });
     }
 
@@ -42,6 +44,8 @@ export async function POST(req: Request) {
         update: { narrativeJson: JSON.stringify(body.narrative) },
         create: { organisationId: org.id, narrativeJson: JSON.stringify(body.narrative) },
       });
+      // A human editing the AI draft is a "Modify" on the governed step (BRD §10.4 audit trail).
+      await logAiAction({ actor: user, step: "Report narrative", action: "Modify", detail: "TNA narrative edited", entityType: "TnaReport", entityId: org.id });
       return NextResponse.json({ ok: true });
     }
 

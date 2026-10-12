@@ -44,10 +44,10 @@ export async function computeSurveyAnalysis(organisationId: string): Promise<Sur
   const selfPct = Math.round((selfSet.size / total) * 100);
   const mgrPct = Math.round((mgrSet.size / mgrEligible) * 100);
 
-  // coverage by dept (share of dept employees with a self response)
+  // coverage by dept (share of dept employees with a self response); "covered" = ≥70% responded
   const deptTotals = new Map<string, { n: number; done: number }>();
   employees.forEach((e) => { const d = e.department || "—"; const r = deptTotals.get(d) || { n: 0, done: 0 }; r.n++; if (selfSet.has(e.id)) r.done++; deptTotals.set(d, r); });
-  const lowCoverageDepts = [...deptTotals.entries()].filter(([, r]) => r.n && r.done / r.n < 0.6).map(([d]) => d);
+  const lowCoverageDepts = [...deptTotals.entries()].filter(([, r]) => r.n && r.done / r.n < 0.7).map(([d]) => d);
   const deptsTotal = deptTotals.size;
   const deptsWellCovered = deptsTotal - lowCoverageDepts.length;
 
@@ -56,15 +56,16 @@ export async function computeSurveyAnalysis(organisationId: string): Promise<Sur
 
   // --- Headline ---
   const items = aggregateByItem(gaps);
-  const material = items.filter((i) => i.gap >= 0.8);
+  // Material gap = a shortfall big enough to act on: ≥ 0.8 of a level (manager-anchored).
+  const material = items.filter((i) => i.gap >= MATERIAL_GAP);
   const avgGap = round1(gaps.reduce((a, g) => a + g.gap, 0) / gaps.length);
   const c1Count = items.filter((i) => i.criticality === "C1" && i.gap > 0).length;
   const domainGap = domainGaps(gaps);
 
-  // --- Top flagged gaps (gap × criticality × headcount) ---
+  // --- Biggest single gaps (gap × criticality × headcount) ---
   const topGaps = [...items].filter((i) => i.gap > 0)
     .sort((a, b) => priorityScore(b.gap, b.criticality, b.headcount) - priorityScore(a.gap, a.criticality, a.headcount))
-    .slice(0, 8);
+    .slice(0, 6);
 
   // --- Gaps to probe (the FGD agenda): biggest, most critical, most surprising ---
   const probeSource = pickProbe(items.filter((i) => i.gap > 0));
@@ -89,3 +90,4 @@ function pickProbe(items: ItemGap[]): ItemGap[] {
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
+export const MATERIAL_GAP = 0.8;

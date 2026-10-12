@@ -42,7 +42,7 @@ RAW NOTES:
 """
 ${notes.slice(0, 20000)}
 """`;
-  const res = await completeJson<{ observations: ExtractedObservation[] }>(prompt, { effort: "medium", maxTokens: 6000 });
+  const res = await completeJson<{ observations: ExtractedObservation[] }>(prompt, { effort: "medium", maxTokens: 6000, step: "Focus-group synthesis" });
   return (res.observations || []).map((o) => ({
     linkedItemName: o.linkedItemName || "net-new",
     direction: (["Gap", "Strength", "Emerging need"] as const).includes(o.direction) ? o.direction : "Gap",
@@ -76,7 +76,7 @@ RAW FOCUS-GROUP NOTES:
 ${notes.slice(0, 30000)}
 """`;
 
-  const res = await completeJson<{ themes: SynthTheme[] }>(prompt, { effort: "high", maxTokens: 10000 });
+  const res = await completeJson<{ themes: SynthTheme[] }>(prompt, { effort: "high", maxTokens: 10000, step: "Focus-group synthesis" });
   return (res.themes || []).map((t) => ({
     name: t.name,
     linkedItemName: t.linkedItemName || "net-new",

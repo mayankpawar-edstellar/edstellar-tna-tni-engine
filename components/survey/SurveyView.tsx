@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
 import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
-import { roleQuestionSummary, getRoleInstrument, Q_PER_COMP } from "@/lib/survey/instrument";
+import { getAllRoleInstruments, DEFAULT_SHAPE } from "@/lib/survey/instrument";
 import { computeSurveyAnalysis } from "@/lib/analysis/survey-analysis";
 import { PROFICIENCY_SCALE } from "@/lib/constants";
 import { PageHeader } from "@/components/PageHeader";
@@ -37,17 +37,14 @@ export async function SurveyView() {
     );
   }
 
-  const [survey, roleSummary, empCount, consented, roles] = await Promise.all([
-    prisma.survey.findFirst({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } }),
-    roleQuestionSummary(org.id),
+  const survey = await prisma.survey.findFirst({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } });
+  const shape = survey ? { qPerSkill: survey.qPerSkill, qPerComp: survey.qPerComp } : DEFAULT_SHAPE;
+  const [instruments, empCount, consented, managerRows] = await Promise.all([
+    getAllRoleInstruments(org.id, shape),
     prisma.employee.count({ where: { organisationId: org.id, active: true } }),
     prisma.employee.count({ where: { organisationId: org.id, active: true, consent: true } }),
-    prisma.role.findMany({ where: { organisationId: org.id }, select: { title: true } }),
+    prisma.employee.findMany({ where: { organisationId: org.id, active: true, managerId: { not: null } }, select: { managerId: true }, distinct: ["managerId"] }),
   ]);
-
-  // Preview instrument for the first role.
-  const previewRole = roles[0]?.title ?? "";
-  const previewInst = previewRole ? await getRoleInstrument(org.id, previewRole) : null;
 
   // First-cut findings (only meaningful once the survey is live and has responses).
   const analysis = survey && survey.status !== "draft" ? await computeSurveyAnalysis(org.id) : null;
@@ -56,20 +53,24 @@ export async function SurveyView() {
     analysis,
     frameworkVersion: locked.version,
     status: (survey?.status as SurveyData["status"]) ?? "none",
-    selfEnabled: survey?.selfEnabled ?? true,
-    managerEnabled: survey?.managerEnabled ?? true,
     canConfigure: can(user.role, "survey.configure", "F"),
-    roleSummary,
-    empCount, consented,
+    canLock: can(user.role, "survey.lock", "A"),
+    qPerSkill: shape.qPerSkill,
+    qPerComp: shape.qPerComp,
+    generated: !!survey?.generatedAt,
+    instrumentLocked: !!survey?.instrumentLocked,
+    lockedByName: survey?.lockedByName ?? null,
+    lockedAt: survey?.lockedAt ? survey.lockedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null,
+    opensAt: survey?.opensAt ? survey.opensAt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : null,
+    closesAt: survey?.closesAt ? survey.closesAt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : null,
+    empCount, consented, managerCount: managerRows.length,
     scale: PROFICIENCY_SCALE,
-    qPerComp: Q_PER_COMP,
-    roleTitles: roles.map((r) => r.title),
-    preview: previewInst ? {
-      role: previewInst.roleTitle,
-      total: previewInst.skills.length + previewInst.competencies.length * Q_PER_COMP,
-      skills: previewInst.skills.map((s) => ({ name: s.name, requiredLevel: s.requiredLevel })),
-      competencies: previewInst.competencies.map((c) => ({ name: c.name, statements: c.statements })),
-    } : null,
+    roles: instruments.map((inst) => ({
+      title: inst.roleTitle,
+      type: inst.roleType,
+      skills: inst.skills.map((s) => ({ name: s.name, requiredLevel: s.requiredLevel })),
+      competencies: inst.competencies.map((c) => ({ name: c.name, requiredLevel: c.requiredLevel, statements: c.statements })),
+    })),
   };
 
   return <SurveyClient data={data} />;

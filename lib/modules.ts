@@ -33,12 +33,12 @@ export const MODULE_META: Record<string, ModuleMeta> = {
     subtitle: "Self and manager assessment across the workforce, auto-built from the locked framework (proficiency only).",
     will: ["Per-role instrument", "Completion tracking by department & manager", "Automated reminders", "Skills Matrix output"] },
   fgd: { title: "Focus Groups", icon: "messages",
-    subtitle: "Facilitated focus groups across a client-selected 10%, with taxonomy-mapped structured notes.",
+    subtitle: "Facilitated focus groups across a client-selected sample of the workforce, with taxonomy-mapped structured notes.",
     will: ["Participant grouping", "Structured note template", "AI theme synthesis", "Triangulation against survey"] },
 
   // --- Admin: Analysis ---
   consolidation: { title: "Consolidation & Triangulation", icon: "list",
-    subtitle: "Reconcile survey and focus-group outputs into one need set per person, with source trace.",
+    subtitle: "Every capability signal — self, manager, focus groups and employee requests — reconciled into one deduplicated, source-traced set of needs.",
     will: ["Per-person consolidation", "Corroborate / contradict / extend", "Root-cause tags", "Net-new need handling"] },
   gaps: { title: "Gap Analysis", icon: "target",
     subtitle: "Skill, competency and perception gaps with role-by-item matrices, filterable across the hierarchy with drill-down.",
@@ -61,7 +61,7 @@ export const MODULE_META: Record<string, ModuleMeta> = {
     subtitle: "Twelve-month sequenced plan of programme demand items, with an optional budgeting layer.",
     will: ["Priority sequencing", "Dependency handling", "Optional budget slider", "Feeds the calendar"] },
   calendar: { title: "Training Calendar", icon: "calendar",
-    subtitle: "Draft, constrained, then locked. Month- and department-wise views with a spanning Gantt.",
+    subtitle: "Draft, constrained, then locked. Quarter board, month calendar and a spanning Gantt.",
     will: ["Draft → constraints → lock", "Spanning Gantt + month grid", "Per-session modify & status", "Export + LMS-sync hook"] },
 
   // --- Admin: Edstellar / Settings ---

@@ -46,6 +46,7 @@ export function ImportHub(props: {
   jdStatus: BatchStatus;
   cfStatus: BatchStatus;
   employeeCount: number;
+  frameworkBuilt: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<null | "employee" | "jd" | "cf">(null);
@@ -53,26 +54,54 @@ export function ImportHub(props: {
   const [jdStatus, setJdStatus] = useState(props.jdStatus);
   const [cfStatus, setCfStatus] = useState(props.cfStatus);
 
-  const ready = [empStatus, jdStatus, cfStatus].filter((s) => s === "applied").length;
+  // Two required sources (employee master + job descriptions); the competency framework is
+  // optional (prototype v2.0) — without it the framework is built from the JDs alone.
+  const empDone = empStatus === "applied" || props.employeeCount > 0;
+  const jdDone = jdStatus === "applied";
+  const cfDone = cfStatus === "applied";
+  const reqReady = [empDone, jdDone].filter(Boolean).length;
+  const canBuild = empDone && jdDone;
+  const [building, setBuilding] = useState(false);
+  const [buildErr, setBuildErr] = useState<string | null>(null);
+
+  // Continue to Framework: build it from the uploaded files first if it doesn't exist yet.
+  async function goToFramework() {
+    if (!canBuild) return;
+    if (props.frameworkBuilt) { router.push("/framework"); return; }
+    setBuilding(true); setBuildErr(null);
+    try {
+      const res = await fetch("/api/framework/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ useUploaded: true }) });
+      const d = await res.json().catch(() => ({} as { error?: string; jobId?: string }));
+      if (!res.ok) { setBuildErr(d.error || `Couldn't build the framework (HTTP ${res.status}).`); setBuilding(false); return; }
+      for (let i = 0; i < 160; i++) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const jr = await fetch(`/api/jobs/${d.jobId}`).then((r) => r.json());
+        if (jr.status === "done") break;
+        if (jr.status === "error") { setBuildErr(jr.error || "Framework build failed."); setBuilding(false); return; }
+      }
+      router.push("/framework");
+      router.refresh();
+    } catch { setBuildErr("Network error — please try again."); setBuilding(false); }
+  }
 
   if (open === "employee")
     return <EmployeeImporter onClose={() => setOpen(null)} onApplied={() => { setEmpStatus("applied"); router.refresh(); }} count={props.employeeCount} />;
   if (open === "jd")
-    return <FileUploader source="jd" title="Job Descriptions" hint="One JD per role · Excel index + PDF. The engine extracts required skills and levels in the Framework step." accept=".xlsx,.xls,.csv,.pdf,.zip" onClose={() => setOpen(null)} onApplied={() => { setJdStatus("applied"); router.refresh(); }} done={jdStatus === "applied"} />;
+    return <FileUploader source="jd" title="Job Descriptions" hint="Upload one workbook, all roles — the JD summary plus role → skill and role → competency rows · Excel. Free-text JDs can be parsed with AI in the Framework step." accept=".xlsx,.csv,.txt" onClose={() => setOpen(null)} onApplied={() => { setJdStatus("applied"); router.refresh(); }} done={jdStatus === "applied"} />;
   if (open === "cf")
-    return <FileUploader source="competencyFramework" title="Competency framework" hint="The client's org-wide competencies with their behavioural statements · Excel." accept=".xlsx,.xls,.csv" onClose={() => setOpen(null)} onApplied={() => { setCfStatus("applied"); router.refresh(); }} done={cfStatus === "applied"} />;
+    return <FileUploader source="competencyFramework" title="Competency framework" optional hint="The client's skills taxonomy (domain → skill) and org-wide competency dictionary · Excel. Optional — many organisations don't have one yet." accept=".xlsx,.xls,.csv" onClose={() => setOpen(null)} onApplied={() => { setCfStatus("applied"); router.refresh(); }} done={cfStatus === "applied"} skip={{ enabled: canBuild, busy: building, onSkip: goToFramework, err: buildErr }} />;
 
-  const card = (id: "employee" | "jd" | "cf", icon: string, title: string, desc: string, feeds: string, status: BatchStatus) => (
+  const card = (id: "employee" | "jd" | "cf", icon: string, title: string, desc: string, feeds: string, status: BatchStatus, optional = false) => (
     <div className="card" style={{ marginBottom: 0, cursor: "pointer" }} onClick={() => setOpen(id)}>
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
         <span style={{ width: 42, height: 42, borderRadius: 10, background: "var(--pine-050)", color: "var(--pine)", display: "grid", placeItems: "center", flex: "0 0 42px" }}><Icon name={icon} size={20} /></span>
         <div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 14 }}>{title}</div>
+          <div style={{ fontWeight: 600, fontSize: 14 }}>{title} {optional ? <span className="chip" style={{ marginLeft: 6, verticalAlign: "middle" }}>Optional</span> : <span className="chip brass" style={{ marginLeft: 6, verticalAlign: "middle" }}>Required</span>}</div>
           <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{desc}</div>
           <div style={{ fontSize: 11, color: "var(--muted-2)", marginTop: 4 }}>Feeds → {feeds}</div>
         </div>
         <div style={{ textAlign: "right" }}>
-          {status === "applied" ? <span className="ok">✓ Applied</span> : <span style={{ fontSize: 11.5, color: "var(--muted-2)", fontWeight: 700 }}>Not started</span>}
+          {status === "applied" ? <span className="ok">✓ Applied</span> : <span style={{ fontSize: 11.5, color: "var(--muted-2)", fontWeight: 700 }}>{optional ? "Not provided" : "Not started"}</span>}
           <div style={{ marginTop: 8 }}><button className="btn ghost" style={{ padding: "6px 12px" }} onClick={(e) => { e.stopPropagation(); setOpen(id); }}>{status === "applied" ? "Review ›" : "Open ›"}</button></div>
         </div>
       </div>
@@ -83,23 +112,24 @@ export function ImportHub(props: {
     <>
       <div className="ph"><div>
         <h1 className="serif">Data Import</h1>
-        <p>The single place all client data comes in. Each source is its own import job — open one to run its flow. People data feeds the analysis; job descriptions and the competency framework feed the framework.</p>
+        <p>The single place all client data comes in. Each source is its own import job — open one to run its flow. People data feeds the analysis; job descriptions feed the framework. The competency framework is optional — add it if you have one.</p>
       </div></div>
       <div className="complete" style={{ marginBottom: 18 }}>
-        <span style={{ fontWeight: 700 }}>{ready} of 3 sources ready</span>
-        <div className="compbar"><i style={{ width: `${(ready / 3) * 100}%` }} /></div>
-        <span>{ready === 3 ? "All client inputs are in — ready to build the framework." : "Import each source to proceed."}</span>
+        <span style={{ fontWeight: 700 }}>{reqReady} of 2 required sources ready{cfDone ? " · framework file added" : ""}</span>
+        <div className="compbar"><i style={{ width: `${(reqReady / 2) * 100}%` }} /></div>
+        <span>{canBuild ? "Both required inputs are in — ready to build the framework." : "Import the employee master and job descriptions to proceed."}</span>
       </div>
       <div style={{ display: "grid", gap: 12 }}>
-        {card("employee", "upload", "Employee master", `${props.employeeCount || "—"} employees · Excel / CSV · tabular`, "Survey population, gaps, plans", empStatus)}
-        {card("jd", "file", "Job Descriptions", "One JD per role · Excel + PDF", "Framework — skills", jdStatus)}
-        {card("cf", "layers", "Competency framework", "Org-wide competencies · Excel", "Framework — competencies", cfStatus)}
+        {card("employee", "upload", "Employee master", `${props.employeeCount || "—"} employees · Excel / CSV · tabular`, "Survey population, gaps, plans", empDone ? "applied" : empStatus)}
+        {card("jd", "file", "Job Descriptions", "Upload one workbook, all roles · Excel", "Framework — skills & competencies", jdStatus)}
+        {card("cf", "layers", "Competency framework", cfDone ? "Taxonomy & dictionary · Excel" : "Optional — upload the taxonomy & dictionary if you have one · Excel", "Framework — domains, definitions & criticality", cfStatus, true)}
       </div>
+      {buildErr && <div className="login-error" style={{ marginTop: 14 }}>{buildErr}</div>}
       <div className="wizfoot" style={{ marginTop: 18 }}>
         <span style={{ fontSize: 12.5, color: "var(--muted)" }}>
-          {ready === 3 ? "All client inputs are in. The job descriptions and competency framework feed the Framework next." : `${3 - ready} source${3 - ready > 1 ? "s" : ""} still to import before you can proceed.`}
+          {canBuild ? (cfDone ? "All inputs are in. Job descriptions and the competency framework feed the Framework next." : "Both required inputs are in. You can build the Framework now, or add the optional competency framework first.") : `${2 - reqReady} required source${2 - reqReady > 1 ? "s" : ""} still to import before you can proceed.`}
         </span>
-        <button className="btn" style={{ marginLeft: "auto", opacity: ready < 3 ? 0.5 : 1, cursor: ready < 3 ? "not-allowed" : "pointer" }} disabled={ready < 3} onClick={() => router.push("/framework")}>Continue to Framework ›</button>
+        <button className="btn" style={{ marginLeft: "auto", opacity: !canBuild ? 0.5 : 1, cursor: !canBuild ? "not-allowed" : "pointer" }} disabled={!canBuild || building} onClick={goToFramework}>{building ? "Building framework…" : "Continue to Framework ›"}</button>
       </div>
     </>
   );
@@ -375,7 +405,7 @@ function MeterBarInline({ meter }: { meter: SanitiseResult["meter"] }) {
 }
 
 // --------------------------------------------------------------------------- File uploader (JD / CF)
-function FileUploader({ source, title, hint, accept, onClose, onApplied, done }: { source: "jd" | "competencyFramework"; title: string; hint: string; accept: string; onClose: () => void; onApplied: () => void; done: boolean }) {
+function FileUploader({ source, title, hint, accept, onClose, onApplied, done, optional, skip }: { source: "jd" | "competencyFramework"; title: string; hint: string; accept: string; onClose: () => void; onApplied: () => void; done: boolean; optional?: boolean; skip?: { enabled: boolean; busy: boolean; onSkip: () => void; err: string | null } }) {
   const [busy, setBusy] = useState(false);
   const [uploaded, setUploaded] = useState(done);
   const [name, setName] = useState<string | null>(null);
@@ -393,7 +423,7 @@ function FileUploader({ source, title, hint, accept, onClose, onApplied, done }:
       const res = await fetch("/api/import/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) { setErr(data.error || "Upload failed"); setBusy(false); return; }
-      setUploaded(true); setName(data.fileName); onApplied();
+      setUploaded(true); setName(data.summary ? `${data.fileName} · ${data.summary}` : data.fileName); onApplied();
     } catch { setErr("Network error"); }
     setBusy(false);
   }
@@ -406,7 +436,7 @@ function FileUploader({ source, title, hint, accept, onClose, onApplied, done }:
         <p>{hint}</p>
       </div></div>
       <div className="card">
-        <div className="cardhead"><h3>Upload {title.toLowerCase()}</h3><span className="chip">{accept.replace(/\./g, "").toUpperCase()}</span></div>
+        <div className="cardhead"><h3>Upload {title.toLowerCase()}</h3><span className="chip">{optional ? "Optional · " : ""}{accept.replace(/\./g, "").toUpperCase()}</span></div>
         {uploaded ? (
           <div className="upl" style={{ borderColor: "#cfe0d6", background: "var(--pine-050)" }}><Icon name="file" size={16} /><div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13 }}>{name || "File uploaded"}</div><div style={{ fontSize: 12, color: "var(--muted)" }}>Saved · will be parsed in the Framework step</div></div><span className="ok">✓ Applied</span><button className="btn ghost" style={{ padding: "6px 10px" }} onClick={() => { setUploaded(false); setName(null); }}>Replace</button></div>
         ) : (
@@ -418,6 +448,13 @@ function FileUploader({ source, title, hint, accept, onClose, onApplied, done }:
           </div>
         )}
         {err && <div className="login-error" style={{ marginTop: 10 }}>{err}</div>}
+        {skip && !uploaded && (
+          <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--line-2)", display: "flex", alignItems: "center", gap: 10 }}>
+            <div style={{ flex: 1, fontSize: 12, color: "var(--muted)" }}>{skip.enabled ? "No competency framework? You can skip this and build the Framework from the two required files." : "Skipping is available once the employee master and job descriptions are in."}</div>
+            <button className="btn ghost" disabled={!skip.enabled || skip.busy} style={!skip.enabled ? { opacity: 0.5, cursor: "not-allowed" } : undefined} onClick={skip.onSkip}>{skip.busy ? "Building…" : "Skip & build framework ›"}</button>
+          </div>
+        )}
+        {skip?.err && <div className="login-error" style={{ marginTop: 10 }}>{skip.err}</div>}
       </div>
       <div className="wizfoot"><button className="btn ghost" onClick={onClose}>‹ Back to sources</button></div>
     </>

@@ -25,7 +25,7 @@ Needs to close: ${needList}
 
 Return JSON: { "steps": [ {"title","itemName","currentLevel","targetLevel","intervention","quarter","prerequisite"} ] } — ordered.`;
 
-  const res = await completeJson<{ steps: Omit<PathStep, "order">[] }>(prompt, { effort: "high", maxTokens: 4000 });
+  const res = await completeJson<{ steps: Omit<PathStep, "order">[] }>(prompt, { effort: "high", maxTokens: 4000, step: "Learning-path generation" });
   return (res.steps || []).map((s, i) => ({
     order: i,
     title: s.title || s.itemName,
@@ -36,6 +36,26 @@ Return JSON: { "steps": [ {"title","itemName","currentLevel","targetLevel","inte
     quarter: /^Q[1-4]$/.test(s.quarter) ? s.quarter : "Q1",
     prerequisite: !!s.prerequisite,
   }));
+}
+
+/**
+ * Manual / rules-based path (BRD §10.4 No-AI or step set to Manual): the same needs ordered by
+ * criticality then gap size, paced two steps per quarter. No model is called.
+ */
+export function buildManualPath(needs: PathNeedInput[]): PathStep[] {
+  const critRank = (c: string) => ({ C1: 0, C2: 1, C3: 2, C4: 3 }[c] ?? 4);
+  return [...needs]
+    .sort((a, b) => critRank(a.criticality) - critRank(b.criticality) || (b.required - b.current) - (a.required - a.current))
+    .map((n, i) => ({
+      order: i,
+      title: `Develop ${n.name}`,
+      itemName: n.name,
+      currentLevel: clamp(n.current),
+      targetLevel: clamp(n.required),
+      intervention: n.criticality === "C1" ? "Formal training" : n.itemType === "competency" ? "Coaching" : "On-the-job",
+      quarter: `Q${Math.min(4, Math.floor(i / 2) + 1)}`,
+      prerequisite: false,
+    }));
 }
 
 const clamp = (n: unknown) => Math.max(1, Math.min(4, Math.round(Number(n) || 2)));

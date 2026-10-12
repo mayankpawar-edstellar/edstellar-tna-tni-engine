@@ -85,7 +85,7 @@ export function levelLabel(n: number | null | undefined): string {
 // --- Activity-log categories (BRD §8.2 Activity Log) ---
 export const ACTIVITY_CATEGORIES = [
   "Setup", "Data Import", "Framework", "Survey", "Assessment", "Calibration", "Focus Groups",
-  "Report", "Roadmap", "Calendar", "Budget", "Access",
+  "Report", "Roadmap", "Calendar", "Budget", "Access", "AI",
 ] as const;
 
 // --- Navigation (ported from prototype NAV / MGR_NAV / EMP_NAV) ---

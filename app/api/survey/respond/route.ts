@@ -10,7 +10,14 @@ import { getActiveOrg } from "@/lib/org";
 const schema = z.object({
   employeeId: z.string(),
   raterType: z.enum(["self", "manager"]),
-  ratings: z.array(z.object({ itemType: z.enum(["skill", "competency"]), itemKey: z.string(), level: z.number().min(1).max(4) })),
+  // A skill asked more than once (Survey.qPerSkill > 1) sends its individual `answers`; the stored
+  // level is their average. Individual ratings are on the half-step scale (BRD §6.4a).
+  ratings: z.array(z.object({
+    itemType: z.enum(["skill", "competency"]),
+    itemKey: z.string(),
+    level: z.number().min(1).max(4),
+    answers: z.array(z.number().min(1).max(4).refine((v) => Number.isInteger(v * 2), "Ratings are whole or half levels")).optional(),
+  })),
   devRequest: z.object({ what: z.string(), why: z.string().optional(), format: z.string().optional() }).optional(),
   submit: z.boolean().optional(),
 });
@@ -42,10 +49,19 @@ export async function POST(req: Request) {
     });
 
     for (const r of d.ratings) {
+      let level = r.level;
+      let answersJson: string | null = null;
+      if (r.itemType === "skill" && survey.qPerSkill > 1) {
+        if (!r.answers || r.answers.length !== survey.qPerSkill) {
+          return NextResponse.json({ error: `Each skill needs ${survey.qPerSkill} proficiency ratings.` }, { status: 400 });
+        }
+        level = Math.round((r.answers.reduce((a, b) => a + b, 0) / r.answers.length) * 100) / 100;
+        answersJson = JSON.stringify(r.answers);
+      }
       await prisma.rating.upsert({
         where: { responseId_itemType_itemKey: { responseId: response.id, itemType: r.itemType, itemKey: r.itemKey } },
-        update: { level: r.level },
-        create: { responseId: response.id, itemType: r.itemType, itemKey: r.itemKey, level: r.level },
+        update: { level, answersJson },
+        create: { responseId: response.id, itemType: r.itemType, itemKey: r.itemKey, level, answersJson },
       });
     }
 

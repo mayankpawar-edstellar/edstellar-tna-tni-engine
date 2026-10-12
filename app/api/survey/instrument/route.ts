@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
 import { canAccessEmployee } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
-import { getRoleInstrument } from "@/lib/survey/instrument";
+import { getRoleInstrument, getSurveyShape, skillAnswers } from "@/lib/survey/instrument";
 
 // Instrument + existing ratings for one employee & rater. Scope-guarded (manager sees only reports).
 export async function GET(req: Request) {
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
     const employee = await prisma.employee.findUnique({ where: { id: employeeId } });
     if (!employee) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
-    const inst = await getRoleInstrument(org.id, employee.jobRole);
+    const inst = await getRoleInstrument(org.id, employee.jobRole, await getSurveyShape(org.id));
 
     const survey = await prisma.survey.findFirst({ where: { organisationId: org.id, status: "live" }, orderBy: { createdAt: "desc" } });
     const existing = survey
@@ -33,14 +33,17 @@ export async function GET(req: Request) {
     return NextResponse.json({
       employee: { id: employee.id, name: employee.fullName, meta: `${employee.jobRole} · ${employee.department} · ${employee.jobLevel}` },
       instrument: {
+        qPerSkill: inst.qPerSkill,
         skills: inst.skills.map((s) => ({ skillId: s.skillId, name: s.name })),
         competencies: inst.competencies.map((c) => ({ competencyId: c.competencyId, name: c.name, statements: c.statements })),
       },
       initial: {
         skillLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "skill").map((r) => [r.itemKey, r.level])),
+        skillAnswers: skillAnswers(existing?.ratings || []),
         compLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "competency").map((r) => [r.itemKey, r.level])),
         submitted: existing?.status === "submitted",
       },
     });
   });
 }
+

@@ -92,6 +92,9 @@ export function SetupWizard({ initial }: { initial: SetupInitial | null }) {
   const fields = composeFields(industry, model, custom);
 
   async function save() {
+    // Validate before hitting the API so the button always gives feedback (never a silent no-op).
+    if (!name.trim()) { setError("Organisation name is required — add it in step 1 (Organisation)."); setStep(1); return; }
+    if (!bands.filter((b) => b.code).length) { setError("At least one job-level band is required — set them in step 2 (Structure)."); setStep(2); return; }
     setSaving(true); setError(null);
     try {
       const res = await fetch("/api/setup", {
@@ -105,14 +108,20 @@ export function SetupWizard({ initial }: { initial: SetupInitial | null }) {
           bands: bands.filter((b) => b.code), customFields: custom, complete: true,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) { setError(data.error || "Save failed"); setSaving(false); return; }
+      const data = await res.json().catch(() => ({} as { error?: string }));
+      if (!res.ok) {
+        setError(data.error || `Couldn't save setup (HTTP ${res.status}). If you're not signed in as the Programme Admin, only that role can complete setup.`);
+        setSaving(false);
+        return;
+      }
       setSaved(true);
+      // Setup complete → move the user straight to the next step (Data Import).
+      router.push("/import");
       router.refresh();
     } catch {
-      setError("Network error");
+      setError("Network error — please check your connection and try again.");
+      setSaving(false);
     }
-    setSaving(false);
   }
 
   const inp = { fontFamily: "inherit", fontSize: 13, padding: "8px 11px", border: "1px solid var(--line)", borderRadius: 8, background: "#fff", color: "var(--ink)", outline: 0 } as React.CSSProperties;
@@ -269,8 +278,9 @@ export function SetupWizard({ initial }: { initial: SetupInitial | null }) {
       {/* STEP 4 — Strategy */}
       {step === 4 && (
         <div className="card">
-          <div className="cardhead"><h3>Strategic context</h3></div>
-          <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "0 0 8px" }}>Feeds the framework and the reasoning behind priorities. Pre-filled for the selected industry; edit freely.</p>
+          <div className="cardhead"><h3>Strategic context</h3><span className="chip">cycle context</span></div>
+          <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "0 0 8px" }}>Pre-filled from the selected industry and fully editable. Captured as cycle context: it informs framework scoping and the narrative framing of findings in the report.</p>
+          <div className="anchornote" style={{ marginBottom: 10 }}><div><b>Context, not a second priority lane.</b> Prioritisation stays gap-importance only (gap × criticality × headcount) — the strategic context frames <i>why</i> the findings matter but never re-orders the ranking.</div></div>
           <Row label="Vision" alignTop><textarea value={vision} onChange={(e) => setVision(e.target.value)} /></Row>
           <Row label="Strategic goals" alignTop><textarea value={goals} onChange={(e) => setGoals(e.target.value)} /></Row>
           <Row label="Transformation priorities" alignTop><textarea value={priorities} onChange={(e) => setPriorities(e.target.value)} /></Row>
@@ -314,18 +324,29 @@ export function SetupWizard({ initial }: { initial: SetupInitial | null }) {
               </Row>
             </div>
           </div>
-          {error && <div className="login-error" style={{ marginTop: 14 }}>{error}</div>}
+          <div className="card" style={{ marginTop: 16 }}>
+            <div className="cardhead"><h3>Strategic context</h3><span className="chip">frames the report · ranking unchanged</span></div>
+            <ReviewLine label="Vision" value={vision || "—"} />
+            <ReviewLine label="Strategic goals" value={goals || "—"} />
+            <ReviewLine label="Transformation priorities" value={priorities || "—"} />
+          </div>
         </>
       )}
+
+      {/* Always-visible feedback (validation can send the user back to an earlier step). */}
+      {error && <div className="login-error" style={{ marginTop: 14 }}>{error}</div>}
 
       <div className="wizfoot">
         {step > 1 && <button className="btn ghost" onClick={() => setStep(step - 1)}>‹ Back</button>}
         {step < 5 ? (
           <button className="btn" style={{ marginLeft: "auto" }} onClick={() => setStep(step + 1)}>Continue ›</button>
         ) : (
-          <button className="btn" style={{ marginLeft: "auto" }} disabled={saving || !name} onClick={save}>
-            {saved ? "Setup complete ✓ — re-save" : saving ? "Saving…" : "Complete setup"}
-          </button>
+          <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+            {saved && <button className="btn ghost" disabled={saving} onClick={save}>Re-save</button>}
+            <button className="btn" disabled={saving} onClick={saved ? () => router.push("/import") : save}>
+              {saving ? "Saving…" : saved ? "Continue to Data Import ›" : "Complete setup"}
+            </button>
+          </div>
         )}
       </div>
     </>

@@ -6,17 +6,19 @@ import { PROF7 } from "@/lib/constants";
 const AGREE = ["Rarely", "Sometimes", "Often", "Consistently"];
 
 export interface FormInstrument {
+  qPerSkill?: number; // proficiency ratings asked per skill (Survey.qPerSkill), averaged into the level
   skills: { skillId: string; name: string }[];
   competencies: { competencyId: string; name: string; statements: string[] }[];
 }
 export interface RatingInitial {
   skillLevels: Record<string, number>; // skillId → level
+  skillAnswers?: Record<string, number[]>; // skillId → individual answers (when asked more than once)
   compLevels: Record<string, number>; // competencyId → level (avg)
   submitted: boolean;
 }
 
-// Shared self/manager rating form (BRD §6.4). Skills = 1 proficiency rating; competencies =
-// behavioural statements averaged into a level. Required level is never shown to the rater.
+// Shared self/manager rating form (BRD §6.4). One instrument, two raters. Skills = qPerSkill
+// proficiency ratings (averaged); competencies = behavioural statements averaged into a level. Required level is never shown to the rater.
 export function RatingForm({
   instrument, employeeId, raterType, subjectName, subjectMeta, initial, showDevRequests,
 }: {
@@ -29,8 +31,21 @@ export function RatingForm({
   showDevRequests?: boolean;
 }) {
   const router = useRouter();
-  // Skill answers: skillId → level index (1..4)
-  const [skillAns, setSkillAns] = useState<Record<string, number>>(initial.skillLevels);
+  const qPerSkill = Math.max(1, instrument.qPerSkill ?? 1);
+  // Skill answers: `${skillId}_${k}` → level (1..4, half-steps), k < qPerSkill.
+  // On resume, seed from the stored individual answers, else from the stored level.
+  const [skillAns, setSkillAns] = useState<Record<string, number>>(() => {
+    const seed: Record<string, number> = {};
+    instrument.skills.forEach((s) => {
+      const ans = initial.skillAnswers?.[s.skillId];
+      const lvl = initial.skillLevels[s.skillId];
+      for (let k = 0; k < qPerSkill; k++) {
+        const v = ans?.[k] ?? (lvl && Number.isInteger(lvl * 2) ? lvl : undefined);
+        if (v) seed[`${s.skillId}_${k}`] = v;
+      }
+    });
+    return seed;
+  });
   // Competency statement answers: `${compId}_${idx}` → level (1..4).
   // On resume, seed each competency's statements from its stored averaged level.
   const [stmtAns, setStmtAns] = useState<Record<string, number>>(() => {
@@ -47,9 +62,9 @@ export function RatingForm({
   const [err, setErr] = useState<string | null>(null);
 
   const totalStmts = instrument.competencies.reduce((a, c) => a + c.statements.length, 0);
-  const needed = instrument.skills.length + totalStmts;
+  const needed = instrument.skills.length * qPerSkill + totalStmts;
   let got = 0;
-  instrument.skills.forEach((s) => { if (skillAns[s.skillId]) got++; });
+  instrument.skills.forEach((s) => { for (let k = 0; k < qPerSkill; k++) if (skillAns[`${s.skillId}_${k}`]) got++; });
   instrument.competencies.forEach((c) => c.statements.forEach((_, j) => { if (stmtAns[`${c.competencyId}_${j}`]) got++; }));
   const pct = needed ? Math.round((got / needed) * 100) : 0;
 
@@ -64,8 +79,13 @@ export function RatingForm({
 
   async function submit(finalize: boolean) {
     setBusy(true); setErr(null);
-    const ratings: { itemType: "skill" | "competency"; itemKey: string; level: number }[] = [];
-    instrument.skills.forEach((s) => { if (skillAns[s.skillId]) ratings.push({ itemType: "skill", itemKey: s.skillId, level: skillAns[s.skillId] }); });
+    const ratings: { itemType: "skill" | "competency"; itemKey: string; level: number; answers?: number[] }[] = [];
+    instrument.skills.forEach((s) => {
+      const ans = Array.from({ length: qPerSkill }, (_, k) => skillAns[`${s.skillId}_${k}`]);
+      if (ans.some((v) => !v)) return; // only fully-answered skills are saved
+      const level = Math.round((ans.reduce((a, b) => a + b, 0) / ans.length) * 100) / 100;
+      ratings.push({ itemType: "skill", itemKey: s.skillId, level, ...(qPerSkill > 1 ? { answers: ans } : {}) });
+    });
     instrument.competencies.forEach((c) => { const lvl = compLevel(c.competencyId, c.statements); if (lvl) ratings.push({ itemType: "competency", itemKey: c.competencyId, level: lvl }); });
     const body: Record<string, unknown> = { employeeId, raterType, ratings, submit: finalize };
     if (showDevRequests && dev.what.trim()) body.devRequest = dev;
@@ -95,11 +115,17 @@ export function RatingForm({
         {instrument.skills.map((s) => (
           <div className="pv-item" key={s.skillId} style={{ margin: "8px 16px" }}>
             <div className="sk">{s.name}</div>
-            <div className="pv-rate"><div className="rl">{raterType === "self" ? "Your current proficiency" : "Observed proficiency"}</div>
-              <div className="pv-scale">{PROF7.map((o) => (
-                <div key={o.value} className={`pv-opt ${skillAns[s.skillId] === o.value ? "req" : ""}`} style={{ cursor: "pointer" }} title={o.hint || undefined} onClick={() => setSkillAns((a) => ({ ...a, [s.skillId]: o.value }))}>{Number.isInteger(o.value) ? o.name : o.value}</div>
-              ))}</div>
-            </div>
+            {Array.from({ length: qPerSkill }, (_, k) => {
+              const key = `${s.skillId}_${k}`;
+              const label = raterType === "self" ? "Your current proficiency" : "Observed proficiency";
+              return (
+                <div className="pv-rate" key={k}><div className="rl">{qPerSkill > 1 ? `${label} — rating ${k + 1}` : label}</div>
+                  <div className="pv-scale">{PROF7.map((o) => (
+                    <div key={o.value} className={`pv-opt ${skillAns[key] === o.value ? "req" : ""}`} style={{ cursor: "pointer" }} title={o.hint || undefined} onClick={() => setSkillAns((a) => ({ ...a, [key]: o.value }))}>{Number.isInteger(o.value) ? o.name : o.value}</div>
+                  ))}</div>
+                </div>
+              );
+            })}
           </div>
         ))}
       </div>

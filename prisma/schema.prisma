@@ -77,6 +77,12 @@ model Organisation {
   standardsJson     String?  // JSON array of governing standards
   frameworkVersion  String   @default("draft")
   status            String   @default("setup") // setup | active | locked
+  // AI governance (BRD §10.4, v2.0): one deployment mode for the whole cycle + per-step control.
+  aiMode            String   @default("Standard") // Standard | Private AI | Air-gapped | No-AI
+  aiStepsJson       String?  // { [step]: { control: "Accept"|"Modify"|"Manual", off: boolean } }
+  // Focus-group roster saved for scheduling (prototype v2.0 participants flow).
+  fgdGroupsSavedAt  DateTime?
+  fgdParticipantFile String?
   setupComplete     Boolean  @default(false)
   // Extended/custom setup attributes as serialised JSON (no runtime schema mutation, BRD §7.1).
   extendedJson      String?
@@ -371,6 +377,14 @@ model Survey {
   managerEnabled Boolean  @default(true)
   opensAt        DateTime?
   closesAt       DateTime?
+  // Instrument shape (prototype v2.0): questions per skill / per competency, set by the admin.
+  qPerSkill      Int      @default(1)
+  qPerComp       Int      @default(3)
+  generatedAt    DateTime? // questions generated from the locked framework
+  // HR Head validates & locks the instrument before the admin can deploy (separation of duties).
+  instrumentLocked Boolean @default(false)
+  lockedByName   String?
+  lockedAt       DateTime?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
@@ -409,6 +423,9 @@ model Rating {
   itemType   String   // skill | competency
   itemKey    String   // skillId | competencyId
   level      Float    // 1..4 (half-steps)
+  // When a skill asks more than one proficiency question (Survey.qPerSkill > 1) the individual
+  // answers are kept here (JSON number[]) and `level` holds their average.
+  answersJson String?
 
   @@unique([responseId, itemType, itemKey])
   @@index([responseId])
@@ -465,9 +482,12 @@ model FocusGroup {
   organisationId String
   name           String
   facilitatorName String?
+  coFacilitatorName String?
   location       String?
-  scheduledAt    DateTime?
-  status         String   @default("scheduled") // scheduled | done
+  scheduledAt    DateTime? // session date
+  scheduledTime  String?   // "HH:MM" — date, time and location are required before invites
+  invitedAt      DateTime?
+  status         String   @default("draft") // draft | scheduled | invited | done
   createdAt      DateTime @default(now())
 
   participants FGParticipant[]
@@ -481,14 +501,18 @@ model FocusGroup {
 /// notes are cohort-level. employeeId is an optional link for roster convenience only.
 model FGParticipant {
   id           String  @id @default(cuid())
-  focusGroupId String
-  focusGroup   FocusGroup @relation(fields: [focusGroupId], references: [id], onDelete: Cascade)
+  // Participants are uploaded as a separate FGD list first (unassigned), then dealt into groups.
+  organisationId String?
+  focusGroupId String?
+  focusGroup   FocusGroup? @relation(fields: [focusGroupId], references: [id], onDelete: Cascade)
   employeeId   String?
   name         String
   department   String?
+  jobLevel     String?
   role         String?
 
   @@index([focusGroupId])
+  @@index([organisationId])
 }
 
 /// A discrete structured observation captured in a session (BRD §6.6). Maps to a canonical item +
@@ -572,6 +596,7 @@ model TniProgramme {
   priority       Float    @default(0)
   audienceJson   String?  // audience segments preserved through the merge
   interventionType String? // formal training | coaching | on-the-job | mentoring
+  quarterOverride String?  // roadmap: manually moved to Q1..Q4 (null = auto-sequenced)
   createdAt      DateTime @default(now())
 
   @@index([organisationId])

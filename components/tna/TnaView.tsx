@@ -2,7 +2,8 @@ import { prisma } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
 import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
-import { isConfigured } from "@/lib/ai/provider";
+import { modeConfigured } from "@/lib/ai/provider";
+import { stepControl } from "@/lib/ai/governance";
 import { computeTnaReport } from "@/lib/analysis/tna";
 import { PageHeader } from "@/components/PageHeader";
 import { TnaClient, type TnaClientData } from "@/components/tna/TnaClient";
@@ -18,6 +19,8 @@ export async function TnaView() {
     return <><PageHeader title="TNA Report" subtitle="Needs ranked purely by the importance of the skills gap." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>Not enough data yet</div><div>The TNA ranks needs from the gap analysis — complete the survey first.</div></div></>;
   }
 
+  // AI governance (BRD §10.4): the narrative is the "Report narrative" step — honour the mode + control.
+  const { mode, control } = await stepControl("Report narrative");
   const report = await prisma.tnaReport.findUnique({ where: { organisationId: org.id } });
   const narrative: TnaNarrative | null = report?.narrativeJson ? JSON.parse(report.narrativeJson) : null;
 
@@ -30,7 +33,8 @@ export async function TnaView() {
     status: (report?.status as "draft" | "locked") ?? "draft",
     approvedByName: report?.approvedByName ?? null,
     approvedAt: report?.approvedAt ? report.approvedAt.toISOString().slice(0, 10) : null,
-    aiConfigured: isConfigured(),
+    aiConfigured: modeConfigured(mode),
+    aiManual: control === "Manual",
     canGenerate: can(user.role, "tna.run", "F"),
     canLock: can(user.role, "tna.approve", "A"),
   };

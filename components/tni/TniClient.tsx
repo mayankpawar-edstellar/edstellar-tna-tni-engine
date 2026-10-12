@@ -14,7 +14,7 @@ function priorityBand(score: number, maxScore: number): { t: "High" | "Medium" |
 }
 
 export interface TniData {
-  programmes: { id: string; name: string; domain: string | null; itemType: string; targetLevel: number; criticality: string; headcount: number; priority: number; interventionType: string | null; audience: string[] }[];
+  programmes: { id: string; name: string; domain: string | null; itemType: string; targetLevel: number; criticality: string; headcount: number; priority: number; interventionType: string | null; audience: string[]; gapSeverity: number }[];
   requests: ConsolidatedRequest[];
   nonTraining: NonTrainingItem[];
   reqThreshold: number;
@@ -64,7 +64,17 @@ function Programmes({ data }: { data: TniData }) {
               <span className="crit" style={p.criticality !== "C1" ? { background: "#eef1ee", borderColor: "#dde3de", color: "#5c6b64" } : {}}>{p.criticality}</span>
               <span className="pill">{p.headcount} people</span>
             </div>
-            {p.audience.length > 0 && <div style={{ marginTop: 10 }}>{p.audience.map((a) => <span key={a} className="cohort">{a}</span>)}</div>}
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginTop: 11 }}>
+              <div style={{ border: "1px solid var(--line)", borderRadius: 9, padding: "9px 12px", background: "#fbfcfb" }}>
+                <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--brass)", letterSpacing: ".05em", textTransform: "uppercase", marginBottom: 6 }}>The need · indicator</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px", fontSize: 11.5, color: "#33403a" }}><span><b>{p.gapSeverity.toFixed(1)}</b> gap severity</span><span><b>{p.headcount}</b> people</span><span><b>{p.criticality}</b> critical</span><span>{band.t} priority</span></div>
+              </div>
+              <div style={{ border: "1px solid #cfe0d6", borderRadius: 9, padding: "9px 12px", background: "var(--pine-050)" }}>
+                <div style={{ fontSize: 9.5, fontWeight: 700, color: "var(--pine)", letterSpacing: ".05em", textTransform: "uppercase", marginBottom: 6 }}>Proposed programme · solution</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "5px 14px", fontSize: 11.5, color: "#33403a" }}><span><b>{p.interventionType ?? "formal training"}</b></span><span><b>{Math.max(1, p.audience.length)}</b> cohort{p.audience.length > 1 ? "s" : ""}</span><span>{p.audience.length ? p.audience.join(", ") : "All"}{p.targetLevel ? ` · to L${p.targetLevel}` : ""}</span></div>
+              </div>
+            </div>
+            {p.audience.length > 0 && <div style={{ marginTop: 9 }}>{p.audience.map((a) => <span key={a} className="cohort">{a}</span>)}</div>}
           </div>
         );
       })}

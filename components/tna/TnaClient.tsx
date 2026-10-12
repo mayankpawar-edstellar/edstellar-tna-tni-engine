@@ -11,7 +11,7 @@ export interface TnaClientData {
   narrative: TnaNarrative | null;
   status: "draft" | "locked";
   approvedByName: string | null; approvedAt: string | null;
-  aiConfigured: boolean; canGenerate: boolean; canLock: boolean;
+  aiConfigured: boolean; aiManual: boolean; canGenerate: boolean; canLock: boolean;
 }
 
 function heatColor(gap: number): string {
@@ -21,6 +21,15 @@ function heatColor(gap: number): string {
   return "var(--g-ok)";
 }
 const DIRCLS: Record<string, string> = { Corroborates: "corrob", Contradicts: "contra", Extends: "extend" };
+
+function GapBar({ v, max }: { v: number; max: number }) {
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 118 }}>
+      <span style={{ flex: 1, height: 7, borderRadius: 4, background: "#eef1ee", overflow: "hidden", display: "inline-block" }}><span style={{ display: "block", height: "100%", width: `${Math.min(100, (v / max) * 100)}%`, background: heatColor(v) }} /></span>
+      <b style={{ fontSize: 11, color: heatColor(v) }}>{v.toFixed(1)}</b>
+    </span>
+  );
+}
 
 export function TnaClient({ data }: { data: TnaClientData }) {
   const router = useRouter();
@@ -53,7 +62,8 @@ export function TnaClient({ data }: { data: TnaClientData }) {
         <div><h1 className="serif">TNA Report</h1><p>Needs ranked purely by the importance of the skills gap — with the perception-gap and triangulation findings. {locked ? "" : "AI narrative is editable in Draft."}</p></div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <span className={`chip ${locked ? "" : "brass"}`}>{locked ? `Locked · ${data.approvedByName}` : "Draft"}</span>
-          {!locked && data.canGenerate && <button className="btn ghost" disabled={busy || !data.aiConfigured} onClick={generate}><Icon name="cpu" size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{busy ? "Working…" : narrative ? "Regenerate narrative" : "Generate AI narrative"}</button>}
+          {!locked && data.canGenerate && data.aiManual && <span className="chip">AI disabled (Manual)</span>}
+          {!locked && data.canGenerate && !data.aiManual && <button className="btn ghost" disabled={busy || !data.aiConfigured} onClick={generate}><Icon name="cpu" size={14} style={{ verticalAlign: -2, marginRight: 5 }} />{busy ? "Working…" : narrative ? "Regenerate narrative" : "Generate AI narrative"}</button>}
           {!locked && <button className="btn" disabled={busy || !data.canLock || !narrative} onClick={lock}>Approve &amp; lock</button>}
         </div>
       </div>
@@ -68,61 +78,80 @@ export function TnaClient({ data }: { data: TnaClientData }) {
           {locked && <div style={{ fontSize: 12, color: "var(--g-ok)", fontWeight: 600, marginTop: 6 }}>✓ Approved &amp; locked by {data.approvedByName} · {data.approvedAt}</div>}
         </div>
         <div className="rbody">
-          {/* Executive overview */}
-          <h4>Executive overview</h4>
+          {/* Executive summary */}
+          <h4>Executive summary</h4>
+          <div className="rcallout" style={{ marginTop: 0 }}>
+            <div className="cv">{r.ranked.length}</div>
+            <div className="ct"><b>priority needs close the measured gaps</b>{r.headline.c1Count > 0 && <>, including <b>{r.headline.c1Count} C1-critical</b></>}.{(r.headline.heldCount + r.headline.netNewCount) > 0 && <> {r.headline.heldCount + r.headline.netNewCount} need{r.headline.heldCount + r.headline.netNewCount === 1 ? " is" : "s are"} <b>held for review</b> ({r.headline.heldCount} contradicted by focus groups, {r.headline.netNewCount} net-new).</>} {r.perceptionDist.over > 0 && <>A <b>{r.perceptionDist.over}% perception gap</b> (self above manager) is a data-quality signal, not a need — plan against manager-anchored ratings.</>}</div>
+          </div>
+          <div className="rkpi">
+            <div className="b"><div className="l">Employees assessed</div><div className="v">{r.headline.assessed.toLocaleString()}</div></div>
+            <div className="b"><div className="l">Critical (C1) gaps</div><div className="v">{r.headline.c1Count}</div></div>
+            <div className="b"><div className="l">Ranked needs</div><div className="v">{r.headline.totalNeeds}</div></div>
+            <div className="b"><div className="l">Avg proficiency gap</div><div className="v">{r.headline.avgGap}</div></div>
+          </div>
           {narrative ? (
             <>
               {narrative.executiveOverview.split(/\n\n+/).map((p, i) => <p key={i}>{p}</p>)}
               {narrative.topFindings.length > 0 && <>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", margin: "10px 0 6px" }}>TOP FINDINGS</div>
-                <div className="findings">{narrative.topFindings.map((f, i) => <div className="finding" key={i}><span className="n">{i + 1}</span>{f}</div>)}</div>
+                <h4 style={{ fontSize: 15, margin: "16px 0 8px" }}>Top findings</h4>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>{narrative.topFindings.map((f, i) => (
+                  <div key={i} style={{ position: "relative", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px 13px 46px", background: "#fff" }}>
+                    <div style={{ position: "absolute", left: 12, top: 12, width: 26, height: 26, borderRadius: 7, background: "var(--pine-050)", color: "var(--pine)", display: "grid", placeItems: "center", fontFamily: "'Fraunces',serif", fontWeight: 600, fontSize: 13 }}>{i + 1}</div>
+                    <div style={{ fontSize: 12, color: "#33403a", lineHeight: 1.5 }}>{f}</div>
+                  </div>
+                ))}</div>
               </>}
               {narrative.topRecommendations.length > 0 && <>
-                <div style={{ fontSize: 12, fontWeight: 700, color: "var(--muted)", margin: "14px 0 6px" }}>TOP RECOMMENDATIONS</div>
-                <div className="findings">{narrative.topRecommendations.map((f, i) => <div className="finding" key={i}><span className="n">→</span>{f}</div>)}</div>
+                <h4 style={{ fontSize: 15, margin: "18px 0 8px" }}>Top recommendations</h4>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{narrative.topRecommendations.map((f, i) => (
+                  <div key={i} style={{ display: "flex", gap: 12, alignItems: "flex-start", borderLeft: "3px solid var(--brass)", background: "var(--brass-050)", borderRadius: "0 10px 10px 0", padding: "12px 14px" }}>
+                    <span style={{ color: "var(--brass)", fontWeight: 800, fontSize: 15, lineHeight: 1.3, flex: "0 0 auto" }}>→</span>
+                    <div style={{ fontSize: 12, color: "#33403a", lineHeight: 1.5 }}>{f}</div>
+                  </div>
+                ))}</div>
               </>}
             </>
-          ) : <p style={{ color: "var(--muted)" }}>No AI narrative yet. {data.canGenerate ? "Click “Generate AI narrative”." : ""}</p>}
-
-          {/* Headline */}
-          <h4>Headline</h4>
-          <div className="grid" style={{ gridTemplateColumns: "repeat(4,1fr)", gap: 10 }}>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Avg gap</div><div className="val" style={{ fontSize: 20 }}>{r.headline.avgGap}</div></div>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Material gaps</div><div className="val" style={{ fontSize: 20 }}>{r.headline.materialGaps}</div></div>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Critical (C1)</div><div className="val" style={{ fontSize: 20 }}>{r.headline.c1Count}</div></div>
-            <div className="kpi" style={{ padding: "11px 13px" }}><div className="lab">Ranked needs</div><div className="val" style={{ fontSize: 20 }}>{r.headline.totalNeeds}</div></div>
-          </div>
+          ) : <p style={{ color: "var(--muted)" }}>No AI narrative yet. {data.aiManual ? "The report narrative step is set to Manual on the AI & Deployment page — the AI is not called." : data.canGenerate ? "Click “Generate AI narrative”." : ""}</p>}
 
           {/* Workforce snapshot */}
           <h4>Workforce snapshot</h4>
           <p style={{ margin: "0 0 8px" }}>{r.workforce.total} employees in scope · {r.workforce.byDept.length} departments.</p>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{r.workforce.byDept.map((d) => <span key={d.k} className="pill">{d.k}: {d.n}</span>)}</div>
 
+          {/* Capability landscape */}
+          {r.domainGap.length > 0 && <>
+            <h4>Average gap by domain</h4>
+            {(() => { const max = Math.max(0.1, ...r.domainGap.map((d) => d.gap)); return r.domainGap.map((d) => (
+              <div className="rbar" key={d.domain}><span className="rl">{d.domain}</span><span className="rt"><i style={{ width: `${Math.min(100, (d.gap / max) * 100)}%`, background: heatColor(d.gap) }} /></span><span className="rv">{d.gap.toFixed(1)}</span></div>
+            )); })()}
+          </>}
+
           {/* Prioritised needs */}
-          <h4>Prioritised needs — the ranked training matrix</h4>
-          <p style={{ margin: "0 0 8px" }}>Ranked by gap × criticality × headcount (BRD §2.4). Contradicted (process/tooling) gaps are held out and appear under non-training.</p>
-          <table>
-            <thead><tr><th>#</th><th>Need</th><th>Domain</th><th>Gap</th><th>Crit</th><th>Headcount</th><th>Priority</th><th>Intervention</th></tr></thead>
+          <h4>Priority training needs — the ranked training matrix</h4>
+          <p style={{ margin: "0 0 8px" }}>Ranked by gap × criticality × headcount (BRD §2.4) — gap importance only. Contradicted (process/tooling) gaps are held out and appear under non-training; the perception gap never enters the ranking.</p>
+          {(() => { const maxSev = Math.max(0.1, ...r.ranked.map((n) => n.gap)); return (
+          <table className="rtable">
+            <thead><tr><th>#</th><th>Need</th><th>Audience</th><th>People</th><th>Gap severity</th><th>Crit.</th><th>Priority</th></tr></thead>
             <tbody>
               {r.ranked.slice(0, 20).map((n, i) => (
                 <tr key={n.itemKey}>
-                  <td style={{ color: "var(--muted-2)" }}>{i + 1}</td>
-                  <td style={{ fontWeight: 600 }}>{n.name}{n.triangulation && <> <span className={`tag ${DIRCLS[n.triangulation]}`}>{n.triangulation}</span></>}</td>
-                  <td>{n.domain ? <span className="pill">{n.domain}</span> : "—"}</td>
-                  <td className="gapnum" style={{ color: heatColor(n.gap) }}>{n.gap}</td>
-                  <td><span className="crit" style={n.criticality !== "C1" ? { background: "#eef1ee", borderColor: "#dde3de", color: "#5c6b64" } : {}}>{n.criticality}</span></td>
+                  <td style={{ fontWeight: 700, color: "var(--muted)" }}>{i + 1}</td>
+                  <td><b>{n.name}</b>{n.triangulation && <> <span className={`tag ${DIRCLS[n.triangulation]}`}>{n.triangulation}</span></>}<div style={{ fontSize: 10.5, color: "var(--muted-2)" }}>{n.interventionType}{n.domain ? ` · ${n.domain}` : ""}</div></td>
+                  <td style={{ fontSize: 11.5, color: "var(--muted)" }}>{n.departments.slice(0, 3).join(", ")}{n.departments.length > 3 ? ` +${n.departments.length - 3}` : ""}</td>
                   <td>{n.headcount}</td>
-                  <td><span className={`sev ${n.bandCls}`}>{n.band}</span></td>
-                  <td style={{ fontSize: 12, color: "var(--muted)" }}>{n.interventionType}</td>
+                  <td><GapBar v={n.gap} max={maxSev} /></td>
+                  <td><span className="crit" style={n.criticality !== "C1" ? { background: "#eef1ee", borderColor: "#dde3de", color: "#5c6b64" } : {}}>{n.criticality}</span></td>
+                  <td><span className={`ptag ${n.bandCls === "ok" ? "lo" : n.bandCls}`}>{n.band}</span></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table>); })()}
 
           {/* Perception gap */}
           {r.perception.length > 0 && <>
             <h4>Perception gap (self vs manager)</h4>
-            <p style={{ margin: "0 0 8px" }}>A finding, not a need — a large self-above-manager divergence flags calibration or visibility.</p>
+            <div className="rcallout"><div className="cv">{r.perceptionDist.over}%</div><div className="ct"><b>rate themselves above their manager</b> — {r.perceptionDist.aligned}% aligned · {r.perceptionDist.under}% under-confident. A data-quality and self-awareness signal, not a training need; it does not enter the gap-importance ranking.</div></div>
             <table><thead><tr><th>Item</th><th>Avg self</th><th>Avg manager</th><th>Delta</th></tr></thead>
               <tbody>{r.perception.map((p) => <tr key={p.itemKey}><td style={{ fontWeight: 600 }}>{p.name}</td><td>{p.avgSelf.toFixed(1)}</td><td>{p.avgManager.toFixed(1)}</td><td style={{ fontWeight: 700, color: p.delta > 0 ? "var(--g-hi)" : "var(--pine)" }}>{p.delta > 0 ? "+" : ""}{p.delta.toFixed(1)}</td></tr>)}</tbody></table>
           </>}

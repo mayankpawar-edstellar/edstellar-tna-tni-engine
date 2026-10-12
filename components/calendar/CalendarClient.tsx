@@ -26,7 +26,7 @@ function fmtD(iso: string): string { return new Date(iso).toLocaleDateString("en
 
 export function CalendarClient({ data }: { data: CalendarData }) {
   const router = useRouter();
-  const [view, setView] = useState<"gantt" | "month">("gantt");
+  const [view, setView] = useState<"board" | "month" | "gantt">("board");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -124,7 +124,7 @@ export function CalendarClient({ data }: { data: CalendarData }) {
 
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 14 }}>
         <span style={{ fontSize: 12.5, color: "var(--muted)" }}>{data.events.length} sessions</span>
-        <div className="toggle" style={{ marginLeft: "auto" }}><button className={view === "gantt" ? "on" : ""} onClick={() => setView("gantt")}>Department-wise</button><button className={view === "month" ? "on" : ""} onClick={() => setView("month")}>Month-wise</button></div>
+        <div className="toggle" style={{ marginLeft: "auto" }}><button className={view === "board" ? "on" : ""} onClick={() => setView("board")}>Quarter board</button><button className={view === "month" ? "on" : ""} onClick={() => setView("month")}>Month calendar</button><button className={view === "gantt" ? "on" : ""} onClick={() => setView("gantt")}>Gantt</button></div>
       </div>
 
       {view === "gantt" ? (
@@ -155,25 +155,102 @@ export function CalendarClient({ data }: { data: CalendarData }) {
             );
           })}
         </div>
+      ) : view === "board" ? (
+        <QuarterBoard data={data} onOpen={setSel} />
       ) : (
-        <div className="card pad0">
-          <table>
-            <thead><tr><th>Programme</th><th>Cohort</th><th>Dates</th><th>Delivery</th><th>Headcount</th><th>Status</th></tr></thead>
-            <tbody>
-              {data.events.map((ev) => (
-                <tr key={ev.id} className="clickrow" onClick={() => setSel(ev.id)} style={{ opacity: ev.status === "Cancelled" ? 0.6 : 1 }}>
-                  <td style={{ fontWeight: 600 }}>{ev.name}</td><td>{ev.cohort}</td><td style={{ whiteSpace: "nowrap" }}>{fmtD(ev.start)}–{fmtD(ev.end)}</td><td>{ev.deliveryMode}</td><td>{ev.headcount}</td>
-                  <td><span className="pill" style={ev.status === "Cancelled" ? { color: "var(--g-hi)" } : ev.status === "Suspended" ? { color: "#8a6f13" } : {}}>{ev.status}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <MonthWall data={data} onOpen={setSel} />
       )}
 
       {selEvent && (
         <SessionDetail ev={selEvent} locked={locked} canModify={data.canModify} busy={busy} onClose={() => setSel(null)} onCall={call} />
       )}
+    </>
+  );
+}
+
+// ---- Quarter board / month calendar (prototype v2.0 vCalBoard / vCalWall) ----
+type Ev = CalendarData["events"][number];
+const HATCH = "repeating-linear-gradient(45deg,#fbeee9,#fbeee9 9px,#f7e4de 9px,#f7e4de 18px)";
+/** Month offset (0..11) of a date within the cycle. */
+function cycleMonth(iso: string, cycleStartMonth: number): number {
+  const d = new Date(iso);
+  return Math.max(0, Math.min(11, d.getFullYear() * 12 + d.getMonth() - cycleStartMonth));
+}
+function monthRange(cycleStartMonth: number, m0: number, m1: number): [Date, Date] {
+  const abs0 = cycleStartMonth + m0, abs1 = cycleStartMonth + m1;
+  return [new Date(Math.floor(abs0 / 12), abs0 % 12, 1), new Date(Math.floor(abs1 / 12), (abs1 % 12) + 1, 0)];
+}
+function blackoutIn(data: CalendarData, m0: number, m1: number): boolean {
+  const [s, e] = monthRange(data.cycleStartMonth, m0, m1);
+  return data.blackouts.some((b) => b.start && b.end && new Date(b.start) <= e && new Date(b.end) >= s);
+}
+
+function QuarterBoard({ data, onOpen }: { data: CalendarData; onOpen: (id: string) => void }) {
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 12 }}>
+        {[0, 1, 2, 3].map((qi) => {
+          const evs = data.events.filter((ev) => Math.floor(cycleMonth(ev.start, data.cycleStartMonth) / 3) === qi);
+          const blk = !evs.length && blackoutIn(data, qi * 3, qi * 3 + 2);
+          const year = monthRange(data.cycleStartMonth, qi * 3, qi * 3)[0].getFullYear();
+          return (
+            <div key={qi} style={{ border: `1px solid ${blk ? "#eccdc3" : "var(--line)"}`, borderRadius: 12, padding: 12, minHeight: 130, background: blk ? HATCH : "#fff" }}>
+              <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginBottom: 10 }}>
+                <span style={{ fontWeight: 700, fontSize: 13 }}>Q{qi + 1} · {year}</span>
+                {blk ? <span className="chip brass">blackout</span> : <span style={{ fontSize: 10.5, color: "var(--muted-2)", fontWeight: 600 }}>{evs.length} session{evs.length !== 1 ? "s" : ""}</span>}
+              </div>
+              {evs.length ? evs.map((ev) => <BoardCard key={ev.id} ev={ev} onOpen={onOpen} />)
+                : <div style={{ fontSize: 11, color: "var(--muted-2)", textAlign: "center", padding: 16 }}>{blk ? "Blocked — no training" : "No sessions"}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 14 }}>Grouped by quarter; each card is a scheduled session. Click a card to view or modify it.</div>
+    </>
+  );
+}
+
+function BoardCard({ ev, onOpen }: { ev: Ev; onOpen: (id: string) => void }) {
+  const col = evColor(ev.criticality);
+  return (
+    <div onClick={() => onOpen(ev.id)} style={{ border: "1px solid var(--line-2)", borderLeft: `3px solid ${col}`, background: "#fbfcfb", borderRadius: 8, padding: "9px 11px", marginBottom: 8, cursor: "pointer", opacity: ev.status === "Cancelled" ? 0.6 : 1 }}>
+      <div style={{ fontWeight: 600, fontSize: 12, lineHeight: 1.25, textDecoration: ev.status === "Cancelled" ? "line-through" : "none" }}>{ev.name}</div>
+      <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2 }}>{ev.cohort}{ev.department && ev.department !== ev.cohort ? ` · ${ev.department}` : ""}</div>
+      <div style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 4 }}><b style={{ color: col }}>{ev.headcount} people</b> · {fmtD(ev.start)}–{fmtD(ev.end)}{ev.status !== "Scheduled" ? ` · ${ev.status}` : ""}</div>
+    </div>
+  );
+}
+
+function MonthWall({ data, onOpen }: { data: CalendarData; onOpen: (id: string) => void }) {
+  const labels = monthLabels(data.cycleStartMonth % 12);
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10 }}>
+        {labels.map((mn, m) => {
+          const evs = data.events.filter((ev) => cycleMonth(ev.start, data.cycleStartMonth) === m);
+          const blk = !evs.length && blackoutIn(data, m, m);
+          const ppl = evs.filter((e) => e.status === "Scheduled").reduce((a, e) => a + e.headcount, 0);
+          return (
+            <div key={m} style={{ border: `1px solid ${blk ? "#eccdc3" : "var(--line)"}`, borderRadius: 10, padding: "11px 12px", minHeight: 104, background: blk ? HATCH : "#fff" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+                <span style={{ fontWeight: 700, fontSize: 13 }}>{mn}</span>
+                {evs.length ? <small style={{ fontSize: 10, color: "var(--muted-2)", fontWeight: 600 }}>{ppl} ppl</small> : blk ? <small style={{ fontSize: 10, color: "var(--muted-2)", fontWeight: 600 }}>blackout</small> : null}
+              </div>
+              {evs.length ? evs.map((ev, i) => {
+                const col = evColor(ev.criticality);
+                return (
+                  <div key={ev.id} onClick={() => onOpen(ev.id)} style={{ fontSize: 11, padding: "4px 0", borderTop: i > 0 ? "1px solid var(--line-2)" : undefined, display: "flex", gap: 7, alignItems: "center", cursor: "pointer", opacity: ev.status === "Cancelled" ? 0.6 : 1 }}>
+                    <span style={{ width: 7, height: 7, borderRadius: "50%", flex: "0 0 auto", background: col }} />
+                    <span style={{ flex: 1, fontWeight: 600, lineHeight: 1.2 }}>{ev.name}</span>
+                    <span style={{ fontWeight: 700, fontSize: 10.5, color: col }}>{ev.headcount}</span>
+                  </div>
+                );
+              }) : <div style={{ fontSize: 11, color: "var(--muted-2)", textAlign: "center", paddingTop: 16 }}>{blk ? "—" : "No training"}</div>}
+            </div>
+          );
+        })}
+      </div>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 14 }}>Each month lists the sessions starting in it; number = people. Empty &amp; blackout months are clear. Click a session for detail.</div>
     </>
   );
 }

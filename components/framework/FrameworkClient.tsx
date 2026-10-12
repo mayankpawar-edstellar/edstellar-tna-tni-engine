@@ -9,7 +9,9 @@ export interface FwData {
   hasFramework: boolean;
   locked: boolean;
   version: string | null;
-  aiConfigured: boolean;
+  aiConfigured: boolean; // the JD-parsing AI step is usable (not Manual, mode endpoint configured)
+  aiMode: string;
+  aiControl: "Accept" | "Modify" | "Manual";
   canBuild: boolean;
   canAuthor: boolean;
   canLock: boolean;
@@ -17,7 +19,8 @@ export interface FwData {
   cfReady: boolean;
   versions: { version: string; status: string; lockedByName: string | null; lockedAt: string | null; note: string | null }[];
   domains: { id: string; name: string; knowledgeArea: string | null; count: number }[];
-  skills: { id: string; name: string; domainId: string | null; domainName: string | null; knowledgeArea: string | null; criticality: string; typicalRequired: number | null; manuallyAdded: boolean; roles: { role: string; level: number }[] }[];
+  skills: { id: string; name: string; domainId: string | null; domainName: string | null; knowledgeArea: string | null; criticality: string; typicalRequired: number | null; minRequired: number | null; people: number; manuallyAdded: boolean; roles: { role: string; level: number }[] }[];
+  employees: { name: string; role: string; dept: string; level: string }[];
   unfiled: { id: string; name: string; typicalRequired: number }[];
   competencies: { id: string; name: string; category: string | null; criticality: string; requiredLevel: number; manuallyAdded: boolean; statements: string[] }[];
   roles: { id: string; title: string; department: string | null; jobLevel: string | null; type: string | null; skills: { name: string; level: number }[]; comps: { name: string; level: number }[] }[];
@@ -59,7 +62,7 @@ export function FrameworkClient({ data }: { data: FwData }) {
       <div className="ph">
         <div>
           <h1 className="serif">Framework</h1>
-          <p>Ingested from job descriptions and the competency framework, then confirmed, locked and versioned as the reference spine.</p>
+          <p>Built from the job descriptions (plus the competency framework, if provided), then confirmed, locked and versioned as the reference spine.</p>
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <span className={`chip ${data.locked ? "" : "brass"}`}>{chip}</span>
@@ -88,53 +91,80 @@ export function FrameworkClient({ data }: { data: FwData }) {
 }
 
 // --------------------------------------------------------------------------- Build
+// Poll a background build job to completion; resolves to a one-line summary or throws.
+async function runBuild(body: Record<string, unknown>, onProgress: (p: number) => void): Promise<string> {
+  const res = await fetch("/api/framework/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await res.json().catch(() => ({} as { error?: string; jobId?: string }));
+  if (!res.ok) throw new Error(d.error || `Build failed (HTTP ${res.status})`);
+  for (let i = 0; i < 160; i++) {
+    await new Promise((r) => setTimeout(r, 1200));
+    const jr = await fetch(`/api/jobs/${d.jobId}`).then((r) => r.json());
+    onProgress(jr.progress || 0);
+    if (jr.status === "done") { const st = jr.result; return `Built ${st.skills} skills, ${st.roles} roles, ${st.competencies} competencies${st.flags ? `, ${st.flags} flags` : ""}.`; }
+    if (jr.status === "error") throw new Error(jr.error || "Build failed");
+  }
+  throw new Error("Build timed out.");
+}
+
 function BuildPanel({ data, onDone }: { data: FwData; onChange?: () => void; onDone: () => void }) {
   const [jd, setJd] = useState(SAMPLE_JD);
   const [cf, setCf] = useState(SAMPLE_CF);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<null | "files" | "ai">(null);
   const [progress, setProgress] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);
+  const manual = data.aiControl === "Manual";
 
-  async function build() {
+  async function build(kind: "files" | "ai") {
     if (!data.canBuild) { setErr("Only the Programme Admin can trigger the framework build."); return; }
-    if (!data.aiConfigured) { setErr("AI is not configured. Set ANTHROPIC_API_KEY in .env.local."); return; }
-    setBusy(true); setErr(null); setResult(null); setProgress(5);
+    if (kind === "ai" && !data.aiConfigured) { setErr(manual ? `JD parsing is set to Manual (${data.aiMode}) — use the uploaded structured workbooks, or add skills by hand.` : `AI isn't available in ${data.aiMode} mode — configure the model endpoint on AI & Deployment.`); return; }
+    setBusy(kind); setErr(null); setResult(null); setProgress(5);
     try {
-      const res = await fetch("/api/framework/build", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ jdText: jd, compText: cf }) });
-      const d = await res.json();
-      if (!res.ok) { setErr(d.error || "Build failed"); setBusy(false); return; }
-      // poll
-      const jobId = d.jobId;
-      for (let i = 0; i < 120; i++) {
-        await new Promise((r) => setTimeout(r, 1500));
-        const jr = await fetch(`/api/jobs/${jobId}`).then((r) => r.json());
-        setProgress(jr.progress || 0);
-        if (jr.status === "done") { const s = jr.result; setResult(`Built ${s.skills} skills, ${s.roles} roles, ${s.competencies} competencies, ${s.flags} flags.`); setBusy(false); setTimeout(onDone, 900); return; }
-        if (jr.status === "error") { setErr(jr.error || "Build failed"); setBusy(false); return; }
-      }
-      setErr("Build timed out."); setBusy(false);
-    } catch { setErr("Network error"); setBusy(false); }
+      const summary = await runBuild(kind === "files" ? { useUploaded: true } : { jdText: jd, compText: cf }, setProgress);
+      setResult(summary); setBusy(null); setTimeout(onDone, 900);
+    } catch (e) { setErr(e instanceof Error ? e.message : "Build failed"); setBusy(null); }
   }
 
   const ta: React.CSSProperties = { width: "100%", minHeight: 150, fontFamily: "inherit", fontSize: 12.5, padding: 12, border: "1px solid var(--line)", borderRadius: 9, background: "#fff", outline: 0, resize: "vertical", lineHeight: 1.5 };
 
   return (
-    <div className="card">
-      <div className="cardhead"><h3>Build the framework with AI</h3><span className="chip brass"><Icon name="cpu" size={13} style={{ verticalAlign: -2, marginRight: 4 }} />Claude</span></div>
-      <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-4px 0 14px" }}>
-        Paste job-description text and the competency framework. The engine extracts roles, skills (canonicalised), required levels and competencies into the draft spine. A sample is pre-filled — replace it with your own, then build. Anything it can&apos;t confidently map goes to the flag-resolution queue.
-      </p>
-      <div className="grid" data-cols style={{ gridTemplateColumns: "1fr 1fr", marginBottom: 14 }}>
-        <div><div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", marginBottom: 5 }}>Job descriptions</div><textarea style={ta} value={jd} onChange={(e) => setJd(e.target.value)} /></div>
-        <div><div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", marginBottom: 5 }}>Competency framework (optional)</div><textarea style={ta} value={cf} onChange={(e) => setCf(e.target.value)} /></div>
+    <>
+      <div className="card" style={{ marginBottom: 16, borderLeft: "3px solid var(--pine)" }}>
+        <div className="cardhead"><h3>Build from your uploaded files</h3><span className="chip">rules-based · no AI needed</span></div>
+        <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-4px 0 12px" }}>
+          Joins the job-descriptions workbook (role → skill / competency rows) with the competency framework if you uploaded one. Domains, criticality and definitions come from the framework file; without it, competencies come from the job descriptions and domains / criticality are derived.
+        </p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+          <span className={`chip ${data.jdReady ? "" : "brass"}`}>{data.jdReady ? "✓ Job descriptions" : "Job descriptions — required, not uploaded"}</span>
+          <span className="chip">{data.cfReady ? "✓ Competency framework" : "Competency framework — optional, not provided"}</span>
+        </div>
+        {busy === "files" && <div className="complete" style={{ marginBottom: 12 }}><span style={{ fontWeight: 700 }}>Building…</span><div className="compbar"><i style={{ width: `${progress}%` }} /></div><span>{progress}%</span></div>}
+        <button className="btn" disabled={!!busy || !data.canBuild || !data.jdReady} onClick={() => build("files")}>{busy === "files" ? "Building…" : data.hasFramework ? "Rebuild from uploaded files" : "Build framework from uploaded files"}</button>
+        {!data.jdReady && <span style={{ marginLeft: 12, fontSize: 12, color: "var(--muted)" }}>Upload the job descriptions in Data Import first.</span>}
       </div>
-      {busy && <div className="complete" style={{ marginBottom: 12 }}><span style={{ fontWeight: 700 }}>Parsing with Claude…</span><div className="compbar"><i style={{ width: `${progress}%` }} /></div><span>{progress}%</span></div>}
-      {result && <div className="complete" style={{ marginBottom: 12 }}><span style={{ fontWeight: 700, color: "var(--g-ok)" }}>✓ {result}</span></div>}
-      {err && <div className="login-error" style={{ marginBottom: 12 }}>{err}</div>}
-      <button className="btn" disabled={busy || !data.canBuild} onClick={build}>{busy ? "Building…" : data.hasFramework ? "Rebuild / merge" : "Build framework"}</button>
-      {!data.aiConfigured && <span style={{ marginLeft: 12, fontSize: 12, color: "var(--g-hi)" }}>AI key not set — add ANTHROPIC_API_KEY to enable.</span>}
-    </div>
+
+      <div className="card">
+        <div className="cardhead"><h3>Or parse free-text job descriptions with AI</h3><span className={`chip ${data.aiConfigured ? "brass" : ""}`}><Icon name="cpu" size={13} style={{ verticalAlign: -2, marginRight: 4 }} />{data.aiConfigured ? `AI · ${data.aiMode} · ${data.aiControl}` : manual ? "JD parsing · Manual" : `AI unavailable · ${data.aiMode}`}</span></div>
+        <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-4px 0 14px" }}>
+          For unstructured JDs: paste job-description text (and optionally the competency framework). The engine extracts roles, skills (canonicalised), required levels and competencies into the draft spine; anything it can&apos;t confidently map goes to the flag-resolution queue. A sample is pre-filled.
+        </p>
+        {manual ? (
+          <div className="anchornote" style={{ marginBottom: 0 }}><div><b>JD parsing is Manual{data.aiMode === "No-AI" ? " (No-AI mode)" : ""}.</b> The AI isn&apos;t called for this step. Build from the uploaded structured workbooks above, or add skills and competencies by hand on the Skills and Competencies tabs.</div></div>
+        ) : (
+          <>
+            <div className="grid" data-cols style={{ gridTemplateColumns: "1fr 1fr", marginBottom: 14 }}>
+              <div><div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", marginBottom: 5 }}>Job descriptions</div><textarea style={ta} value={jd} onChange={(e) => setJd(e.target.value)} /></div>
+              <div><div style={{ fontSize: 11.5, fontWeight: 700, color: "var(--muted)", marginBottom: 5 }}>Competency framework (optional)</div><textarea style={ta} value={cf} onChange={(e) => setCf(e.target.value)} /></div>
+            </div>
+            {busy === "ai" && <div className="complete" style={{ marginBottom: 12 }}><span style={{ fontWeight: 700 }}>Parsing with AI…</span><div className="compbar"><i style={{ width: `${progress}%` }} /></div><span>{progress}%</span></div>}
+            <button className="btn ghost" disabled={!!busy || !data.canBuild} onClick={() => build("ai")}>{busy === "ai" ? "Building…" : data.hasFramework ? "Parse & merge with AI" : "Parse with AI"}</button>
+            {!data.aiConfigured && <span style={{ marginLeft: 12, fontSize: 12, color: "var(--g-hi)" }}>No model endpoint for {data.aiMode} — see AI &amp; Deployment.</span>}
+          </>
+        )}
+      </div>
+      {result && <div className="complete" style={{ marginTop: 12 }}><span style={{ fontWeight: 700, color: "var(--g-ok)" }}>✓ {result}</span></div>}
+      {err && <div className="login-error" style={{ marginTop: 12 }}>{err}</div>}
+    </>
   );
 }
 
@@ -199,15 +229,15 @@ function SkillsTab({ data, onChange }: { data: FwData; onChange: () => void }) {
           </div>
           {adding && !locked && <AddSkill domains={data.domains} defaultDomain={dom} onDone={() => { setAdding(false); onChange(); }} />}
           <table>
-            <thead><tr><th>Skill</th><th>Typical required</th><th>Criticality</th><th>Roles</th></tr></thead>
+            <thead><tr><th>Skill</th><th>Required range</th><th>Criticality</th><th>People</th></tr></thead>
             <tbody>
               {domSkills.length === 0 ? <tr><td colSpan={4} style={{ color: "var(--muted)", padding: 18 }}>No skills in this domain.</td></tr> :
                 domSkills.map((s) => (
                   <tr key={s.id} className="clickrow" onClick={() => setDrill(s)}>
                     <td style={{ fontWeight: 600 }}>{s.name}{s.manuallyAdded && <span className="customtag">manual</span>}</td>
-                    <td>{s.typicalRequired ? <span className="lvlbadge">{LEVEL_NAME[s.typicalRequired]} (L{s.typicalRequired})</span> : "—"}</td>
+                    <td><RangeBadge min={s.minRequired} max={s.typicalRequired} /></td>
                     <td><span className="crit" style={critStyle(s.criticality)}>{s.criticality}</span></td>
-                    <td>{s.roles.length}</td>
+                    <td>{s.people}</td>
                   </tr>
                 ))}
             </tbody>
@@ -215,7 +245,7 @@ function SkillsTab({ data, onChange }: { data: FwData; onChange: () => void }) {
         </div>
       </div>
 
-      {drill && <SkillDrill skill={drill} locked={locked} onClose={() => setDrill(null)} onRetired={() => { setDrill(null); onChange(); }} />}
+      {drill && <SkillDrill skill={data.skills.find((x) => x.id === drill.id) ?? drill} data={data} onClose={() => setDrill(null)} onChange={onChange} onRetired={() => { setDrill(null); onChange(); }} />}
     </>
   );
 }
@@ -273,7 +303,25 @@ function ManageDomains({ data, onChange }: { data: FwData; onChange: () => void 
   );
 }
 
-function SkillDrill({ skill, locked, onClose, onRetired }: { skill: FwData["skills"][number]; locked: boolean; onClose: () => void; onRetired: () => void }) {
+// Required level shown as a range across roles (L min–L max), or a single badge.
+function RangeBadge({ min, max }: { min: number | null; max: number | null }) {
+  if (!max) return <>—</>;
+  if (min != null && min !== max) return <span className="lvlbadge" title={`${LEVEL_NAME[min]} (L${min}) to ${LEVEL_NAME[max]} (L${max})`}>L{min}–L{max}</span>;
+  return <span className="lvlbadge">{LEVEL_NAME[max]} (L{max})</span>;
+}
+
+const selSm: React.CSSProperties = { fontFamily: "inherit", fontSize: 11.5, padding: "5px 7px", border: "1px solid var(--line)", borderRadius: 6, background: "#fff", cursor: "pointer" };
+
+function SkillDrill({ skill, data, onClose, onChange, onRetired }: { skill: FwData["skills"][number]; data: FwData; onClose: () => void; onChange: () => void; onRetired: () => void }) {
+  const editable = !data.locked && data.canAuthor;
+  const [err, setErr] = useState<string | null>(null);
+  const reqByRole = new Map(skill.roles.map((r) => [r.role, r.level]));
+  const emps = data.employees.filter((e) => reqByRole.has(e.role)).sort((a, b) => (a.dept + a.role + a.name).localeCompare(b.dept + b.role + b.name));
+  async function edit(action: string, payload: Record<string, unknown>) {
+    setErr(null);
+    const r = await authoring(action, { skillId: skill.id, ...payload });
+    if (r.error) setErr(r.error); else onChange();
+  }
   return (
     <>
       <div className="scrim" onClick={onClose} />
@@ -287,18 +335,38 @@ function SkillDrill({ skill, locked, onClose, onRetired }: { skill: FwData["skil
           <button className="xbtn" onClick={onClose}>×</button>
         </div>
         <div className="db">
-          <div className="provbox"><b>Ingested from job descriptions.</b> Surfaced by {skill.roles.length || "several"} role description(s), canonicalised, and confirmed before lock.</div>
+          {editable && (
+            <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "0 0 14px", padding: "10px 12px", background: "var(--pine-050)", border: "1px solid #cfe0d6", borderRadius: 9 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, color: "var(--pine)" }}>Governance · edit</span>
+              <span style={{ fontSize: 12, color: "var(--muted)" }}>Criticality</span>
+              <select style={selSm} value={skill.criticality} onChange={(e) => edit("setSkillCriticality", { criticality: e.target.value })}>{CRITICALITY.map((c) => <option key={c}>{c}</option>)}</select>
+              <span style={{ fontSize: 11.5, color: "var(--muted-2)", marginLeft: "auto" }}>Each change versions the framework</span>
+            </div>
+          )}
+          {err && <div className="login-error" style={{ marginBottom: 10 }}>{err}</div>}
+          <div className="provbox"><b>{skill.manuallyAdded ? "Added manually." : "Ingested from job descriptions."}</b> {skill.manuallyAdded ? "Tagged as manually added to the framework." : `Surfaced by ${skill.roles.length || "several"} role description(s), canonicalised, and confirmed before lock.`}</div>
           <h4 style={{ fontFamily: "var(--font-display)", fontSize: 15, margin: "6px 0 8px" }}>Required by role (the mapping)</h4>
           <div className="card pad0" style={{ border: "1px solid var(--line)" }}>
             <table><thead><tr><th>Role</th><th>Required level</th></tr></thead>
               <tbody>{skill.roles.length ? skill.roles.map((r) => (
-                <tr key={r.role}><td style={{ fontWeight: 600 }}>{r.role}</td><td><span className="lvlbadge">{LEVEL_NAME[r.level]} (L{r.level})</span></td></tr>
+                <tr key={r.role}><td style={{ fontWeight: 600 }}>{r.role}</td><td>{editable
+                  ? <select style={selSm} value={r.level} onChange={(e) => edit("setRoleSkillLevel", { role: r.role, requiredLevel: Number(e.target.value) })}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select>
+                  : <span className="lvlbadge">{LEVEL_NAME[r.level]} (L{r.level})</span>}</td></tr>
               )) : <tr><td colSpan={2} style={{ color: "var(--muted)", padding: 16 }}>No role requires this skill directly.</td></tr>}</tbody></table>
           </div>
-          {!locked && (
+          <h4 style={{ fontFamily: "var(--font-display)", fontSize: 15, margin: "18px 0 8px" }}>Employees requiring this skill <span style={{ fontFamily: "inherit", fontSize: 12, color: "var(--muted)", fontWeight: 500 }}>{emps.length} {emps.length === 1 ? "person" : "people"}</span></h4>
+          <div className="card pad0" style={{ border: "1px solid var(--line)" }}>
+            <div style={{ maxHeight: 280, overflow: "auto" }}>
+              <table><thead><tr><th>Employee</th><th>Role</th><th>Department</th><th>Job level</th><th>Required</th></tr></thead>
+                <tbody>{emps.length ? emps.map((e, i) => { const req = reqByRole.get(e.role)!; return (
+                  <tr key={e.name + i}><td style={{ fontWeight: 600 }}>{e.name}</td><td>{e.role}</td><td><span className="pill">{e.dept}</span></td><td>{e.level}</td><td><span className="lvlbadge">{LEVEL_NAME[req]} (L{req})</span></td></tr>
+                ); }) : <tr><td colSpan={5} style={{ color: "var(--muted)", padding: 16 }}>No imported employee holds a role that requires this skill.</td></tr>}</tbody></table>
+            </div>
+          </div>
+          {editable && (
             <div style={{ marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line-2)", display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ flex: 1, fontSize: 12, color: "var(--muted)" }}>No longer a role requirement? Retiring removes it from the framework and logs it.</div>
-              <button className="btn ghost" style={{ color: "var(--g-hi)", borderColor: "#e8cdc4" }} onClick={async () => { await authoring("retireSkill", { skillId: skill.id }); onRetired(); }}>Retire skill</button>
+              <div style={{ flex: 1, fontSize: 12, color: "var(--muted)" }}>No longer a role requirement? Deleting removes it from the framework and every role&apos;s survey, and logs it.</div>
+              <button className="btn ghost" style={{ color: "var(--g-hi)", borderColor: "#e8cdc4" }} onClick={async () => { await authoring("deleteSkill", { skillId: skill.id }); onRetired(); }}>Delete skill</button>
             </div>
           )}
         </div>
@@ -323,14 +391,24 @@ function CompsTab({ data, onChange }: { data: FwData; onChange: () => void }) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
               <span style={{ fontWeight: 600, fontSize: 14 }}>{c.name}</span>
               {c.manuallyAdded && <span className="customtag">manual</span>}
-              <span className="crit" style={{ ...critStyle(c.criticality), marginLeft: "auto" }}>{c.criticality}</span>
-              <span className="lvlbadge">{LEVEL_NAME[c.requiredLevel]} (L{c.requiredLevel})</span>
+              {!data.locked && data.canAuthor ? (
+                <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+                  <select style={selSm} value={c.criticality} onChange={async (e) => { await authoring("setCompCriticality", { competencyId: c.id, criticality: e.target.value }); onChange(); }}>{CRITICALITY.map((x) => <option key={x}>{x}</option>)}</select>
+                  <select style={selSm} value={c.requiredLevel} onChange={async (e) => { await authoring("setCompLevel", { competencyId: c.id, requiredLevel: Number(e.target.value) }); onChange(); }}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select>
+                </span>
+              ) : (
+                <>
+                  <span className="crit" style={{ ...critStyle(c.criticality), marginLeft: "auto" }}>{c.criticality}</span>
+                  <span className="lvlbadge">{LEVEL_NAME[c.requiredLevel]} (L{c.requiredLevel})</span>
+                </>
+              )}
             </div>
             {c.category && <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 8 }}>{c.category}</div>}
             <div style={{ display: "grid", gap: 5 }}>
+              {c.statements.length === 0 && <div style={{ fontSize: 12, color: "var(--muted-2)" }}>No behavioural statements provided — the survey uses generic behaviour items.</div>}
               {c.statements.map((s, i) => <div key={i} style={{ fontSize: 12.5, color: "#33403a", display: "flex", gap: 8 }}><span style={{ color: "var(--brass)", fontWeight: 700 }}>·</span>{s}</div>)}
             </div>
-            {!data.locked && <div style={{ marginTop: 10, textAlign: "right" }}><button className="expandbtn" style={{ color: "var(--g-hi)" }} onClick={async () => { await authoring("retireCompetency", { competencyId: c.id }); onChange(); }}>Retire</button></div>}
+            {!data.locked && data.canAuthor && <div style={{ marginTop: 10, textAlign: "right" }}><button className="expandbtn" style={{ color: "var(--g-hi)" }} onClick={async () => { await authoring("deleteCompetency", { competencyId: c.id }); onChange(); }}>Delete</button></div>}
           </div>
         ))}
       </div>
@@ -416,6 +494,7 @@ function RolesTab({ data }: { data: FwData }) {
 
 // --------------------------------------------------------------------------- Governance
 function GovTab({ data, onChange }: { data: FwData; onChange: () => void }) {
+  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -424,16 +503,33 @@ function GovTab({ data, onChange }: { data: FwData; onChange: () => void }) {
     onChange();
   }
   async function lock() {
-    setBusy(true); setErr(null);
+    // Give clear feedback instead of a silently-disabled button. The API still enforces the
+    // rule that only the HR Head may lock (BRD §11.5), so this can't bypass it.
+    setErr(null);
+    if (!data.canLock) { setErr("Only the HR Head can approve and lock the framework (BRD §11.5 — the person who builds it can't also approve it). Sign in as the HR Head (hr@edstellar.local) to lock it."); return; }
+    if (data.flags.length > 0) { setErr(`Resolve the ${data.flags.length} open flag${data.flags.length > 1 ? "s" : ""} above before locking.`); return; }
+    setBusy(true);
     const res = await fetch("/api/framework/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
-    const d = await res.json();
+    const d = await res.json().catch(() => ({} as { error?: string }));
     setBusy(false);
-    if (!res.ok) { setErr(d.error || "Lock failed"); return; }
+    if (!res.ok) { setErr(d.error || `Couldn't lock the framework (HTTP ${res.status}).`); return; }
     onChange();
+    router.push("/survey"); // framework locked → the survey can now be built
+  }
+  async function unlock() {
+    setErr(null);
+    if (!data.canLock) { setErr("Only the HR Head can unlock the framework."); return; }
+    setBusy(true);
+    const res = await fetch("/api/framework/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "unlock" }) });
+    const d = await res.json().catch(() => ({} as { error?: string }));
+    setBusy(false);
+    if (!res.ok) { setErr(d.error || `Couldn't unlock the framework (HTTP ${res.status}).`); return; }
+    onChange(); // re-opened for editing
   }
 
   return (
     <>
+      <HrEditCard data={data} onChange={onChange} />
       {data.flags.length > 0 && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="cardhead"><h3>Flag-resolution queue</h3><span className="chip brass">{data.flags.length} open</span></div>
@@ -467,17 +563,97 @@ function GovTab({ data, onChange }: { data: FwData; onChange: () => void }) {
           <h3 style={{ marginBottom: 6 }}>Sign-off &amp; lock</h3>
           <p style={{ color: "var(--muted)", fontSize: 12.5 }}>Locking versions the framework as the reference spine. A survey cannot be built until the framework is locked, and only the HR Head can lock it (BRD §11.5). Later edits re-open sign-off for changed items only.</p>
           {data.locked ? (
-            <div className="complete"><span style={{ fontWeight: 700, color: "var(--g-ok)" }}>✓ Framework {data.version} locked</span></div>
+            <>
+              <div className="complete"><span style={{ fontWeight: 700, color: "var(--g-ok)" }}>✓ Framework {data.version} locked</span></div>
+              {err && <div className="login-error" style={{ margin: "10px 0" }}>{err}</div>}
+              {data.canLock ? (
+                <>
+                  <p style={{ color: "var(--muted)", fontSize: 12, margin: "12px 0 8px" }}>Need to change the spine? Unlocking re-opens it for editing — you&apos;ll need to lock it again before the survey.</p>
+                  <button className="btn ghost" disabled={busy} onClick={unlock}>{busy ? "Unlocking…" : "Unlock framework"}</button>
+                </>
+              ) : (
+                <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 8 }}>Only the HR Head can unlock the framework.</div>
+              )}
+            </>
           ) : (
             <>
-              <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>{data.flags.length ? `${data.flags.length} flag(s) still open — resolve them first.` : "No open flags. Ready to lock."}</div>
+              <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 10 }}>{data.flags.length ? `${data.flags.length} flag(s) still open — resolve them first.` : data.canLock ? "No open flags. Ready to lock." : "No open flags — ready for the HR Head to lock."}</div>
               {err && <div className="login-error" style={{ marginBottom: 10 }}>{err}</div>}
-              <button className="btn" disabled={busy || !data.canLock || data.flags.length > 0} onClick={lock}>{busy ? "Locking…" : "Approve & lock framework"}</button>
-              {!data.canLock && <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 8 }}>Only the HR Head can lock the framework.</div>}
+              <button className="btn" disabled={busy} onClick={lock}>{busy ? "Locking…" : "Approve & lock framework"}</button>
+              {!data.canLock && <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 8 }}>Only the HR Head can approve and lock the framework (separation of duties, BRD §11.5). Sign in as the HR Head to lock it.</div>}
             </>
           )}
         </div>
       </div>
     </>
+  );
+}
+
+// --------------------------------------------------------------------------- HR Head edit card
+// "Edit skills & competencies — HR Head" (prototype v2.0): add, modify (criticality / required
+// level) or delete the skills and competencies that drive the survey. Draft-only; every change
+// versions the framework (v1 → v1.1 …); a deletion removes the item from every role's survey.
+function HrEditCard({ data, onChange }: { data: FwData; onChange: () => void }) {
+  const [dom, setDom] = useState(data.domains.find((d) => d.count > 0)?.id ?? data.domains[0]?.id ?? "");
+  const [addSkill, setAddSkill] = useState(false);
+  const [addComp, setAddComp] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (data.locked) {
+    return (
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="cardhead"><h3>Edit skills &amp; competencies — HR Head</h3><span className="chip">Locked</span></div>
+        <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 0" }}>The framework is locked. Unlock below to let the HR Head add, modify or remove skills and competencies — unlocking re-opens sign-off and every change creates a new version.</p>
+      </div>
+    );
+  }
+  if (!data.canAuthor) return null;
+  const domSkills = data.skills.filter((s) => s.domainId === dom);
+  async function edit(action: string, payload: Record<string, unknown>) {
+    setErr(null);
+    const r = await authoring(action, payload);
+    if (r.error) setErr(r.error); else onChange();
+  }
+  const domName = data.domains.find((d) => d.id === dom)?.name ?? "—";
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="cardhead"><h3>Edit skills &amp; competencies — HR Head</h3><span className="chip brass">Draft · editable</span></div>
+      <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 14px" }}>As competent authority, the HR Head can add, modify or remove the skills and competencies that drive the survey. Every change versions the framework (currently {data.version || "v1"}); a deletion removes the item from every role&apos;s survey.</p>
+      {err && <div className="login-error" style={{ marginBottom: 10 }}>{err}</div>}
+
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ fontWeight: 600, fontSize: 13, flex: 1, minWidth: 160 }}>Skills in <b>{domName}</b> ({domSkills.length})</div>
+        <select style={{ ...selSm, fontSize: 12, padding: "6px 9px" }} value={dom} onChange={(e) => setDom(e.target.value)}>{data.domains.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <button className="btn ghost" style={{ padding: "6px 12px" }} onClick={() => setAddSkill(!addSkill)}>{addSkill ? "Cancel" : "+ Add skill"}</button>
+      </div>
+      {addSkill && <AddSkill domains={data.domains} defaultDomain={dom} onDone={() => { setAddSkill(false); onChange(); }} />}
+      <div className="card pad0" style={{ border: "1px solid var(--line)", marginBottom: 20 }}>
+        <table><thead><tr><th>Skill</th><th style={{ width: 120 }}>Criticality</th><th style={{ width: 170 }}>Required level</th><th style={{ width: 90 }}></th></tr></thead>
+          <tbody>{domSkills.length ? domSkills.map((s) => (
+            <tr key={s.id}>
+              <td style={{ fontWeight: 600 }}>{s.name}{s.manuallyAdded && <span className="customtag">manual</span>}</td>
+              <td><select style={selSm} value={s.criticality} onChange={(e) => edit("setSkillCriticality", { skillId: s.id, criticality: e.target.value })}>{CRITICALITY.map((c) => <option key={c}>{c}</option>)}</select></td>
+              <td><select style={selSm} value={s.typicalRequired ?? 3} onChange={(e) => edit("setSkillRequiredLevel", { skillId: s.id, requiredLevel: Number(e.target.value) })}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select></td>
+              <td style={{ textAlign: "right" }}><button className="btn ghost" style={{ padding: "5px 10px", color: "var(--g-hi)", borderColor: "#e8cdc4" }} onClick={() => edit("deleteSkill", { skillId: s.id })}>Delete</button></td>
+            </tr>
+          )) : <tr><td colSpan={4} style={{ color: "var(--muted)", padding: 16 }}>No skills in this domain.</td></tr>}</tbody></table>
+      </div>
+
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10, flexWrap: "wrap" }}>
+        <div style={{ fontWeight: 600, fontSize: 13, flex: 1, minWidth: 160 }}>Competencies ({data.competencies.length})</div>
+        <button className="btn ghost" style={{ padding: "6px 12px" }} onClick={() => setAddComp(!addComp)}>{addComp ? "Cancel" : "+ Add competency"}</button>
+      </div>
+      {addComp && <AddCompetency onDone={() => { setAddComp(false); onChange(); }} />}
+      <div className="card pad0" style={{ border: "1px solid var(--line)" }}>
+        <table><thead><tr><th>Competency</th><th style={{ width: 120 }}>Criticality</th><th style={{ width: 170 }}>Required level</th><th style={{ width: 90 }}></th></tr></thead>
+          <tbody>{data.competencies.length ? data.competencies.map((c) => (
+            <tr key={c.id}>
+              <td style={{ fontWeight: 600 }}>{c.name}{c.manuallyAdded && <span className="customtag">manual</span>}</td>
+              <td><select style={selSm} value={c.criticality} onChange={(e) => edit("setCompCriticality", { competencyId: c.id, criticality: e.target.value })}>{CRITICALITY.map((x) => <option key={x}>{x}</option>)}</select></td>
+              <td><select style={selSm} value={c.requiredLevel} onChange={(e) => edit("setCompLevel", { competencyId: c.id, requiredLevel: Number(e.target.value) })}>{[1, 2, 3, 4].map((l) => <option key={l} value={l}>{LEVEL_NAME[l]} (L{l})</option>)}</select></td>
+              <td style={{ textAlign: "right" }}><button className="btn ghost" style={{ padding: "5px 10px", color: "var(--g-hi)", borderColor: "#e8cdc4" }} onClick={() => edit("deleteCompetency", { competencyId: c.id })}>Delete</button></td>
+            </tr>
+          )) : <tr><td colSpan={4} style={{ color: "var(--muted)", padding: 16 }}>No competencies yet.</td></tr>}</tbody></table>
+      </div>
+    </div>
   );
 }

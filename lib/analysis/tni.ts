@@ -4,6 +4,7 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { computeRankedNeeds } from "@/lib/analysis/tna";
 import { computeEmployeeGaps } from "@/lib/analysis/gaps";
+import { CRIT_WEIGHT, type Criticality } from "@/lib/constants";
 
 export const REQ_THRESHOLD = 5; // volume threshold to surface a candidate programme (scaled for localhost)
 
@@ -36,6 +37,8 @@ export async function getProgrammes(organisationId: string) {
     id: p.id, name: p.name, domain: p.domain, itemType: p.itemType, targetLevel: p.targetLevel,
     criticality: p.criticality, headcount: p.headcount, priority: p.priority, interventionType: p.interventionType,
     audience: p.audienceJson ? (JSON.parse(p.audienceJson) as string[]) : [],
+    // Gap severity (the need's average gap) recovered from priority = gap × criticality weight × headcount (§2.4).
+    gapSeverity: p.headcount > 0 ? Math.round((p.priority / ((CRIT_WEIGHT[p.criticality as Criticality] ?? 2) * p.headcount)) * 10) / 10 : 0,
   }));
 }
 

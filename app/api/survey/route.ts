@@ -7,8 +7,12 @@ import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 
 // Create/configure the survey (Programme Admin). The survey can only be built once the framework
-// is locked (BRD §11.5).
+// is locked (BRD §11.5). The admin sets questions per skill / per competency and generates the
+// questions (prototype v2.0); once the HR Head has locked the instrument it is read-only.
 const schema = z.object({
+  action: z.enum(["configure", "generate"]).optional().default("configure"),
+  qPerSkill: z.number().int().min(1).max(5).optional(),
+  qPerComp: z.number().int().min(1).max(8).optional(),
   selfEnabled: z.boolean().optional(),
   managerEnabled: z.boolean().optional(),
   opensAt: z.string().optional(),
@@ -37,11 +41,17 @@ export async function POST(req: Request) {
     if (!locked) return NextResponse.json({ error: "The framework must be locked before a survey can be built (BRD §11.5)." }, { status: 409 });
 
     const d = schema.parse(await req.json().catch(() => ({})));
-    const existing = await prisma.survey.findFirst({ where: { organisationId: org.id } });
+    const existing = await prisma.survey.findFirst({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } });
+    if (existing?.instrumentLocked && (d.action === "generate" || d.qPerSkill !== undefined || d.qPerComp !== undefined)) {
+      return NextResponse.json({ error: "The instrument is locked by the HR Head — unlock it to change the questions." }, { status: 409 });
+    }
     const data = {
       frameworkVersion: locked.version,
-      selfEnabled: d.selfEnabled ?? true,
-      managerEnabled: d.managerEnabled ?? true,
+      selfEnabled: d.selfEnabled ?? existing?.selfEnabled ?? true,
+      managerEnabled: d.managerEnabled ?? existing?.managerEnabled ?? true,
+      ...(d.qPerSkill !== undefined ? { qPerSkill: d.qPerSkill } : {}),
+      ...(d.qPerComp !== undefined ? { qPerComp: d.qPerComp } : {}),
+      ...(d.action === "generate" ? { generatedAt: new Date() } : {}),
       opensAt: d.opensAt ? new Date(d.opensAt) : undefined,
       closesAt: d.closesAt ? new Date(d.closesAt) : undefined,
     };
@@ -49,7 +59,12 @@ export async function POST(req: Request) {
       ? await prisma.survey.update({ where: { id: existing.id }, data })
       : await prisma.survey.create({ data: { organisationId: org.id, ...data } });
 
-    await logActivity({ actor: user, category: "Survey", action: existing ? "Updated survey configuration" : "Created survey from locked framework", entityType: "Survey", entityId: survey.id });
+    const action = d.action === "generate"
+      ? `${existing?.generatedAt ? "Regenerated" : "Generated"} survey questions (${survey.qPerSkill}/skill, ${survey.qPerComp}/competency) from Framework ${locked.version}`
+      : d.qPerSkill !== undefined || d.qPerComp !== undefined
+        ? `Set questions per skill to ${survey.qPerSkill} and per competency to ${survey.qPerComp}`
+        : existing ? "Updated survey configuration" : "Created survey from locked framework";
+    await logActivity({ actor: user, category: "Survey", action, entityType: "Survey", entityId: survey.id });
     return NextResponse.json({ ok: true, survey });
   });
 }

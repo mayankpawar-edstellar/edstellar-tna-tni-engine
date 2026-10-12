@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en" data-accent="pine">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product Walkthrough</title>
+<meta name="description" content="A guided, screen-by-screen tour of the platform — what each screen is, what it does, and why it matters.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f7f5f0; --card:#ffffff; --ink:#1c2622; --muted:#5b6b63;
+  --line:#e2ddd2; --line-strong:#cdc6b7;
+  --pine:#0f5c46; --pine-700:#0b4a38; --pine-50:#e8f2ee;
+  --brass:#b8862f; --brass-50:#f6edda;
+  --code-bg:#f0ede4; --quote-bg:#f2f6f4;
+  --shadow:0 1px 2px rgba(20,40,32,.06),0 8px 24px rgba(20,40,32,.05);
+  --serif:"Fraunces",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-accent="brass"]{ --pine:#a5741f; --pine-700:#8a5f16; --pine-50:#f6edda; }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#14181a; --card:#1b2124; --ink:#e9ede9; --muted:#9fb0a7;
+    --line:#2a3237; --line-strong:#39434a;
+    --pine:#49bd93; --pine-700:#3aa47f; --pine-50:#17322a;
+    --brass:#d9a441; --brass-50:#33291225;
+    --code-bg:#222a2e; --quote-bg:#182420;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#14181a; --card:#1b2124; --ink:#e9ede9; --muted:#9fb0a7;
+  --line:#2a3237; --line-strong:#39434a;
+  --pine:#49bd93; --pine-700:#3aa47f; --pine-50:#17322a;
+  --brass:#d9a441; --brass-50:#33291225;
+  --code-bg:#222a2e; --quote-bg:#182420;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+.masthead{
+  background:linear-gradient(135deg,var(--pine-700),var(--pine));
+  color:#fff; padding:40px 24px 34px;
+}
+.masthead .inner{max-width:860px;margin:0 auto;display:flex;gap:18px;align-items:flex-start}
+.mark{
+  flex:0 0 auto;width:52px;height:52px;border-radius:12px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+  display:grid;place-items:center;font-family:var(--serif);font-weight:700;font-size:28px;color:#fff;
+}
+.masthead h1{font-family:var(--serif);font-weight:700;font-size:1.9rem;line-height:1.15;margin:.1em 0 .15em}
+.masthead .sub{color:rgba(255,255,255,.86);font-size:1.02rem;max-width:60ch}
+.masthead .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;font-weight:600;color:var(--brass-50);opacity:.95}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px 96px}
+.toc{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:20px 24px;margin:28px 0 8px;box-shadow:var(--shadow);
+}
+.toc-title{font-family:var(--serif);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--pine);margin-bottom:10px}
+.toc ol{margin:0;padding-left:1.3em;columns:2;column-gap:32px}
+@media(max-width:640px){.toc ol{columns:1}}
+.toc li{margin:.28em 0;break-inside:avoid}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--pine);text-decoration:underline}
+.content{margin-top:14px}
+h2{
+  font-family:var(--serif);font-weight:700;font-size:1.5rem;line-height:1.2;
+  margin:2.4em 0 .5em;padding-top:1.1em;border-top:1px solid var(--line-strong);color:var(--ink);
+}
+h2:first-of-type{border-top:none;padding-top:0;margin-top:1.2em}
+h3{font-family:var(--serif);font-weight:600;font-size:1.2rem;margin:1.9em 0 .4em;color:var(--pine)}
+h4{font-weight:700;font-size:1rem;margin:1.4em 0 .3em;color:var(--ink)}
+p{margin:.7em 0}
+a{color:var(--pine);text-decoration-color:var(--line-strong);text-underline-offset:2px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:italic}
+hr{border:none;border-top:1px solid var(--line);margin:2.2em 0}
+code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:.08em .38em}
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;margin:1em 0;box-shadow:var(--shadow)}
+pre.code code{background:none;border:none;padding:0;font-size:.86rem;line-height:1.55;color:var(--ink)}
+ul,ol{margin:.6em 0;padding-left:1.5em}
+li{margin:.34em 0}
+li.task{list-style:none;margin-left:-1.2em}
+.cbx{display:inline-block;width:1.1em;color:var(--muted)}
+.cbx.done{color:var(--pine)}
+blockquote{
+  margin:1.1em 0;padding:2px 20px;background:var(--quote-bg);
+  border-left:4px solid var(--brass);border-radius:0 10px 10px 0;
+}
+blockquote p{margin:.7em 0;color:var(--ink)}
+.table-wrap{overflow-x:auto;margin:1.1em 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem;background:var(--card);border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{padding:9px 13px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--pine-50);color:var(--pine-700);font-weight:600;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--line-strong)}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--card) 92%,var(--pine-50))}
+tbody tr:last-child td{border-bottom:none}
+td code{white-space:nowrap}
+.docfoot{max-width:860px;margin:0 auto;padding:28px 24px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+@media print{
+  body{background:#fff;color:#000;font-size:11.5pt}
+  .masthead{background:none;color:#000;border-bottom:2px solid #0f5c46;padding:0 0 14px}
+  .mark{background:#0f5c46;color:#fff}
+  .masthead h1,.masthead .kicker,.masthead .sub{color:#000}
+  .toc{box-shadow:none;border-color:#bbb}
+  .wrap{padding-bottom:0}
+  h2{break-after:avoid}
+  table,pre.code,blockquote,.table-wrap{break-inside:avoid}
+  a{color:#000;text-decoration:none}
+  .shadow,table,pre.code{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header class="masthead"><div class="inner">
+  <div class="mark">E</div>
+  <div>
+    <div class="kicker">Edstellar · TNA / TNI Engine</div>
+    <h1>Product Walkthrough</h1>
+    <div class="sub">A guided, screen-by-screen tour of the platform — what each screen is, what it does, and why it matters.</div>
+  </div>
+</div></header>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+         <div class="toc-title">Contents</div>
+         <ol><li><a href="#1-what-this-is-in-one-paragraph">1. What this is, in one paragraph</a></li><li><a href="#2-how-to-read-this-guide">2. How to read this guide</a></li><li><a href="#3-the-demo-environment">3. The demo environment</a></li><li><a href="#4-the-cast-6-roles-3-portals-real-access-control">4. The cast — 6 roles, 3 portals, real access control</a></li><li><a href="#5-the-golden-path-at-a-glance">5. The golden path at a glance</a></li><li><a href="#6-screen-by-screen-tour">6. Screen-by-screen tour</a></li><li><a href="#7-where-the-ai-actually-runs">7. Where the AI actually runs</a></li><li><a href="#8-trust-governance-the-cross-cutting-screens">8. Trust &amp; governance (the cross-cutting screens)</a></li><li><a href="#9-the-two-other-portals">9. The two other portals</a></li><li><a href="#10-appendix">10. Appendix</a></li></ol>
+       </nav>
+  <main class="content">
+<p><em>A guided, screen-by-screen tour of the platform. Written for stakeholders and demo audiences — it explains <strong>what each screen is, what it does, and why it matters</strong>, using the real data currently loaded in the app.</em></p>
+<blockquote><p>Companion document: <strong><a href="./DEMO_VIDEO_SCRIPT.md"><code>DEMO_VIDEO_SCRIPT.md</code></a></strong> — a shot-by-shot recording script if you want to film the same journey.</p></blockquote>
+<hr>
+<h2 id="1-what-this-is-in-one-paragraph">1. What this is, in one paragraph</h2>
+<p>The <strong>TNA / TNI Engine</strong> takes an organisation from <em>"we think our people have skills gaps"</em> to <em>"here is the ranked, evidence-backed training plan, the personalised learning paths, and the locked delivery calendar"</em> — in a single, auditable cycle. It ingests the workforce and the job architecture, builds a <strong>locked competency framework</strong> as the reference spine, runs <strong>self + manager assessments</strong> and <strong>facilitated focus groups</strong>, then uses those two evidence streams to produce a <strong>Training Needs Analysis (TNA)</strong>, a deduplicated set of <strong>training programmes (TNI)</strong>, individual <strong>development plans and AI-sequenced learning paths</strong>, and finally a <strong>12-month training calendar</strong>. Real Claude AI does the heavy interpretation work (parsing job descriptions, synthesising focus-group notes, writing the report narrative, sequencing learning), but <strong>every AI step is reviewable and reversible</strong>, and the whole system is governed by role-based access with row-level data scope.</p>
+<hr>
+<h2 id="2-how-to-read-this-guide">2. How to read this guide</h2>
+<p>Each screen below is written as three quick beats:</p>
+<ul><li><strong>What you're looking at</strong> — the screen and its main controls.</li><li><strong>What it does</strong> — the mechanics.</li><li><strong>Why it matters</strong> — the business value / the "so what".</li></ul>
+<p>Wherever a number appears (e.g. <em>32 programmes</em>), it is the <strong>actual value currently in the demo database</strong>, not a placeholder.</p>
+<hr>
+<h2 id="3-the-demo-environment">3. The demo environment</h2>
+<p>The app is running locally on <strong><code>http://localhost:3001</code></strong>, seeded with a realistic, fully-worked cycle for a fictional banking client, <strong>HSBC Bank</strong>.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>The dataset at a glance</th><th>Value</th></tr></thead>
+<tbody><tr><td>Organisation</td><td><strong>HSBC Bank</strong> · Banking &amp; Financial Services · reporting currency <strong>GBP</strong></td></tr><tr><td>Employees in scope</td><td><strong>291</strong> across 20+ departments (largest: Digital Engineering, 69)</td></tr><tr><td>Competency framework</td><td><strong>7 domains · 42 skills · 20 competencies · 30 roles</strong> — locked as <strong>v1</strong></td></tr><tr><td>Skill-to-role mappings</td><td>149 role-skill + 236 role-competency required-level mappings</td></tr><tr><td>Assessment</td><td>1 survey (now <strong>closed</strong>): <strong>582 responses · 5,631 ratings</strong> (self + manager)</td></tr><tr><td>Focus groups</td><td><strong>6 groups · 29 participants (~10%) · 14 observations → 12 themes</strong></td></tr><tr><td>Output</td><td><strong>32 training programmes</strong>, a locked <strong>32-session</strong> calendar (Jan–Nov 2027)</td></tr></tbody></table></div>
+<p><strong>The 7 domains:</strong> Technology · Cloud &amp; DevOps · Data &amp; AI · Cybersecurity · Risk &amp; Regulatory · Banking Domain · Process &amp; Operations.</p>
+<h3 id="sign-in-accounts">Sign-in accounts</h3>
+<p>All six accounts share the password <strong><code>Password123!</code></strong>. The portal you land in is decided by your <strong>role</strong> — there is no in-app "switch role" button, so to see another portal you sign out and sign back in as a different account.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Account</th><th>Role</th><th>Lands in</th></tr></thead>
+<tbody><tr><td><code>admin@edstellar.local</code></td><td>Programme Admin</td><td><strong>Admin</strong> portal (full pipeline)</td></tr><tr><td><code>hr@edstellar.local</code></td><td>HR Head</td><td><strong>Admin</strong> portal (+ the <em>approve &amp; lock</em> powers)</td></tr><tr><td><code>facilitator@edstellar.local</code></td><td>Focus Group Facilitator</td><td><strong>Admin</strong> portal (focus-group tools)</td></tr><tr><td><code>manager@edstellar.local</code></td><td>Manager (<em>Vikram Osborne</em>)</td><td><strong>Manager</strong> portal (own team only)</td></tr><tr><td><code>depthead@edstellar.local</code></td><td>Department Head</td><td><strong>Manager</strong> portal (whole department)</td></tr><tr><td><code>employee@edstellar.local</code></td><td>Employee (<em>James Sharma</em>)</td><td><strong>Employee</strong> portal (self only)</td></tr></tbody></table></div>
+<p>The <strong>login screen</strong> itself is minimal: the Edstellar mark, the strapline <em>"Single-cycle Training Needs Analysis &amp; Identification. Sign in to your portal."</em>, a <strong>Work email</strong> + <strong>Password</strong> field, and a <strong>Sign in</strong> button.</p>
+<hr>
+<h2 id="4-the-cast-6-roles-3-portals-real-access-control">4. The cast — 6 roles, 3 portals, real access control</h2>
+<p>Access isn't cosmetic — it's <strong>enforced at the data layer</strong>, so a manager literally cannot fetch another team's data even by manipulating the URL.</p>
+<ul><li><strong>Admin portal</strong> (Programme Admin, HR Head, Facilitator) — the full engine: setup, import, framework, survey, focus groups, all analysis, planning, calendar, and settings.</li><li><strong>Manager portal</strong> (Manager, Department Head) — a <strong>team-scoped</strong> view: assess your reports, see their gaps, plans and paths. A Manager sees their direct reports; a Department Head sees the whole department.</li><li><strong>Employee portal</strong> (Employee) — a <strong>self-scoped</strong> view: complete your assessment, see your own gaps, plan and learning path.</li></ul>
+<p>Two powers are reserved for the <strong>HR Head</strong> specifically: <strong>locking the framework</strong> and <strong>approving &amp; locking the TNA report</strong>. The Programme Admin runs everything else but is deliberately blocked from those sign-offs (you'll see the "<em>Only the HR Head can…</em>" note on those screens).</p>
+<p>The <strong>top bar</strong> on every screen shows: a breadcrumb (<code>HSBC Bank › &lt;current screen&gt;</code>), the active-cycle chip (<code>&lt;cycle&gt; · Framework v1</code>), a notifications bell, and your name + role with a sign-out control.</p>
+<hr>
+<h2 id="5-the-golden-path-at-a-glance">5. The golden path at a glance</h2>
+<p>The engine is a pipeline. The Admin dashboard tracks progress along a <strong>10-stage rail</strong>:</p>
+<pre class="code"><code>Setup → Import → Framework → Survey → Analysis → Focus Groups → TNA → TNI → Roadmap → Calendar</code></pre>
+<p>Reading the full journey end to end, with the analysis and planning steps expanded, it's:</p>
+<p><strong>Set up the org → Import the workforce → Build &amp; lock the Framework → Run the Survey → Run Focus Groups → Consolidate &amp; triangulate → Analyse Gaps → Produce the TNA → Derive TNI programmes → Build Development Plans → Sequence Learning Paths → Lay out the Roadmap → Lock the Training Calendar.</strong></p>
+<p>The rest of this document walks that path screen by screen, then covers the cross-cutting governance screens and the Manager/Employee portals.</p>
+<hr>
+<h2 id="6-screen-by-screen-tour">6. Screen-by-screen tour</h2>
+<h3 id="60-dashboard-cycle-overview-admin-home">6.0 Dashboard — <em>Cycle overview</em> (Admin home)</h3>
+<ul><li><strong>What you're looking at.</strong> The landing screen for admins. A <strong>Pipeline</strong> card with the 10-stage rail and a "<em>N of 10 stages</em>" chip; a KPI row — <strong>Employees in scope · Skills / competencies · Critical (C1) skills · Average gap</strong>; and two panels: <strong>Top prioritised needs</strong> (with a "<em>TNA report ›</em>" link) and <strong>Workforce by department</strong> (horizontal bars). A header button jumps straight to <strong>Open gap analysis</strong>.</li><li><strong>What it does.</strong> Pulls the live state of the whole cycle into one view — how far the pipeline has advanced, the size of the population, how much of the framework is business-critical, and where the biggest needs sit.</li><li><strong>Why it matters.</strong> It's the "<em>are we on track?</em>" screen. A programme lead can see at a glance that the framework is locked, the survey is in, focus groups are synthesised, and 32 programmes are queued — without opening ten screens.</li></ul>
+<hr>
+<h3 id="61-organisation-setup">6.1 Organisation Setup</h3>
+<ul><li><strong>What you're looking at.</strong> A template-driven setup wizard. You pick the <strong>industry and structure</strong>, and the field set adapts (a bank gets banking-shaped fields; a manufacturer wouldn't). You define <strong>grade/pay bands</strong>, add <strong>controlled custom fields</strong>, and capture the <strong>business strategy</strong> the training should serve.</li><li><strong>What it does.</strong> Creates the Organisation record and its shape — the scaffolding every later step hangs off. (In this demo it's already been run for HSBC Bank; the wizard is where a new engagement begins.)</li><li><strong>Why it matters.</strong> No two clients have the same org shape. Setup makes the engine <em>fit the client</em> instead of forcing the client into a fixed schema.</li></ul>
+<h3 id="62-data-import">6.2 Data Import</h3>
+<ul><li><strong>What you're looking at.</strong> An import hub with three methods (Excel/CSV, HRIS sync, manual), a <strong>column auto-map</strong> step, a <strong>sanitisation rule engine</strong>, and — crucially — a <strong>dry-run preview</strong> with a <strong>Data Context Meter</strong> <em>before</em> anything is written.</li><li><strong>What it does.</strong> Loads the employee master (here, 291 HSBC employees), auto-links each person to their reporting manager, and scores data quality/completeness so you know how much to trust what follows.</li><li><strong>Why it matters.</strong> "Garbage in, garbage out" is the classic TNA failure. The dry-run + sanitisation means you catch bad data <em>before</em> it contaminates the analysis, and the completeness meter sets honest expectations about confidence.</li></ul>
+<h3 id="63-framework-the-reference-spine">6.3 Framework — <em>the reference spine</em></h3>
+<ul><li><strong>What you're looking at.</strong> The competency framework, shown with a persistent <strong>Reference key</strong> (the proficiency and criticality scales) and tabs: <strong>Skills (42) · Competencies (20) · By role (30) · Governance</strong>, plus a <strong>Rebuild / add</strong> panel.<ul><li><strong>Build the framework with AI</strong> (a "Claude" chip): paste in <strong>job descriptions</strong> and an optional <strong>competency framework</strong>, and Claude parses them into domains, skills, roles, required levels and mappings — flagging anything ambiguous into a review queue.</li><li><strong>Skills</strong> tab: domains on the left, a skill table (Skill · Typical required · Criticality · Roles) on the right; click any skill for a drill showing <strong>Required by role</strong>.</li><li><strong>By role</strong> tab: pick a role and see its required skills and competencies with tiles (Skills required · Competencies required · Critical (C1) · Total requirements).</li><li><strong>Governance</strong> tab: the <strong>flag-resolution queue</strong>, <strong>version history</strong>, and <strong>Sign-off &amp; lock</strong> — with <strong>Approve &amp; lock framework</strong> reserved for the HR Head.</li></ul></li><li><strong>What it does.</strong> Turns unstructured JDs and a client framework into a <strong>canonical, versioned skills dictionary</strong> with a required level for every skill in every role — then <strong>locks</strong> it so the rest of the cycle measures against a fixed, agreed reference.</li><li><strong>Why it matters.</strong> This is the backbone. <strong>23 of the 42 skills here are C1 (Critical)</strong> — the framework is what lets the engine later say <em>"this gap matters because the skill is business-critical for this role."</em> Locking + versioning means everyone is measured against the same ruler, and you can prove what that ruler was.</li></ul>
+<blockquote><p><strong>Scales used everywhere:</strong> Proficiency — <strong>L1 Awareness · L2 Working · L3 Practitioner · L4 Advanced · L5 Expert</strong>. Criticality — <strong>C1 Critical · C2 High · C3 Standard · C4 Low</strong>.</p></blockquote>
+<h3 id="64-survey">6.4 Survey</h3>
+<ul><li><strong>What you're looking at.</strong> Tabs: <strong>Configure &amp; deploy · Track completion · Survey analysis</strong>.<ul><li><strong>Configure &amp; deploy</strong>: the instrument is <strong>auto-generated from the locked framework</strong> — a table shows, per role, how many skill and competency questions it produces and the total. You choose the rating sources (<strong>Self-assessment</strong>, <strong>Manager rating</strong>; 360° is marked out of scope for this cycle), preview the <em>actual</em> survey in either <strong>Respondent</strong> or <strong>Admin</strong> view, then <strong>Deploy</strong>.</li><li><strong>Track completion</strong>: KPIs (Self completion · Manager completion · Invited · Status) and a <strong>Completion by department</strong> breakdown.</li><li><strong>Survey analysis</strong>: four numbered sections — response &amp; data quality, the headline picture (avg gap, material gaps, C1), top flagged gaps, and an auto-generated <strong>FGD agenda</strong> ("gaps to probe in focus groups").</li></ul></li><li><strong>What it does.</strong> Builds a role-correct questionnaire straight from the framework, collects <strong>both</strong> the employee's self-view and the manager's view of each person, and turns the raw ratings into a first read on where the gaps are. Here it captured <strong>5,631 ratings across 582 responses</strong>.</li><li><strong>Why it matters.</strong> Two independent views of the same person is what makes a <strong>perception gap</strong> measurable later. And because the instrument is generated from the framework, you never have to hand-write a survey or worry it's asking the wrong role the wrong questions.</li></ul>
+<h3 id="65-focus-groups">6.5 Focus Groups</h3>
+<ul><li><strong>What you're looking at.</strong> (Facilitator's home.) An amber note reminds you <em>"these groups probe the survey's findings."</em> Tabs: <strong>Participants &amp; groups · Capture &amp; synthesis · Themes &amp; triangulation</strong>.<ul><li><strong>Participants &amp; groups</strong>: one click — <strong>Set up focus groups from the population</strong> — builds mixed groups from a client-selected ~10% sample.</li><li><strong>Capture &amp; synthesis</strong>: capture structured <strong>observations</strong> (Skill/competency · Direction · Root cause · Severity · evidence note <em>with no names</em>), or paste raw notes and let Claude <strong>extract observations</strong> from them. Then <strong>Synthesise all observations into themes</strong> (a "Claude" chip).</li><li><strong>Themes &amp; triangulation</strong>: each theme is tagged against the survey as <strong>Corroborates · Contradicts (non-training) · Extends (net-new)</strong>, with the facilitator's judgement dropdowns and a <strong>Confirm</strong> control.</li></ul></li><li><strong>What it does.</strong> Adds the qualitative "<em>why</em>" behind the survey's quantitative "<em>what</em>". Here, <strong>14 observations became 12 themes: 7 corroborate the survey, 4 contradict it, and 1 extends it</strong> with something the survey never asked about. Critically, the 4 contradictions were traced to <strong>root causes</strong> — 2 to <strong>tooling</strong>, 2 to <strong>process</strong> — not skills.</li><li><strong>Why it matters.</strong> This is what separates a real TNA from a survey dump. When a "gap" is actually a broken tool or a bad process, throwing training at it wastes money. Triangulation routes those cases <em>out</em> of the training plan and into <strong>non-training interventions</strong>.</li></ul>
+<h3 id="66-consolidation-triangulation">6.6 Consolidation &amp; Triangulation</h3>
+<ul><li><strong>What you're looking at.</strong> A per-person reconciliation. KPIs (People with needs · Consolidated needs · Items with FGD themes), an employee selector, and a table per person: <strong>Need · Domain · Req · Current · Gap · Crit · Source trace · Triangulation</strong>. The source-trace pills show exactly where each need came from — <code>self N</code>, <code>mgr N</code>, <code>FGD ×n</code> — and flag <code>self-only</code> (lower-confidence) items.</li><li><strong>What it does.</strong> Merges the survey and focus-group evidence into <strong>one need set per person</strong>, keeping a visible <strong>audit trail</strong> of every source, and holding <strong>contradicted</strong> needs aside for non-training handling.</li><li><strong>Why it matters.</strong> Defensibility. For any individual you can answer <em>"why is this on their plan?"</em> and point to the evidence — the manager rated them below level, the self-rating agreed, and a focus group corroborated it.</li></ul>
+<h3 id="67-gap-analysis">6.7 Gap Analysis</h3>
+<ul><li><strong>What you're looking at.</strong> Tabs: <strong>Proficiency gap · Perception gap</strong>.<ul><li><strong>Proficiency gap</strong>: a filterable <strong>Role × skill (or competency) heat matrix</strong>, a <strong>Skill/Competency selector</strong>, department and criticality filters, and an employee look-up. A gap table shows Required · Current · Gap · <strong>Coverage</strong> (flagging low-confidence &lt;60% cells) · Affected · Criticality. <strong>Three drill levels</strong>: click a matrix cell → the role×item detail with level descriptors and the people in scope; click a gap row → the employees behind that gap (with a focus-group triangulation banner); click any person → their full <strong>individual gap profile</strong>, including the <strong>Δ perception</strong> column.</li><li><strong>Perception gap</strong>: three buckets — <strong>Aligned · Over-confident · Under-confident</strong> — with a per-item table of average self vs average manager and the delta.</li></ul></li><li><strong>What it does.</strong> Shows the gaps three ways — by skill/competency, by role, and by person — and separately surfaces where <strong>self-perception and manager-perception diverge</strong>.</li><li><strong>Why it matters.</strong> Coverage flags stop you over-reading thin data. And the perception gap is a genuinely useful managerial signal: <strong>over-confident</strong> people need calibration/coaching, <strong>under-confident</strong> people may be under-utilised — neither is a classroom-training problem.</li></ul>
+<h3 id="68-tna-report">6.8 TNA Report</h3>
+<ul><li><strong>What you're looking at.</strong> A formatted report headed <em>TRAINING NEEDS ANALYSIS · HSBC Bank · &lt;cycle&gt; · Framework v1 · Data cut-off &lt;date&gt;</em>. Header actions: <strong>Generate AI narrative</strong> and <strong>Approve &amp; lock</strong> (HR Head only). Sections in order: <strong>Executive overview</strong> (the AI narrative, with <em>Top findings</em> and <em>Top recommendations</em>) · <strong>Headline</strong> (Avg gap · Material gaps · Critical (C1) · Ranked needs) · <strong>Workforce snapshot</strong> · <strong>Prioritised needs — the ranked training matrix</strong> · <strong>Perception gap</strong> · <strong>Triangulation findings</strong> · <strong>Non-training interventions</strong> · <strong>Next steps</strong>.</li><li><strong>What it does.</strong> Assembles every upstream signal into one board-ready document, and — when you click <strong>Generate AI narrative</strong> — Claude writes the executive overview <strong>grounded in the computed data</strong>, not boilerplate. The ranking is driven purely by the <em>importance of the gap</em> (size × criticality × how many people it affects). The HR Head then <strong>approves &amp; locks</strong> it.</li><li><strong>Why it matters.</strong> This is the deliverable a sponsor actually reads. It's evidence-led (the AI can only narrate what the data says), it's ranked by business impact, and once locked it's a fixed, dated record of what was decided and why.</li></ul>
+<blockquote><p>In this demo the TNA is still in <strong>Draft with no narrative yet</strong> — so <em>Generate AI narrative</em> is a live demonstration of real Claude writing from the real numbers.</p></blockquote>
+<h3 id="69-tni-programmes">6.9 TNI &amp; Programmes</h3>
+<ul><li><strong>What you're looking at.</strong> Tabs: <strong>Programmes (32) · Employee requests · Non-training</strong>.<ul><li><strong>Programmes</strong>: deduplicated <strong>programme demand items</strong> — each a card with domain, target level, intervention type, a <strong>priority band</strong>, criticality, a headcount pill and audience-cohort chips.</li><li><strong>Employee requests</strong>: development requests raised by staff, consolidated and matched to candidate programmes (or flagged net-new / individual).</li><li><strong>Non-training</strong>: the contradicted findings, each with a recommended non-training action and an owner route (e.g. <em>→ IT</em>, <em>→ OD</em>).</li></ul></li><li><strong>What it does.</strong> Turns hundreds of individual needs into a <strong>short, ranked list of programmes to actually run</strong>, sized by headcount and ordered by priority. Here the top of the list is:</li></ul>
+<div class="table-wrap"><table>
+<thead><tr><th>#</th><th>Programme</th><th>Priority</th><th>People</th></tr></thead>
+<tbody><tr><td>1</td><td>Kubernetes &amp; Containerisation</td><td>52.4</td><td>24</td></tr><tr><td>2</td><td>Application Security &amp; Secure Coding</td><td>50.3</td><td>26</td></tr><tr><td>3</td><td>Payments &amp; ISO 20022 Standards</td><td>33.0</td><td>11</td></tr><tr><td>4</td><td>Adaptability &amp; Resilience</td><td>25.8</td><td>33</td></tr><tr><td>5</td><td>Basel III / IV Capital Reporting</td><td>23.3</td><td>7</td></tr><tr><td>6</td><td>Google Cloud Platform</td><td>16.7</td><td>11</td></tr></tbody></table></div>
+<ul><li><strong>Why it matters.</strong> Individual needs don't buy training — programmes do. Deduplication answers <em>"how many courses do we actually need to commission, for whom, and in what order?"</em> And the non-training tab makes sure you're not booking a course to fix a tooling problem.</li></ul>
+<h3 id="610-development-plans-idp">6.10 Development Plans (IDP)</h3>
+<ul><li><strong>What you're looking at.</strong> A segmented control — <strong>Individual · Department · Organisation</strong> — over the same underlying plan. Individual shows a person's needs with interventions; Department shows needs with the cohort behind each; Organisation shows programmes by headcount and criticality.</li><li><strong>What it does.</strong> Presents one source of truth at three altitudes: the individual's plan, the manager's roll-up, and the org-wide picture.</li><li><strong>Why it matters.</strong> The same data serves the employee ("<em>what am I doing this year?</em>"), the manager ("<em>what does my team need?</em>") and the sponsor ("<em>what's the org-wide investment?</em>") — with no re-keying and no drift between versions.</li></ul>
+<h3 id="611-learning-paths">6.11 Learning Paths</h3>
+<ul><li><strong>What you're looking at.</strong> A per-employee, AI-sequenced path. A header <strong>Generate path</strong> button, an employee selector, and a numbered <strong>steps timeline</strong> — each step tagged with its item, a level badge (<strong>L# → L#</strong>), an intervention, and a <strong>quarter</strong>, plus <strong>prerequisite</strong> / <strong>modified</strong> tags. Every step has an <strong>Accept / Modify / Manual</strong> control (Modify reveals inline intervention and quarter selects).</li><li><strong>What it does.</strong> Claude orders each person's needs into a sensible learning sequence — <strong>prerequisites first</strong>, paced against the employee's available training days across four quarters. The human stays in control: accept the AI's step, modify it, or replace it manually.</li><li><strong>Why it matters.</strong> A ranked list of needs isn't a plan a person can follow — sequence and pacing are what make it actionable. And the Accept/Modify/Manual control is the human-in-the-loop guarantee: the AI proposes, the manager disposes.</li></ul>
+<h3 id="612-roadmap">6.12 Roadmap</h3>
+<ul><li><strong>What you're looking at.</strong> A <strong>4-quarter grid</strong> (Q1–Q4) with programme cards placed by priority, and an optional <strong>Budgeting</strong> toggle that reveals a <strong>Total training budget</strong> slider with Pot / Allocated / Remaining stats and an over-budget warning.</li><li><strong>What it does.</strong> Sequences the <em>programmes</em> (not individuals) across the year by gap importance, and — if you turn budgeting on — lets you see what fits the pot and what has to defer, in the client's reporting currency (<strong>GBP</strong>).</li><li><strong>Why it matters.</strong> It's the bridge from "<em>what we need</em>" to "<em>what we can afford to run, when</em>" — and it feeds directly into the calendar.</li></ul>
+<h3 id="613-training-calendar">6.13 Training Calendar</h3>
+<ul><li><strong>What you're looking at.</strong> The delivery schedule. Header actions: <strong>Export CSV · iCal · LMS sync</strong> (enabled only once locked) · <strong>Re-flow</strong> (draft only) · <strong>Approve &amp; lock / Unlock</strong>. A <strong>Constraints</strong> panel lets you set <strong>blackout windows</strong>; a view toggle switches between <strong>Department-wise</strong> (a 12-month <strong>Gantt</strong> with session bars coloured by criticality and blackout bands shaded) and <strong>Month-wise</strong> (a table: Programme · Cohort · Dates · Delivery · Headcount · Status). Click any session for a drill to modify dates/facilitator/location or change status (Reinstate / Suspend / Cancel).</li><li><strong>What it does.</strong> Generates a <strong>draft</strong> schedule from the roadmap, re-flows it around blackout windows, then <strong>locks</strong> it. Here the calendar is <strong>locked</strong>: <strong>32 sessions running 12 Jan – 28 Nov 2027</strong>, delivered as <strong>ILT, coaching and blended</strong>, automatically avoiding the <strong>Jul–Sep blackout</strong>.</li><li><strong>Why it matters.</strong> This is where the plan becomes real dates people can attend. The <strong>draft → constraints → lock</strong> flow enforces discipline (you can't lock before constraints are set), and once locked it's read-only and exportable straight into an LMS. <strong>This is where the single cycle ends.</strong></li></ul>
+<hr>
+<h2 id="7-where-the-ai-actually-runs">7. Where the AI actually runs</h2>
+<p>The engine uses <strong>real Claude</strong> (model <code>claude-opus-5</code>) at six specific, high-value points — and nowhere gratuitously:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Step</th><th>What Claude does</th></tr></thead>
+<tbody><tr><td><strong>JD parsing</strong> (Framework)</td><td>Reads job descriptions + client framework → domains, skills, roles, required levels, mappings</td></tr><tr><td><strong>Skill canonicalisation</strong></td><td>Collapses synonyms into one canonical skill</td></tr><tr><td><strong>Focus-group synthesis</strong></td><td>Clusters structured observations into themes, tags root cause &amp; triangulation</td></tr><tr><td><strong>Deduplication</strong> (TNI)</td><td>Merges individual needs into programme demand items</td></tr><tr><td><strong>Learning-path generation</strong></td><td>Sequences each person's needs, prerequisites first, capacity-paced</td></tr><tr><td><strong>Report narrative</strong> (TNA)</td><td>Writes the executive overview grounded in the computed data</td></tr></tbody></table></div>
+<p>Two principles govern all of it, both visible on the <strong>AI &amp; Deployment</strong> screen:</p>
+<ul><li><strong>Human-in-the-loop everywhere.</strong> Every AI step is <strong>Accept / Modify / Manual</strong>, and there is a full <strong>No-AI mode</strong> that turns the model off entirely while the rest of the app keeps working.</li><li><strong>Deployment modes.</strong> <strong>Standard · Private AI · Air-gapped · No-AI</strong>, with the data boundary and provider stated plainly, plus an <strong>AI audit trail</strong> of every model action.</li></ul>
+<hr>
+<h2 id="8-trust-governance-the-cross-cutting-screens">8. Trust &amp; governance (the cross-cutting screens)</h2>
+<p>These aren't part of the linear pipeline, but they're what make the output <em>defensible</em>.</p>
+<ul><li><strong>AI &amp; Deployment</strong> (<code>/ai</code>) — the model, the mode, the data boundary, the per-step controls, and the AI audit trail (see §7).</li><li><strong>Users &amp; Access</strong> (<code>/access</code>) — two tabs: a <strong>user list</strong> (with role assignment and employee-record linking) and the <strong>Permission matrix</strong>: a full grid of every action against every role, with codes for level (<strong>F</strong>ull / <strong>A</strong>pprove / <strong>E</strong>dit / <strong>V</strong>iew) and scope (<strong>O</strong>wn / <strong>T</strong>eam / <strong>D</strong>epartment). This is the same policy the app enforces at the data layer — shown, not just claimed.</li><li><strong>Activity Log</strong> (<code>/activity</code>) — an <strong>immutable audit feed</strong>: When · Actor · Area · Action, filterable by area and actor. Every meaningful mutation across the cycle is here.</li><li><strong>Analytics</strong> (<code>/analytics</code>) — cycle-over-cycle trends (Average gap · Critical needs · Over-confidence) against a seeded prior baseline, clearly labelled <strong>Illustrative</strong> because this is a single-cycle engagement, plus a <strong>live</strong> Gap-by-domain view for the current cycle.</li><li><strong>Edstellar Services</strong> (<code>/services</code>) — a needs-to-offering bridge: <strong>Recommended for you</strong> (offerings suggested <em>from this cycle's actual findings</em>), a <strong>Catalogue</strong> (Consulting · Corporate Training · Platforms · Solutions), and a <strong>Request</strong> form. Not a marketplace — a way to act on what the cycle found.</li></ul>
+<hr>
+<h2 id="9-the-two-other-portals">9. The two other portals</h2>
+<p>Signing in as a manager or employee shows how the <em>same</em> cycle data is re-projected for a different audience — always <strong>scope-limited</strong>.</p>
+<h3 id="manager-portal-manageredstellarlocal-vikram-osborne">Manager portal (<code>manager@edstellar.local</code> — <em>Vikram Osborne</em>)</h3>
+<ul><li><strong>Team overview</strong> — Team size · Assessed · Avg gap · Development areas.</li><li><strong>Team assessments</strong> — rate each direct report on the same instrument; a <em>Rate ›</em> / <em>Review ›</em> action opens the rating form inline.</li><li><strong>Team gaps</strong> — the gap table, filtered to the manager's reports only.</li><li><strong>Team plans</strong> / <strong>Team learning paths</strong> — review and edit plans and AI paths for the team.</li></ul>
+<p>A <strong>Department Head</strong> sees the same screens widened to the whole department; a <strong>Manager</strong> sees only direct reports. Try opening a teammate outside the team — the data layer refuses it.</p>
+<h3 id="employee-portal-employeeedstellarlocal-james-sharma">Employee portal (<code>employee@edstellar.local</code> — <em>James Sharma</em>)</h3>
+<ul><li><strong>My assessment</strong> — the self-assessment form (skills, competency statements, and optional <strong>development requests</strong>).</li><li><strong>My skills &amp; gaps</strong> — your current level vs your role's required level, per skill/competency.</li><li><strong>My development plan</strong> — your needs, current → target, with the intervention.</li><li><strong>My learning path</strong> — your AI-sequenced path, paced to <em>your</em> available training days.</li></ul>
+<hr>
+<h2 id="10-appendix">10. Appendix</h2>
+<h3 id="a-screen-index-admin-nav-order">A. Screen index (Admin nav order)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Group</th><th>Screens</th></tr></thead>
+<tbody><tr><td>Overview</td><td>Dashboard · Analytics</td></tr><tr><td>Setup</td><td>Organisation Setup · Data Import · Framework</td></tr><tr><td>Assessment</td><td>Survey · Focus Groups</td></tr><tr><td>Analysis</td><td>Consolidation · Gap Analysis · TNA Report · TNI &amp; Programmes</td></tr><tr><td>Planning</td><td>Development Plans · Learning Paths · Roadmap · Training Calendar</td></tr><tr><td>Edstellar</td><td>Edstellar Services</td></tr><tr><td>Settings</td><td>AI &amp; Deployment · Users &amp; Access · Activity Log</td></tr></tbody></table></div>
+<h3 id="b-glossary">B. Glossary</h3>
+<ul><li><strong>Proficiency levels</strong> — L1 Awareness · L2 Working · L3 Practitioner · L4 Advanced · L5 Expert.</li><li><strong>Criticality</strong> — C1 Critical · C2 High · C3 Standard · C4 Low. (Drives how heavily a gap is weighted.)</li><li><strong>Perception gap</strong> — the difference between an employee's self-rating and their manager's rating (Aligned / Over-confident / Under-confident).</li><li><strong>Triangulation</strong> — how a focus-group theme relates to the survey: <strong>Corroborates</strong> (agrees), <strong>Contradicts</strong> (disagrees → likely non-training), <strong>Extends</strong> (net-new, the survey never asked).</li><li><strong>TNA vs TNI</strong> — <em>Analysis</em> is the ranked, evidenced statement of need; <em>Identification</em> turns it into the concrete programmes to run.</li></ul>
+<h3 id="c-running-it-yourself">C. Running it yourself</h3>
+<pre class="code" data-lang="bash"><code># Postgres must be up and seeded (see README.md / DEPLOY.md)
+npm run dev          # serves on http://localhost:3001 (3000 may be taken)
+# open http://localhost:3001  →  sign in with any account above (Password123!)</code></pre>
+<hr>
+<p><em>This walkthrough reflects the app and seeded data as of the current build (all 8 phases complete). Figures are read from the live demo database.</em></p>
+  </main>
+</div>
+<footer class="docfoot">Edstellar TNA / TNI Engine — generated from <code>docs/WALKTHROUGH.md</code>. Figures reflect the live demo build.</footer>
+</body>
+</html>

@@ -44,18 +44,20 @@ async function main() {
   // Clean slate for the qualitative channel.
   await prisma.theme.deleteMany({ where: { organisationId: org.id } });
   await prisma.observation.deleteMany({ where: { organisationId: org.id } });
-  await prisma.fGParticipant.deleteMany({ where: { focusGroup: { organisationId: org.id } } });
+  await prisma.fGParticipant.deleteMany({ where: { OR: [{ organisationId: org.id }, { focusGroup: { organisationId: org.id } }] } });
   await prisma.focusGroup.deleteMany({ where: { organisationId: org.id } });
 
   // Mixed cross-functional groups.
   const facils = ["L. Fernandes (L&D)", "P. Okafor (L&D)", "R. Mehta (L&D)"];
   const groups = [];
   for (let i = 0; i < 6; i++) {
-    groups.push(await prisma.focusGroup.create({ data: { organisationId: org.id, name: `Group ${i + 1}`, facilitatorName: facils[i % facils.length], location: `Site ${String.fromCharCode(65 + (i % 3))} · Meeting Room ${i + 1}`, status: "done" } }));
+    // Scheduled (date + time + location) and invited, then run — the v2.0 group lifecycle.
+    const date = new Date(Date.UTC(2027, 0, 12 + Math.floor(i / 2)));
+    groups.push(await prisma.focusGroup.create({ data: { organisationId: org.id, name: `Group ${i + 1}`, facilitatorName: facils[i % facils.length], coFacilitatorName: i % 2 ? facils[(i + 1) % facils.length] : null, location: `Site ${String.fromCharCode(65 + (i % 3))} · Meeting Room ${i + 1}`, scheduledAt: date, scheduledTime: i % 2 ? "14:00" : "10:00", invitedAt: new Date(), status: "done" } }));
   }
 
   // Client-selected ~10% sample, spread across departments, round-robin into groups.
-  const employees = await prisma.employee.findMany({ where: { organisationId: org.id, active: true }, select: { id: true, fullName: true, department: true, jobRole: true } });
+  const employees = await prisma.employee.findMany({ where: { organisationId: org.id, active: true }, select: { id: true, fullName: true, department: true, jobRole: true, jobLevel: true } });
   const byDept = new Map<string, typeof employees>();
   employees.forEach((e) => { const a = byDept.get(e.department) || []; a.push(e); byDept.set(e.department, a); });
   const sampleSize = Math.max(8, Math.round(employees.length * 0.1));
@@ -64,8 +66,9 @@ async function main() {
   while (sample.length < sampleSize && more) { more = false; for (const arr of byDept.values()) { if (arr.length) { sample.push(arr.shift()!); more = true; if (sample.length >= sampleSize) break; } } }
   for (let i = 0; i < sample.length; i++) {
     const e = sample[i]; const g = groups[i % groups.length];
-    await prisma.fGParticipant.create({ data: { focusGroupId: g.id, employeeId: e.id, name: e.fullName, department: e.department, role: e.jobRole } });
+    await prisma.fGParticipant.create({ data: { organisationId: org.id, focusGroupId: g.id, employeeId: e.id, name: e.fullName, department: e.department, jobLevel: e.jobLevel, role: e.jobRole } });
   }
+  await prisma.organisation.update({ where: { id: org.id }, data: { fgdParticipantFile: "HSBC_FGD_Participants.xlsx", fgdGroupsSavedAt: new Date() } });
 
   // Observations, spread across groups.
   for (let i = 0; i < OBS.length; i++) {

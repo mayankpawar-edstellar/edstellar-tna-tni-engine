@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en" data-accent="brass">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Video Script</title>
+<meta name="description" content="A shot-by-shot recording script for a ~12-minute product walkthrough video.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f7f5f0; --card:#ffffff; --ink:#1c2622; --muted:#5b6b63;
+  --line:#e2ddd2; --line-strong:#cdc6b7;
+  --pine:#0f5c46; --pine-700:#0b4a38; --pine-50:#e8f2ee;
+  --brass:#b8862f; --brass-50:#f6edda;
+  --code-bg:#f0ede4; --quote-bg:#f2f6f4;
+  --shadow:0 1px 2px rgba(20,40,32,.06),0 8px 24px rgba(20,40,32,.05);
+  --serif:"Fraunces",Georgia,"Times New Roman",serif;
+  --sans:"Inter",system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-accent="brass"]{ --pine:#a5741f; --pine-700:#8a5f16; --pine-50:#f6edda; }
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#14181a; --card:#1b2124; --ink:#e9ede9; --muted:#9fb0a7;
+    --line:#2a3237; --line-strong:#39434a;
+    --pine:#49bd93; --pine-700:#3aa47f; --pine-50:#17322a;
+    --brass:#d9a441; --brass-50:#33291225;
+    --code-bg:#222a2e; --quote-bg:#182420;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#14181a; --card:#1b2124; --ink:#e9ede9; --muted:#9fb0a7;
+  --line:#2a3237; --line-strong:#39434a;
+  --pine:#49bd93; --pine-700:#3aa47f; --pine-50:#17322a;
+  --brass:#d9a441; --brass-50:#33291225;
+  --code-bg:#222a2e; --quote-bg:#182420;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--sans); font-size:16px; line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+.masthead{
+  background:linear-gradient(135deg,var(--pine-700),var(--pine));
+  color:#fff; padding:40px 24px 34px;
+}
+.masthead .inner{max-width:860px;margin:0 auto;display:flex;gap:18px;align-items:flex-start}
+.mark{
+  flex:0 0 auto;width:52px;height:52px;border-radius:12px;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);
+  display:grid;place-items:center;font-family:var(--serif);font-weight:700;font-size:28px;color:#fff;
+}
+.masthead h1{font-family:var(--serif);font-weight:700;font-size:1.9rem;line-height:1.15;margin:.1em 0 .15em}
+.masthead .sub{color:rgba(255,255,255,.86);font-size:1.02rem;max-width:60ch}
+.masthead .kicker{text-transform:uppercase;letter-spacing:.14em;font-size:.72rem;font-weight:600;color:var(--brass-50);opacity:.95}
+.wrap{max-width:860px;margin:0 auto;padding:0 24px 96px}
+.toc{
+  background:var(--card);border:1px solid var(--line);border-radius:14px;
+  padding:20px 24px;margin:28px 0 8px;box-shadow:var(--shadow);
+}
+.toc-title{font-family:var(--serif);font-weight:600;font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;color:var(--pine);margin-bottom:10px}
+.toc ol{margin:0;padding-left:1.3em;columns:2;column-gap:32px}
+@media(max-width:640px){.toc ol{columns:1}}
+.toc li{margin:.28em 0;break-inside:avoid}
+.toc a{color:var(--ink);text-decoration:none}
+.toc a:hover{color:var(--pine);text-decoration:underline}
+.content{margin-top:14px}
+h2{
+  font-family:var(--serif);font-weight:700;font-size:1.5rem;line-height:1.2;
+  margin:2.4em 0 .5em;padding-top:1.1em;border-top:1px solid var(--line-strong);color:var(--ink);
+}
+h2:first-of-type{border-top:none;padding-top:0;margin-top:1.2em}
+h3{font-family:var(--serif);font-weight:600;font-size:1.2rem;margin:1.9em 0 .4em;color:var(--pine)}
+h4{font-weight:700;font-size:1rem;margin:1.4em 0 .3em;color:var(--ink)}
+p{margin:.7em 0}
+a{color:var(--pine);text-decoration-color:var(--line-strong);text-underline-offset:2px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:italic}
+hr{border:none;border-top:1px solid var(--line);margin:2.2em 0}
+code{font-family:var(--mono);font-size:.88em;background:var(--code-bg);border:1px solid var(--line);border-radius:5px;padding:.08em .38em}
+pre.code{background:var(--code-bg);border:1px solid var(--line);border-radius:12px;padding:16px 18px;overflow:auto;margin:1em 0;box-shadow:var(--shadow)}
+pre.code code{background:none;border:none;padding:0;font-size:.86rem;line-height:1.55;color:var(--ink)}
+ul,ol{margin:.6em 0;padding-left:1.5em}
+li{margin:.34em 0}
+li.task{list-style:none;margin-left:-1.2em}
+.cbx{display:inline-block;width:1.1em;color:var(--muted)}
+.cbx.done{color:var(--pine)}
+blockquote{
+  margin:1.1em 0;padding:2px 20px;background:var(--quote-bg);
+  border-left:4px solid var(--brass);border-radius:0 10px 10px 0;
+}
+blockquote p{margin:.7em 0;color:var(--ink)}
+.table-wrap{overflow-x:auto;margin:1.1em 0}
+table{border-collapse:collapse;width:100%;font-size:.93rem;background:var(--card);border-radius:10px;overflow:hidden;box-shadow:var(--shadow)}
+th,td{padding:9px 13px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--pine-50);color:var(--pine-700);font-weight:600;font-size:.82rem;text-transform:uppercase;letter-spacing:.04em;border-bottom:2px solid var(--line-strong)}
+tbody tr:nth-child(even){background:color-mix(in srgb,var(--card) 92%,var(--pine-50))}
+tbody tr:last-child td{border-bottom:none}
+td code{white-space:nowrap}
+.docfoot{max-width:860px;margin:0 auto;padding:28px 24px 0;border-top:1px solid var(--line);color:var(--muted);font-size:.86rem}
+@media print{
+  body{background:#fff;color:#000;font-size:11.5pt}
+  .masthead{background:none;color:#000;border-bottom:2px solid #0f5c46;padding:0 0 14px}
+  .mark{background:#0f5c46;color:#fff}
+  .masthead h1,.masthead .kicker,.masthead .sub{color:#000}
+  .toc{box-shadow:none;border-color:#bbb}
+  .wrap{padding-bottom:0}
+  h2{break-after:avoid}
+  table,pre.code,blockquote,.table-wrap{break-inside:avoid}
+  a{color:#000;text-decoration:none}
+  .shadow,table,pre.code{box-shadow:none}
+}
+</style>
+</head>
+<body>
+<header class="masthead"><div class="inner">
+  <div class="mark">E</div>
+  <div>
+    <div class="kicker">Edstellar · TNA / TNI Engine</div>
+    <h1>Demo Video Script</h1>
+    <div class="sub">A shot-by-shot recording script for a ~12-minute product walkthrough video.</div>
+  </div>
+</div></header>
+<div class="wrap">
+  <nav class="toc" aria-label="Contents">
+         <div class="toc-title">Contents</div>
+         <ol><li><a href="#before-you-hit-record-pre-flight-checklist">Before you hit record — pre-flight checklist</a></li><li><a href="#runtime-map-target-1200">Runtime map (target ≈ 12:00)</a></li><li><a href="#scene-0-cold-open-000020">SCENE 0 — Cold open (0:00–0:20)</a></li><li><a href="#scene-1-sign-in-the-three-portals-020105">SCENE 1 — Sign in · the three portals (0:20–1:05)</a></li><li><a href="#scene-2-dashboard-the-cycle-at-a-glance-105200">SCENE 2 — Dashboard: the cycle at a glance (1:05–2:00)</a></li><li><a href="#scene-3-framework-the-reference-spine-200325">SCENE 3 — Framework: the reference spine (2:00–3:25)</a></li><li><a href="#scene-4-survey-instrument-tracking-analysis-325445">SCENE 4 — Survey: instrument, tracking, analysis (3:25–4:45)</a></li><li><a href="#scene-5-focus-groups-capture-ai-synthesis-triangulation-445605">SCENE 5 — Focus Groups: capture → AI synthesis → triangulation (4:45–6:05)</a></li><li><a href="#scene-6-consolidation-gap-analysis-605735">SCENE 6 — Consolidation &amp; Gap Analysis (6:05–7:35)</a></li><li><a href="#scene-7-tna-report-live-ai-narrative-lock-735845">SCENE 7 — TNA Report: live AI narrative + lock (7:35–8:45)</a></li><li><a href="#scene-8-tni-programmes-roadmap-845945">SCENE 8 — TNI &amp; Programmes + Roadmap (8:45–9:45)</a></li><li><a href="#scene-9-learning-paths-live-ai-calendar-9451105">SCENE 9 — Learning Paths (live AI) + Calendar (9:45–11:05)</a></li><li><a href="#scene-10-the-other-portals-manager-employee-11051155">SCENE 10 — The other portals: Manager &amp; Employee (11:05–11:55)</a></li><li><a href="#scene-11-governance-trust-11551235">SCENE 11 — Governance &amp; trust (11:55–12:35)</a></li><li><a href="#scene-12-close-12351255">SCENE 12 — Close (12:35–12:55)</a></li><li><a href="#optional-add-ons-if-you-want-a-longer-cut">Optional add-ons (if you want a longer cut)</a></li><li><a href="#the-5-minute-cut">The 5-minute cut</a></li></ol>
+       </nav>
+  <main class="content">
+<p><em>A shot-by-shot recording script for a ~12-minute product walkthrough video. Each scene gives the <strong>screen/action</strong> (what to do on camera) and the <strong>voiceover</strong> (what to say). Timecodes are cumulative targets, not hard cuts.</em></p>
+<blockquote><p>Companion: <strong><a href="./WALKTHROUGH.md"><code>WALKTHROUGH.md</code></a></strong> — the same journey as a written guide, with all the background detail.</p></blockquote>
+<hr>
+<h2 id="before-you-hit-record-pre-flight-checklist">Before you hit record — pre-flight checklist</h2>
+<ul><li class="task"><span class="cbx">☐</span> <strong>Server up:</strong> <code>npm run dev</code>, confirm it's serving on <strong><code>http://localhost:3001</code></strong> (port 3000 may be taken).</li><li class="task"><span class="cbx">☐</span> <strong>Data seeded:</strong> you should see <strong>HSBC Bank</strong>, 291 employees, framework <strong>v1 locked</strong>. If not, run <code>npm run db:provision</code>.</li><li class="task"><span class="cbx">☐</span> <strong>AI key set:</strong> <code>ANTHROPIC_API_KEY</code> in <code>.env.local</code> — the TNA narrative and learning-path scenes call <strong>real Claude</strong> live. (No key = those buttons show <em>"AI key not set"</em> and the live-AI moments won't fire.)</li><li class="task"><span class="cbx">☐</span> <strong>TNA is in Draft</strong> (no narrative yet) — this is deliberate; Scene 8 generates it live. Don't pre-run it.</li><li class="task"><span class="cbx">☐</span> <strong>Browser:</strong> full-screen, ~1440px wide, 100% zoom. Close other tabs. Hide bookmarks bar.</li><li class="task"><span class="cbx">☐</span> <strong>Log out</strong> of any session so you start clean on the login screen.</li><li class="task"><span class="cbx">☐</span> Have all six credentials on a sticky note (below) — you'll sign out/in three times.</li></ul>
+<h3 id="credentials-cheat-sheet-password-for-all-password123">Credentials cheat-sheet — password for all: <code>Password123!</code></h3>
+<div class="table-wrap"><table>
+<thead><tr><th>When you need…</th><th>Sign in as</th></tr></thead>
+<tbody><tr><td>The full admin pipeline (Scenes 2–9, 11)</td><td><code>admin@edstellar.local</code></td></tr><tr><td>To lock the TNA (optional, Scene 8)</td><td><code>hr@edstellar.local</code></td></tr><tr><td>The manager portal (Scene 10)</td><td><code>manager@edstellar.local</code> <em>(Vikram Osborne)</em></td></tr><tr><td>The employee portal (Scene 10)</td><td><code>employee@edstellar.local</code> <em>(James Sharma)</em></td></tr></tbody></table></div>
+<h3 id="recording-tips">Recording tips</h3>
+<ul><li><strong>Move the cursor deliberately</strong> — pause on a control for ~1s before clicking so viewers can follow.</li><li><strong>Let AI moments breathe.</strong> When you click <em>Generate AI narrative</em> (Scene 8) and <em>Generate path</em> (Scene 9), keep talking over the "<em>Working…</em>" / "<em>Sequencing…</em>" spinner — that live wait <em>is</em> the proof it's real.</li><li><strong>Don't fill every second.</strong> Short silences on a data-rich screen are fine.</li><li><strong>Avoid destructive clicks on camera:</strong> don't submit the Setup wizard, don't Cancel a session, don't Deactivate a user. Those trigger real writes/confirms.</li></ul>
+<hr>
+<h2 id="runtime-map-target-1200">Runtime map (target ≈ 12:00)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>#</th><th>Scene</th><th>In</th><th>Out</th></tr></thead>
+<tbody><tr><td>0</td><td>Cold open / title</td><td>0:00</td><td>0:20</td></tr><tr><td>1</td><td>Sign in · the three portals</td><td>0:20</td><td>1:05</td></tr><tr><td>2</td><td>Dashboard — the cycle at a glance</td><td>1:05</td><td>2:00</td></tr><tr><td>3</td><td>Framework — the reference spine</td><td>2:00</td><td>3:25</td></tr><tr><td>4</td><td>Survey — instrument, tracking, analysis</td><td>3:25</td><td>4:45</td></tr><tr><td>5</td><td>Focus Groups — capture → AI synthesis → triangulation</td><td>4:45</td><td>6:05</td></tr><tr><td>6</td><td>Consolidation &amp; Gap Analysis</td><td>6:05</td><td>7:35</td></tr><tr><td>7</td><td>TNA Report — <strong>live AI narrative</strong> + lock</td><td>7:35</td><td>8:45</td></tr><tr><td>8</td><td>TNI &amp; Programmes + Roadmap</td><td>8:45</td><td>9:45</td></tr><tr><td>9</td><td>Learning Paths (<strong>live AI</strong>) + Calendar</td><td>9:45</td><td>11:05</td></tr><tr><td>10</td><td>The other portals — Manager &amp; Employee</td><td>11:05</td><td>11:55</td></tr><tr><td>11</td><td>Governance &amp; trust (RBAC · AI · Activity)</td><td>11:55</td><td>12:35</td></tr><tr><td>12</td><td>Close</td><td>12:35</td><td>12:55</td></tr></tbody></table></div>
+<hr>
+<h2 id="scene-0-cold-open-000020">SCENE 0 — Cold open (0:00–0:20)</h2>
+<p><strong>Screen:</strong> Title card (or a slow zoom on the login screen — the Edstellar mark and the strapline <em>"Single-cycle Training Needs Analysis &amp; Identification"</em>).</p>
+<p><strong>VO:</strong></p>
+<blockquote><p>"Most training plans start with a guess. This one starts with evidence. This is the Edstellar TNA/TNI Engine — it takes an organisation from a raw employee list to a ranked, defensible training plan and a locked delivery calendar, in a single cycle. Let me show you the whole journey, running on real data."</p></blockquote>
+<hr>
+<h2 id="scene-1-sign-in-the-three-portals-020105">SCENE 1 — Sign in · the three portals (0:20–1:05)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>On the login screen, type <code>admin@edstellar.local</code> / <code>Password123!</code>. Click <strong>Sign in</strong>.</li><li>Land on the <strong>Dashboard</strong>. Briefly point the cursor at the <strong>top bar</strong>: the breadcrumb <em>HSBC Bank</em>, the cycle chip <em>… · Framework v1</em>, and your name + <strong>Programme Admin</strong> role.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"Everyone signs into the same system, but what you see depends on your role. There are three portals — an admin portal for the programme team, a manager portal scoped to a team, and an employee portal scoped to just you. That scoping isn't cosmetic — it's enforced in the data layer, so a manager can't reach another team's data even if they tried. I'm signed in as the Programme Admin, so I get the full pipeline. We're looking at a worked cycle for a bank — HSBC — with 291 employees."</p></blockquote>
+<hr>
+<h2 id="scene-2-dashboard-the-cycle-at-a-glance-105200">SCENE 2 — Dashboard: the cycle at a glance (1:05–2:00)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Pan slowly down the <strong>Cycle overview</strong>.</li><li>Point at the <strong>Pipeline</strong> rail — the ten stages, Setup through Calendar.</li><li>Point at the KPI row: <strong>Employees in scope · Skills / competencies · Critical (C1) skills · Average gap</strong>.</li><li>Point at <strong>Top prioritised needs</strong> and <strong>Workforce by department</strong>.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"This is mission control. The pipeline rail across the top shows exactly how far the cycle has progressed — setup, import, framework, survey, analysis, focus groups, and on through to the calendar. The KPIs tell me the population size, how much of the framework is business-critical, and the average gap. And down here, the top prioritised needs and the shape of the workforce by department — Digital Engineering is the biggest at 69 people. One screen, whole cycle. Now let's walk the pipeline itself."</p></blockquote>
+<hr>
+<h2 id="scene-3-framework-the-reference-spine-200325">SCENE 3 — Framework: the reference spine (2:00–3:25)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>Framework</strong>. Note the status chip <strong>Framework v1 · locked</strong>.</li><li>Click the <strong>Rebuild / add</strong> (or <strong>Build</strong>) tab to reveal <strong>"Build the framework with AI"</strong> with the <em>Claude</em> chip and the two textareas. <em>Don't rebuild</em> — just show it.</li><li>Back to the <strong>Skills (42)</strong> tab. Point at the <strong>Reference key</strong> (proficiency + criticality). Click one C1 skill row — e.g. <strong>Kubernetes &amp; Containerisation</strong> — to open the <strong>Required by role</strong> drill. Close it (×).</li><li>Click the <strong>By role (30)</strong> tab, pick any role, show the required-level tiles.</li><li>Click the <strong>Governance</strong> tab. Point at the <strong>Version history</strong> and the <strong>Approve &amp; lock framework</strong> control, and read the note <em>"Only the HR Head can lock the framework."</em></li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"Everything downstream measures against the framework, so we build it first. Claude reads the client's job descriptions and competency framework and turns them into a structured skills dictionary — domains, skills, roles, and the required level for each skill in each role — flagging anything ambiguous for human review. Here that produced 7 domains, 42 skills across 30 roles. Twenty-three of those 42 skills are C1 — business-critical — and that criticality is what lets us later say a gap <em>matters</em>, not just that it exists. Once it's agreed, the HR Head locks and versions it — notice I'm an admin, so I <em>can't</em> lock it. From here on, everyone's measured against the same ruler, and we can prove what that ruler was."</p></blockquote>
+<hr>
+<h2 id="scene-4-survey-instrument-tracking-analysis-325445">SCENE 4 — Survey: instrument, tracking, analysis (3:25–4:45)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>Survey</strong>. On <strong>Configure &amp; deploy</strong>, point at the chip <em>"auto-generated from Framework v1"</em> and the per-role question-count table.</li><li>Use the <strong>Actual survey preview</strong> panel: pick a role, toggle <strong>Respondent view</strong> to show the real questions (skills + competency statements).</li><li>Click <strong>Track completion</strong> — show Self/Manager completion KPIs and <strong>Completion by department</strong>.</li><li>Click <strong>Survey analysis</strong> — scroll the four numbered sections, landing on <strong>"Top flagged gaps"</strong> and the auto-built <strong>"Gaps to probe in focus groups — the FGD agenda"</strong>.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"The survey builds itself from the locked framework — no hand-writing questions, and every role gets exactly the right ones. We collect two views of every person: their own self-assessment and their manager's rating. That's deliberate — two independent views is what makes a <em>perception gap</em> measurable later. This cycle captured over 5,600 ratings. The analysis tab gives us the first read on where the gaps are — and, neatly, it auto-drafts the agenda for the focus groups: here are the gaps worth probing with real people. Which is exactly where we go next."</p></blockquote>
+<hr>
+<h2 id="scene-5-focus-groups-capture-ai-synthesis-triangulation-445605">SCENE 5 — Focus Groups: capture → AI synthesis → triangulation (4:45–6:05)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>Focus Groups</strong>. Note the amber anchor <em>"These groups probe the survey's findings."</em></li><li><strong>Participants &amp; groups</strong> tab: show the KPIs (Groups · Participants · Observations · Themes) and the 6 groups.</li><li><strong>Capture &amp; synthesis</strong> tab: show the <strong>Add an observation</strong> form (Direction / Root cause / Severity / evidence note <em>"no names"</em>) and the <strong>"Extract observations with AI"</strong> and <strong>"Synthesise all observations into themes"</strong> buttons (<em>Claude</em> chip). <em>Don't re-synthesise</em> — it's already done.</li><li><strong>Themes &amp; triangulation</strong> tab: point at the KPI row — <strong>Corroborates · Contradicts (non-training) · Extends (net-new)</strong> — then click the <strong>Contradicts</strong> filter chip to isolate those cards. Open one and show its root cause.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"The survey tells us <em>what</em>; focus groups tell us <em>why</em>. A facilitator runs sessions with a client-selected 10% sample and captures structured observations — no names, just evidence. Claude then clusters those into themes and, crucially, triangulates each one against the survey. Watch this: fourteen observations became twelve themes. Seven <em>corroborate</em> the survey. One <em>extends</em> it — something the survey never even asked about. And four <em>contradict</em> it — and when we open those, the root cause isn't a skill at all. Two are tooling problems, two are broken processes. That distinction is worth real money: you don't fix a broken tool by sending people on a course. Those get routed out of the training plan entirely."</p></blockquote>
+<hr>
+<h2 id="scene-6-consolidation-gap-analysis-605735">SCENE 6 — Consolidation &amp; Gap Analysis (6:05–7:35)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>Consolidation</strong>. Pick an employee; point at a row's <strong>Source trace</strong> pills (<code>self N</code> · <code>mgr N</code> · <code>FGD ×n</code>) and the <strong>Triangulation</strong> column.</li><li>Left nav → <strong>Gap Analysis</strong>. On <strong>Proficiency gap</strong>, show the <strong>Role × skill matrix</strong>. Click a hot cell → the role×item drill (level descriptors + people). Close.</li><li>Click a gap row → the <strong>employees behind the gap</strong> drill (with the FGD triangulation banner if shown). Click a person → their <strong>individual gap profile</strong> with the <strong>Δ perception</strong> column. Close.</li><li>Click the <strong>Perception gap</strong> tab; point at the three buckets — <strong>Aligned · Over-confident · Under-confident</strong>.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"Now we reconcile the two evidence streams into one need set per person — and every need carries its receipts: this came from the self-rating, the manager, and a focus group. Total traceability. Gap Analysis then lets us see the gaps three ways — by skill, by role, and right down to the individual — with a coverage flag so we never over-read thin data. And separately, the perception gap: where do people's self-views diverge from their managers'? The over-confident need calibration; the under-confident might be under-used. Neither of those is a training problem — and the engine knows the difference."</p></blockquote>
+<hr>
+<h2 id="scene-7-tna-report-live-ai-narrative-lock-735845">SCENE 7 — TNA Report: live AI narrative + lock (7:35–8:45)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>TNA Report</strong>. Note the <strong>Draft</strong> chip. Scroll the section headings so viewers see the report shell (Executive overview is empty: <em>"No AI narrative yet."</em>).</li><li>Click <strong>Generate AI narrative</strong>. *<em>Let the "</em>Working…<em>" spinner run</em>* — narrate over it.</li><li>When it lands, scroll the <strong>Executive overview</strong>, <strong>Top findings</strong>, <strong>Top recommendations</strong>, then the <strong>Prioritised needs — ranked training matrix</strong>.</li><li><em>(Optional live sign-off:)</em> sign out, sign in as <code>hr@edstellar.local</code>, return to TNA, click <strong>Approve &amp; lock</strong>, show the <em>"✓ Approved &amp; locked"</em> banner. If you skip this, just point at the button and read the <em>HR-Head-only</em> note.</li></ol>
+<p><strong>VO (start before clicking, continue over the spinner):</strong></p>
+<blockquote><p>"This is the deliverable a sponsor actually reads. The report shell is assembled from everything upstream — but the executive overview is written live by Claude. I'll click Generate now… and while it thinks, note that it can only narrate what the data actually says — it's grounded in the real numbers, not boilerplate. …And there it is: findings and recommendations, drawn straight from the gaps. Below, the ranked training matrix — needs ordered purely by the <em>importance</em> of the gap: how big, how critical, how many people. Kubernetes and Application Security come out on top. Finally, the HR Head approves and locks it — a fixed, dated record of what was decided and why."</p></blockquote>
+<hr>
+<h2 id="scene-8-tni-programmes-roadmap-845945">SCENE 8 — TNI &amp; Programmes + Roadmap (8:45–9:45)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>TNI &amp; Programmes</strong>. On <strong>Programmes (32)</strong>, point at the top cards — <strong>Kubernetes &amp; Containerisation (24 people)</strong>, <strong>Application Security &amp; Secure Coding (26)</strong> — showing the priority band, criticality and headcount pill.</li><li>Click the <strong>Non-training</strong> tab; show a card with its <em>Contradicts</em> tag, root cause, recommended action and <em>→ owner</em> route.</li><li>Left nav → <strong>Roadmap</strong>. Show the <strong>4-quarter grid</strong> with programmes placed by priority. Toggle <strong>Budgeting (optional)</strong> on; drag the <strong>Total training budget</strong> slider to show Pot / Allocated / Remaining update live.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"Individual needs don't buy training — programmes do. So the engine deduplicates hundreds of individual needs into 32 ranked programmes, each sized by headcount and ordered by priority. And remember those contradicted focus-group findings? Here they are — routed to non-training owners, not the training budget. The roadmap then lays the programmes across the year by priority. Turn on budgeting and I can pull the pot up or down and instantly see what fits and what has to defer — all in the client's currency, pounds. This feeds straight into the calendar."</p></blockquote>
+<hr>
+<h2 id="scene-9-learning-paths-live-ai-calendar-9451105">SCENE 9 — Learning Paths (live AI) + Calendar (9:45–11:05)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Left nav → <strong>Learning Paths</strong>. Pick an employee. Click <strong>Generate path</strong>. *<em>Let the "</em>Sequencing…<em>" spinner run</em>* — narrate over it.</li><li>When the timeline renders, point at a <strong>prerequisite</strong> tag, the <strong>L# → L#</strong> badges, the <strong>quarter</strong> pills, and one step's <strong>Accept / Modify / Manual</strong> control (click <strong>Modify</strong> to reveal the inline selects, then <strong>Done</strong> or leave it).</li><li>Left nav → <strong>Training Calendar</strong>. Note the <strong>Locked</strong> chip. Show <strong>Department-wise</strong> — the 12-month <strong>Gantt</strong> with session bars coloured by criticality and the shaded <strong>blackout band</strong> (Jul–Sep).</li><li>Toggle <strong>Month-wise</strong> to show the table (Programme · Cohort · Dates · Delivery · Headcount · Status). Click a session bar → the read-only session drill. Close.</li><li>Point at the header: <strong>Export CSV · iCal · LMS sync</strong> (enabled because it's locked).</li></ol>
+<p><strong>VO (start before clicking, continue over the spinner):</strong></p>
+<blockquote><p>"A ranked list still isn't something a person can <em>follow</em> — it needs sequence and pacing. So Claude sequences each person's needs into a learning path: prerequisites first, spread across quarters, paced to the training days they actually have. …And here's the path. Notice this step is flagged a prerequisite, so it comes first — and every step is Accept, Modify, or Manual. The AI proposes; the human decides. Finally, the training calendar. It's generated from the roadmap, re-flowed around blackout windows — see this shaded band, July to September, where no sessions land — and then locked. Thirty-two sessions, January to November 2027, delivered as classroom, coaching and blended. Because it's locked, it exports straight to CSV, iCal, or an LMS. That's the full cycle — from raw list to booked calendar."</p></blockquote>
+<hr>
+<h2 id="scene-10-the-other-portals-manager-employee-11051155">SCENE 10 — The other portals: Manager &amp; Employee (11:05–11:55)</h2>
+<p><strong>Screen / actions:</strong></p>
+<ol><li>Sign out. Sign in as <code>manager@edstellar.local</code>. Land on <strong>Team overview</strong> — point at Team size / Assessed / Avg gap. Click <strong>Team gaps</strong> (only this team's people appear).</li><li>Sign out. Sign in as <code>employee@edstellar.local</code>. Land on <strong>My assessment</strong>. Click <strong>My skills &amp; gaps</strong>, then <strong>My learning path</strong> — the same path engine, fixed to just this person.</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"Same cycle, three audiences. Signed in as a manager — Vikram — I only ever see my own team; the data layer guarantees it. My reports, their gaps, their plans. And as an employee — James — I see just myself: my self-assessment, my current level versus what my role requires, and my personalised learning path for the year. One source of truth, re-projected safely for whoever's looking."</p></blockquote>
+<hr>
+<h2 id="scene-11-governance-trust-11551235">SCENE 11 — Governance &amp; trust (11:55–12:35)</h2>
+<p><strong>Screen / actions:</strong> <em>(Sign back in as <code>admin@edstellar.local</code>.)</em></p>
+<ol><li>Left nav → <strong>Users &amp; Access</strong> → <strong>Permission matrix</strong>. Pan across the grid (roles × actions, F/A/E/V + scope O/T/D).</li><li>Left nav → <strong>AI &amp; Deployment</strong>. Show the four mode cards (<strong>Standard · Private AI · Air-gapped · No-AI</strong>) and the <strong>Per-step AI use</strong> list with Accept/Modify controls.</li><li>Left nav → <strong>Activity Log</strong>. Scroll the immutable feed (When · Actor · Area · Action).</li></ol>
+<p><strong>VO:</strong></p>
+<blockquote><p>"None of this is trustworthy unless it's governed. Here's the actual permission matrix — every action, every role, with data scope down to own/team/department — the same policy the app enforces, shown not just claimed. Here's the AI control room: run it standard, private, air-gapped, or fully off, and every AI step is human-in-the-loop with a full audit trail. And every meaningful action in the whole cycle is written to an immutable activity log. Evidence in, evidence out — and a record of everything in between."</p></blockquote>
+<hr>
+<h2 id="scene-12-close-12351255">SCENE 12 — Close (12:35–12:55)</h2>
+<p><strong>Screen:</strong> Return to the <strong>Dashboard</strong> (or a title card).</p>
+<p><strong>VO:</strong></p>
+<blockquote><p>"That's the Edstellar TNA/TNI Engine: one governed cycle that turns a workforce and a job architecture into a ranked, defensible training plan, personalised learning paths, and a locked, exportable calendar — with real AI doing the interpretation and humans keeping control at every step. Thanks for watching."</p></blockquote>
+<hr>
+<h2 id="optional-add-ons-if-you-want-a-longer-cut">Optional add-ons (if you want a longer cut)</h2>
+<ul><li><strong>Setup &amp; Import (insert after Scene 2, +1:30):</strong> open <strong>Organisation Setup</strong> to show the template-driven wizard and <strong>Data Import</strong> to show the dry-run preview + Data Context Meter. <strong>Do not submit either</strong> — narrate them as "this is how a new engagement begins" and how bad data is caught before it contaminates the analysis.</li><li><strong>Live focus-group synthesis (extends Scene 5):</strong> if you want to show synthesis actually running, add a fresh observation and click <strong>Synthesise</strong> — but this changes the seeded theme counts, so only do it on a throwaway DB.</li><li><strong>Draft → lock calendar (extends Scene 9):</strong> as HR Head, <strong>Unlock</strong> the calendar, edit a <strong>blackout window</strong>, hit <strong>Re-flow</strong> to watch sessions move around it, then <strong>Approve &amp; lock</strong> again. Powerful, but re-locks the demo state.</li><li><strong>Employee raises a request (extends Scene 10):</strong> in <strong>My assessment</strong>, add a <strong>development request</strong>; then back in admin <strong>TNI → Employee requests</strong>, show it consolidated and matched. (Adds one real row.)</li></ul>
+<h2 id="the-5-minute-cut">The 5-minute cut</h2>
+<p>If you only have five minutes, keep Scenes <strong>0, 2, 3, 5, 7, 9, 12</strong> — that's the spine: dashboard → framework → focus-group triangulation → live TNA narrative → learning path + locked calendar → close. Drop 1, 4, 6, 8, 10, 11.</p>
+  </main>
+</div>
+<footer class="docfoot">Edstellar TNA / TNI Engine — generated from <code>docs/DEMO_VIDEO_SCRIPT.md</code>. Figures reflect the live demo build.</footer>
+</body>
+</html>

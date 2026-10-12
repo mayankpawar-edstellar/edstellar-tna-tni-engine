@@ -68,7 +68,10 @@ export async function computeNonTraining(organisationId: string): Promise<NonTra
 }
 
 export interface TnaReportData {
-  headline: { avgGap: number; materialGaps: number; c1Count: number; totalNeeds: number };
+  headline: { avgGap: number; materialGaps: number; c1Count: number; totalNeeds: number; assessed: number; heldCount: number; netNewCount: number };
+  /** Self-vs-manager distribution (% of paired ratings). A data-quality / self-awareness signal,
+   *  not a training need — it never enters the gap-importance ranking (BRD v2.0 §2.2). */
+  perceptionDist: { over: number; under: number; aligned: number };
   workforce: { byDept: { k: string; n: number }[]; byLevel: { k: string; n: number }[]; total: number };
   ranked: RankedNeed[];
   perception: ReturnType<typeof perceptionRows> extends Promise<infer T> ? T : ReturnType<typeof perceptionRows>;
@@ -87,9 +90,19 @@ export async function computeTnaReport(organisationId: string): Promise<TnaRepor
   const byLevel = tally(employees.map((e) => e.jobLevel));
   const withGap = gaps.filter((g) => g.gap > 0);
   const avgGap = withGap.length ? round1(withGap.reduce((a, g) => a + g.gap, 0) / withGap.length) : 0;
+  const paired = gaps.filter((g) => g.perception != null);
+  const pct = (n: number) => (paired.length ? Math.round((n / paired.length) * 100) : 0);
+  const over = paired.filter((g) => (g.perception ?? 0) > 0).length;
+  const under = paired.filter((g) => (g.perception ?? 0) < 0).length;
 
   return {
-    headline: { avgGap, materialGaps: ranked.filter((r) => r.gap >= 0.8).length, c1Count: ranked.filter((r) => r.criticality === "C1").length, totalNeeds: ranked.length },
+    headline: {
+      avgGap, materialGaps: ranked.filter((r) => r.gap >= 0.8).length, c1Count: ranked.filter((r) => r.criticality === "C1").length, totalNeeds: ranked.length,
+      assessed: new Set(gaps.map((g) => g.employeeId)).size,
+      heldCount: themes.filter((t) => t.surveyRelation === "Contradicts").length,
+      netNewCount: themes.filter((t) => t.surveyRelation === "Extends").length,
+    },
+    perceptionDist: { over: pct(over), under: pct(under), aligned: pct(paired.length - over - under) },
     workforce: { byDept, byLevel, total: employees.length },
     ranked,
     perception: perceptionRows(gaps).slice(0, 8),

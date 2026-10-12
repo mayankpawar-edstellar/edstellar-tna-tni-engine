@@ -8,16 +8,36 @@ import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 import { ROLE_META } from "@/lib/constants";
 
-// Lock + version the framework (BRD §6.3, §11.5): only the HR Head can lock. Open flags must be
-// resolved first. Locking makes the spine read-only and re-opens sign-off only on later edits.
-const schema = z.object({ note: z.string().optional() });
+// Lock / unlock + version the framework (BRD §6.3, §11.5): only the HR Head can lock or unlock.
+// Open flags must be resolved before locking. Locking makes the spine read-only; unlocking
+// re-opens it for editing (the governed exception to the Draft-only authoring rule).
+const schema = z.object({ action: z.enum(["lock", "unlock"]).optional().default("lock"), note: z.string().optional() });
 
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireApiUser();
-    assertCan(user, "framework.lock", "A"); // HR Head only
+    assertCan(user, "framework.lock", "A"); // HR Head only (approver controls the lock state)
     const org = await getActiveOrg();
     if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+
+    const body = schema.safeParse(await req.json().catch(() => ({})));
+    const action = body.success ? body.data.action : "lock";
+    const note = body.success ? body.data.note : undefined;
+
+    // --- Unlock: re-open the locked framework for editing ---
+    if (action === "unlock") {
+      const current = await prisma.frameworkVersion.findFirst({ where: { organisationId: org.id, current: true } });
+      if (!current) return NextResponse.json({ error: "No framework version to unlock." }, { status: 409 });
+      if (current.status !== "locked") return NextResponse.json({ error: "The framework isn't locked." }, { status: 409 });
+      await prisma.frameworkVersion.update({
+        where: { id: current.id },
+        data: { status: "draft", lockedByName: null, lockedAt: null, note: note ?? "Unlocked for editing" },
+      });
+      await prisma.organisation.update({ where: { id: org.id }, data: { frameworkVersion: "draft" } });
+      await logActivity({ actor: user, category: "Framework", action: `Unlocked framework ${current.version} for editing`, entityType: "FrameworkVersion", entityId: current.id });
+      await notify({ event: "framework.unlocked", title: `Framework ${current.version} unlocked for editing`, recipientRoles: ["PROGRAM_ADMIN", "DEPT_HEAD"], body: "The reference spine has been re-opened for editing and must be locked again before the survey." });
+      return NextResponse.json({ ok: true, version: current.version, status: "draft" });
+    }
 
     const open = await prisma.flagQueueItem.count({ where: { organisationId: org.id, status: "open" } });
     if (open > 0) {
@@ -31,9 +51,6 @@ export async function POST(req: Request) {
     const version = await prisma.frameworkVersion.findFirst({ where: { organisationId: org.id, current: true } });
     if (!version) return NextResponse.json({ error: "No framework version to lock." }, { status: 409 });
     if (version.status === "locked") return NextResponse.json({ error: "Framework is already locked." }, { status: 409 });
-
-    const body = schema.safeParse(await req.json().catch(() => ({})));
-    const note = body.success ? body.data.note : undefined;
 
     await prisma.frameworkVersion.update({
       where: { id: version.id },

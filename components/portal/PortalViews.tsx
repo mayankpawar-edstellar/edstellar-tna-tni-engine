@@ -5,6 +5,7 @@ import { employeeScopeWhere } from "@/lib/auth/scope";
 import { computeEmployeeGaps, type EmployeeGap } from "@/lib/analysis/gaps";
 import { PageHeader } from "@/components/PageHeader";
 import { PathsView } from "@/components/paths/PathsView";
+import { IdpView } from "@/components/idp/IdpView";
 import { LEVEL_NAME, levelLabel } from "@/lib/constants";
 
 function heat(gap: number): string {
@@ -12,12 +13,6 @@ function heat(gap: number): string {
   if (gap >= 1.3) return "var(--g-hi)";
   if (gap >= 0.7) return "var(--g-mod)";
   return "var(--g-ok)";
-}
-function interventionFor(itemType: string, gap: number): string {
-  if (itemType === "competency") return "Coaching + on-the-job";
-  if (gap >= 2) return "Formal training";
-  if (gap >= 1) return "On-the-job";
-  return "Mentoring";
 }
 
 async function myGaps(): Promise<{ empId: string | null; name: string; meta: string; gaps: EmployeeGap[] } | null> {
@@ -57,22 +52,9 @@ export async function MeGapsView() {
 }
 
 export async function MePlanView() {
-  const data = await myGaps();
-  if (!data) return noEmployee("My development plan", "Your plan for this cycle.");
-  const needs = data.gaps.filter((g) => g.gap > 0).sort((a, b) => b.gap - a.gap);
-  return (
-    <>
-      <PageHeader title="My development plan" subtitle="Your individual development plan for this cycle, built from your prioritised gaps." />
-      {needs.length === 0 ? <div className="emptybox">No development needs identified yet.</div> : (
-        <div className="card pad0">
-          <table><thead><tr><th>Development area</th><th>Current</th><th>Target</th><th>Intervention</th></tr></thead>
-            <tbody>{needs.map((g, i) => (
-              <tr key={i}><td style={{ fontWeight: 600 }}>{g.name}</td><td><span className="lvlbadge">{levelLabel(g.current)}</span></td><td><span className="lvlbadge">{LEVEL_NAME[g.required]}</span></td><td style={{ color: "var(--muted)" }}>{interventionFor(g.itemType, g.gap)}</td></tr>
-            ))}</tbody></table>
-        </div>
-      )}
-    </>
-  );
+  const user = await requireUser();
+  if (!user.employeeId) return noEmployee("My development plan", "Your plan for this cycle.");
+  return <IdpView fixedEmployeeId={user.employeeId} title="My development plan" />;
 }
 
 export async function MePathView() {
@@ -133,23 +115,11 @@ export async function MgrGapsView() {
 export async function MgrPlansView() {
   const t = await teamGaps();
   if (!t) return <div className="emptybox">No cycle.</div>;
-  const byEmp = new Map<string, { name: string; role: string; needs: number }>();
-  t.gaps.filter((g) => g.gap > 0).forEach((g) => { const e = byEmp.get(g.employeeId) || { name: g.employeeName, role: g.role, needs: 0 }; e.needs++; byEmp.set(g.employeeId, e); });
-  return (
-    <>
-      <PageHeader title="Team plans" subtitle="Development plans for your reports — review and edit." />
-      {byEmp.size === 0 ? <div className="emptybox">No plans yet.</div> : (
-        <div className="card pad0">
-          <table><thead><tr><th>Employee</th><th>Role</th><th>Development areas</th></tr></thead>
-            <tbody>{[...byEmp.values()].map((e, i) => <tr key={i}><td style={{ fontWeight: 600 }}>{e.name}</td><td style={{ color: "var(--muted)" }}>{e.role}</td><td>{e.needs}</td></tr>)}</tbody></table>
-        </div>
-      )}
-    </>
-  );
+  return <IdpView scopeIds={t.ids} title="Team plans" />;
 }
 
-export async function MgrPathsView() {
+export async function MgrPathsView({ emp }: { emp?: string } = {}) {
   const t = await teamGaps();
   if (!t) return <div className="emptybox">No cycle.</div>;
-  return <PathsView scopeIds={t.ids} />;
+  return <PathsView scopeIds={t.ids} initialEmployeeId={emp} />;
 }
