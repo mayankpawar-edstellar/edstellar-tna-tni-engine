@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { Icon } from "@/components/Icon";
 import { parseCSV } from "@/lib/csv";
 import type { SanitiseResult, CanonRow } from "@/lib/sanitise/engine";
+import { isMassDeactivation, MASS_DEACTIVATION_SHARE, type Delta } from "@/lib/hris/delta";
+import { HrisPanel, type HrisSheet } from "./HrisPanel";
 
 export type BatchStatus = "not_started" | "in_progress" | "applied";
 
@@ -35,8 +37,12 @@ const SYNONYMS: Record<string, string> = {
   "team": "team", "consent": "consent", "consent flag": "consent",
 };
 function autoMap(header: string): string {
-  const h = header.trim().toLowerCase();
-  return SYNONYMS[h] || "_skip";
+  // HRIS field names arrive as Employee_ID / manager.userId — normalise separators first.
+  const h = header.toLowerCase().replace(/[_.]+/g, " ").replace(/\s+/g, " ").trim();
+  if (h === "full name" || h === "fullname") return "fullName"; // synthesised from first + last
+  // Nested HRIS keys (org.department, contact.email): fall back to the last path segment.
+  const leaf = header.includes(".") ? header.split(".").pop()!.trim().toLowerCase().replace(/_+/g, " ") : "";
+  return SYNONYMS[h] || (leaf && leaf !== "id" ? SYNONYMS[leaf] : undefined) || "_skip";
 }
 
 const EMP_STEPS = ["Method", "Upload & map", "Dry-run & resolve", "Apply"];
@@ -120,7 +126,7 @@ export function ImportHub(props: {
         <span>{canBuild ? "Both required inputs are in — ready to build the framework." : "Import the employee master and job descriptions to proceed."}</span>
       </div>
       <div style={{ display: "grid", gap: 12 }}>
-        {card("employee", "upload", "Employee master", `${props.employeeCount || "—"} employees · Excel / CSV · tabular`, "Survey population, gaps, plans", empDone ? "applied" : empStatus)}
+        {card("employee", "upload", "Employee master", `${props.employeeCount || "—"} employees · Excel / CSV / HRIS · tabular`, "Survey population, gaps, plans", empDone ? "applied" : empStatus)}
         {card("jd", "file", "Job Descriptions", "Upload one workbook, all roles · Excel", "Framework — skills & competencies", jdStatus)}
         {card("cf", "layers", "Competency framework", cfDone ? "Taxonomy & dictionary · Excel" : "Optional — upload the taxonomy & dictionary if you have one · Excel", "Framework — domains, definitions & criticality", cfStatus, true)}
       </div>
@@ -140,10 +146,15 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
   const [step, setStep] = useState(1);
   const [method, setMethod] = useState<"Excel" | "HRIS sync" | "Manual">("Excel");
   const [parsed, setParsed] = useState<{ headers: string[]; data: string[][] } | null>(null);
-  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [xlMapping, setXlMapping] = useState<Record<string, string>>({});
+  const [hris, setHris] = useState<HrisSheet | null>(null);
+  const [hrisMapping, setHrisMapping] = useState<Record<string, string>>({});
+  const [deactivateMissing, setDeactivateMissing] = useState(true);
+  const [delta, setDelta] = useState<Delta | null>(null);
+  const [confirmMass, setConfirmMass] = useState(false);
   const [manualRows, setManualRows] = useState<CanonRow[]>([]);
   const [dry, setDry] = useState<SanitiseResult | null>(null);
-  const [applied, setApplied] = useState<{ created: number; meter: SanitiseResult["meter"] } | null>(null);
+  const [applied, setApplied] = useState<{ created: number; updated: number; deactivated: number; meter: SanitiseResult["meter"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -157,23 +168,38 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
       setParsed({ headers, data: rows });
       const m: Record<string, string> = {};
       headers.forEach((h) => (m[h] = autoMap(h)));
-      setMapping(m);
+      setXlMapping(m);
     };
     reader.readAsText(f);
   }
 
+  // Excel and HRIS both produce a sheet (headers + rows) that goes through the same mapping step.
+  const isHris = method === "HRIS sync";
+  const sheet = isHris ? hris : parsed;
+  const mapping = isHris ? hrisMapping : xlMapping;
+  const setMapping = isHris ? setHrisMapping : setXlMapping;
+
+  function onHrisPulled(s: HrisSheet) {
+    const m: Record<string, string> = {};
+    s.headers.forEach((h) => (m[h] = s.mapping[h] || autoMap(h)));
+    setHris(s); setHrisMapping(m); setDry(null); setDelta(null); setApplied(null);
+  }
+
   const canonRows = useMemo<CanonRow[]>(() => {
     if (method === "Manual") return manualRows;
-    if (!parsed) return [];
-    return parsed.data.map((row) => {
+    if (!sheet) return [];
+    const consentMapped = Object.values(mapping).includes("consent");
+    return sheet.data.map((row) => {
       const obj: CanonRow = {};
-      parsed.headers.forEach((h, i) => {
+      sheet.headers.forEach((h, i) => {
         const target = mapping[h];
         if (target && target !== "_skip") (obj as Record<string, unknown>)[target] = row[i];
       });
+      // Connector-level consent basis, only when the HRIS itself carries no consent field.
+      if (isHris && hris?.defaultConsent && !consentMapped) obj.consent = "true";
       return obj;
     });
-  }, [method, manualRows, parsed, mapping]);
+  }, [method, manualRows, sheet, mapping, isHris, hris]);
 
   async function runDryRun() {
     setBusy(true); setErr(null);
@@ -181,22 +207,24 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
       const res = await fetch("/api/import/employees/dryrun", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows: canonRows }) });
       const data = await res.json();
       if (!res.ok) { setErr(data.error || "Dry-run failed"); setBusy(false); return; }
-      setDry(data.result); setStep(3);
+      setDry(data.result); setDelta(data.delta ?? null); setConfirmMass(false); setStep(3);
     } catch { setErr("Network error"); }
     setBusy(false);
   }
   async function apply() {
     setBusy(true); setErr(null);
     try {
-      const res = await fetch("/api/import/employees/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows: canonRows }) });
+      const res = await fetch("/api/import/employees/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rows: canonRows, method, deactivateMissing: isHris && deactivateMissing, confirmMassDeactivation: confirmMass, mapping: isHris ? hrisMapping : undefined }) });
       const data = await res.json();
       if (!res.ok) { setErr(data.error || "Apply failed"); setBusy(false); return; }
-      setApplied({ created: data.created, meter: data.meter });
+      setApplied({ created: data.created, updated: data.updated, deactivated: data.deactivated, meter: data.meter });
     } catch { setErr("Network error"); }
     setBusy(false);
   }
 
-  const matched = parsed ? Object.values(mapping).filter((v) => v !== "_skip").length : 0;
+  // Mirrors the server guard in the apply route: risky deactivations need an explicit tick.
+  const needsConfirm = !!(isHris && deactivateMissing && delta && delta.missing > 0 && (isMassDeactivation(delta.missing, delta.activeExisting) || delta.idMismatch));
+  const matched = sheet ? Object.values(mapping).filter((v) => v !== "_skip").length : 0;
   const inp: React.CSSProperties = { fontFamily: "inherit", fontSize: 12.5, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 7, background: "#fff", outline: 0, width: "100%" };
 
   return (
@@ -225,7 +253,7 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
           <h3 style={{ marginBottom: 4 }}>How is the data coming in?</h3>
           <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "0 0 14px" }}>Pick the intake method. Each has a different next step.</p>
           <div className="optgrid">
-            {([["Excel", "upload", "Drag in an .xlsx or .csv; preview and map columns before anything loads."], ["HRIS sync", "layers", "Connect Workday, SAP SuccessFactors or BambooHR (coming soon)."], ["Manual", "clipboard", "Add or correct records by hand, one at a time."]] as const).map(([name, icon, desc]) => (
+            {([["Excel", "upload", "Drag in an .xlsx or .csv; preview and map columns before anything loads."], ["HRIS sync", "layers", "Connect Workday, SAP SuccessFactors, BambooHR or a REST API; delta-sync on each run."], ["Manual", "clipboard", "Add or correct records by hand, one at a time."]] as const).map(([name, icon, desc]) => (
               <div key={name} className={`methodcard ${name === method ? "on" : ""}`} onClick={() => setMethod(name)}><div className="mt"><Icon name={icon} size={16} /> {name}</div><div className="md">{desc}</div></div>
             ))}
           </div>
@@ -243,9 +271,7 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
                 </div>
               )
             )}
-            {method === "HRIS sync" && (
-              <div className="upl"><Icon name="layers" size={16} /><div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13 }}>HRIS connector</div><div style={{ fontSize: 12, color: "var(--muted)" }}>Workday / SAP SuccessFactors / BambooHR — connector wiring is a production-scale item; use Excel or Manual on this build.</div></div><span className="soon">Coming soon</span></div>
-            )}
+            {isHris && <HrisPanel inp={inp} sheet={hris} onPulled={onHrisPulled} onClear={() => { setHris(null); setHrisMapping({}); }} />}
             {method === "Manual" && <ManualEntry rows={manualRows} setRows={setManualRows} inp={inp} />}
           </div>
         </div>
@@ -255,21 +281,22 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
       {step === 2 && (
         method === "Manual" ? (
           <div className="card"><h3>Records are already structured</h3><p style={{ color: "var(--muted)", fontSize: 12.5 }}>{manualRows.length} manual record{manualRows.length !== 1 ? "s" : ""} — continue to the dry-run.</p></div>
-        ) : !parsed ? (
-          <div className="card"><p style={{ color: "var(--muted)" }}>Upload a file in the previous step first.</p></div>
+        ) : !sheet ? (
+          <div className="card"><p style={{ color: "var(--muted)" }}>{isHris ? "Sync from the HRIS in the previous step first." : "Upload a file in the previous step first."}</p></div>
         ) : (
           <>
-            <div className="complete" style={{ marginBottom: 16 }}><span style={{ fontWeight: 700 }}>Column mapping</span><div className="compbar"><i style={{ width: `${Math.round((matched / parsed.headers.length) * 100)}%` }} /></div><span>{matched} of {parsed.headers.length} columns mapped to your setup fields</span></div>
+            <div className="complete" style={{ marginBottom: 16 }}><span style={{ fontWeight: 700 }}>Column mapping</span><div className="compbar"><i style={{ width: `${Math.round((matched / sheet.headers.length) * 100)}%` }} /></div><span>{matched} of {sheet.headers.length} {isHris ? "HRIS fields" : "columns"} mapped to your setup fields</span></div>
             <div className="card">
-              <div className="cardhead"><h3>Map spreadsheet columns to fields</h3><span className="chip">against your setup</span></div>
-              <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 12px" }}>The importer proposes matches; confirm or change any. Unmapped columns are ignored; unmapped required fields block the import.</p>
-              <div className="maprow" style={{ borderBottom: "2px solid var(--line)", paddingBottom: 8 }}><div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>Spreadsheet column</div><div /><div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>Engine field</div><div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textAlign: "center" }}>Status</div></div>
-              {parsed.headers.map((h) => {
+              <div className="cardhead"><h3>{isHris ? `Map ${hris?.provider || "HRIS"} fields to engine fields` : "Map spreadsheet columns to fields"}</h3><span className="chip">against your setup</span></div>
+              <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 12px" }}>The importer proposes matches; confirm or change any. Unmapped {isHris ? "fields" : "columns"} are ignored; unmapped required fields block the import.{isHris ? " The mapping is saved with the connector and reused on every sync." : ""}{isHris && hris?.defaultConsent && !Object.values(mapping).includes("consent") ? " Consent is recorded from the connector's lawful-basis setting." : ""}</p>
+              <div className="maprow" style={{ borderBottom: "2px solid var(--line)", paddingBottom: 8 }}><div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>{isHris ? "HRIS field · sample" : "Spreadsheet column"}</div><div /><div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)" }}>Engine field</div><div style={{ fontSize: 11, fontWeight: 700, color: "var(--muted)", textAlign: "center" }}>Status</div></div>
+              {sheet.headers.map((h, hi) => {
                 const val = mapping[h] || "_skip";
+                const sample = isHris ? sheet.data.find((r) => r[hi])?.[hi] : undefined;
                 const status = val === "_skip" ? "unmapped" : "matched";
                 return (
                   <div className="maprow" key={h}>
-                    <div className="srcname">{h}</div>
+                    <div className="srcname">{h}{sample && <div style={{ fontSize: 11, color: "var(--muted-2)", fontWeight: 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sample}</div>}</div>
                     <div style={{ textAlign: "center", color: "var(--muted-2)" }}>→</div>
                     <select value={val} onChange={(e) => setMapping((m) => ({ ...m, [h]: e.target.value }))}>
                       {TARGETS.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
@@ -294,6 +321,7 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
               <div className="kpi"><div className="lab">Auto-cleaned</div><div className="val">{dry.stats.autoCleaned}<small> rows</small></div><div className="delta up">clean</div></div>
               <div className="kpi"><div className="lab">Need review</div><div className="val">{dry.stats.needReview}<small> of {dry.stats.parsed}</small></div>{dry.stats.needReview > 0 && <div className="delta down">to resolve</div>}</div>
             </div>
+            {delta && <DeltaCard delta={delta} isHris={isHris} deactivate={deactivateMissing} setDeactivate={setDeactivateMissing} confirmMass={confirmMass} setConfirmMass={setConfirmMass} />}
             <MeterCard meter={dry.meter} />
             {dry.issues.length > 0 && (
               <div className="card" style={{ marginBottom: 16 }}>
@@ -325,11 +353,11 @@ function EmployeeImporter({ onClose, onApplied, count }: { onClose: () => void; 
       {step === 4 && (
         <div className="card" style={{ textAlign: "center", padding: "36px 24px" }}>
           <div style={{ width: 52, height: 52, borderRadius: 13, background: applied ? "#e3efe8" : "var(--pine-050)", color: applied ? "var(--g-ok)" : "var(--pine)", display: "grid", placeItems: "center", margin: "0 auto 14px" }}><Icon name={applied ? "clipboard" : "upload"} size={22} /></div>
-          <div className="serif" style={{ fontSize: 22, fontWeight: 600, marginBottom: 6 }}>{applied ? `${applied.created} employees imported` : "Ready to apply"}</div>
+          <div className="serif" style={{ fontSize: 22, fontWeight: 600, marginBottom: 6 }}>{applied ? `${isHris ? "Synced" : "Imported"} — ${applied.created} new, ${applied.updated} updated${applied.deactivated ? `, ${applied.deactivated} deactivated` : ""}` : "Ready to apply"}</div>
           <p style={{ color: "var(--muted)", fontSize: 13, maxWidth: "44ch", margin: "0 auto 8px" }}>{applied ? "Clean rows written, changes audited, and the Data Context Meter updated." : "Applies auto-cleaned rows and resolved items, links reporting managers, writes the audit trail, and feeds the data-readiness meter."}</p>
           {(applied?.meter || dry?.meter) && <div style={{ maxWidth: 340, margin: "14px auto 0" }}><MeterBarInline meter={(applied?.meter || dry!.meter)} /></div>}
           {err && <div className="login-error" style={{ marginTop: 12 }}>{err}</div>}
-          <button className="btn" style={{ marginTop: 18 }} disabled={busy} onClick={() => (applied ? (onApplied(), onClose()) : apply())}>{applied ? "✓ Done — back to sources" : busy ? "Applying…" : "Apply import"}</button>
+          <button className="btn" style={{ marginTop: 18 }} disabled={busy || (!applied && needsConfirm && !confirmMass)} onClick={() => (applied ? (onApplied(), onClose()) : apply())}>{applied ? "✓ Done — back to sources" : busy ? "Applying…" : needsConfirm && !confirmMass ? "Confirm the deactivation above to apply" : "Apply import"}</button>
         </div>
       )}
 
@@ -381,6 +409,54 @@ function ManualEntry({ rows, setRows, inp }: { rows: CanonRow[]; setRows: (r: Ca
               <tr key={i}><td style={{ fontWeight: 600 }}>{(r.employeeCode as string) || "—"}</td><td>{r.fullName as string}</td><td><span className="pill">{(r.department as string) || "—"}</span></td><td>{(r.jobRole as string) || "—"}</td><td>{(r.jobLevel as string) || "—"}</td><td><button className="expandbtn" style={{ color: "var(--g-hi)" }} onClick={() => setRows(rows.filter((_, k) => k !== i))}>Remove</button></td></tr>
             ))}</tbody></table>
         </div>
+      )}
+    </div>
+  );
+}
+
+function DeltaCard({ delta, isHris, deactivate, setDeactivate, confirmMass, setConfirmMass }: { delta: Delta; isHris: boolean; deactivate: boolean; setDeactivate: (v: boolean) => void; confirmMass: boolean; setConfirmMass: (v: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  const mm = delta.idMismatch;
+  const mass = isMassDeactivation(delta.missing, delta.activeExisting);
+  const pct = delta.activeExisting ? Math.round((delta.missing / delta.activeExisting) * 100) : 0;
+  const warn: React.CSSProperties = { border: "1px solid var(--g-hi)", background: "#fdf3f1", borderRadius: 8, padding: "10px 12px", fontSize: 12.5, marginBottom: 10 };
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <div className="cardhead"><h3>Changes against the current employee master</h3><span className="chip">{isHris ? "delta sync" : "re-import"}</span></div>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(4,1fr)", marginBottom: 10 }}>
+        <div className="kpi"><div className="lab">New</div><div className="val">{delta.created}</div></div>
+        <div className="kpi"><div className="lab">Changed</div><div className="val">{delta.updated}</div></div>
+        <div className="kpi"><div className="lab">Unchanged</div><div className="val">{delta.unchanged}</div></div>
+        <div className="kpi"><div className="lab">Not in source</div><div className="val">{delta.missing}</div>{delta.missing > 0 && <div className="delta down">{isHris ? "leavers?" : "kept as-is"}</div>}</div>
+      </div>
+      {mm && (
+        <div style={warn}>
+          <b>Employee IDs may not match.</b> {delta.created} records look new and {delta.missing} existing employees are missing, but {Math.max(mm.emailMatches, mm.looseMatches)} of the &ldquo;new&rdquo; records match people already on file {mm.emailMatches >= mm.looseMatches ? "by work email" : "once prefixes / leading zeros are ignored"}. Applying would create duplicates.
+          {mm.examples.length > 0 && <div style={{ marginTop: 6, color: "var(--muted)" }}>e.g. {mm.examples.map((x) => `${x.incoming} ↔ ${x.existing} (${x.name})`).join(" · ")}</div>}
+          <div style={{ marginTop: 6 }}>Fix the Employee ID mapping or format in the source so IDs match exactly, then re-run the dry-run.</div>
+        </div>
+      )}
+      {isHris && delta.missing > 0 && (
+        <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12.5, cursor: "pointer", marginBottom: 8 }}>
+          <input type="checkbox" checked={deactivate} onChange={(e) => setDeactivate(e.target.checked)} />
+          Deactivate the {delta.missing} employee{delta.missing === 1 ? "" : "s"} no longer active in the HRIS <span style={{ color: "var(--muted-2)" }}>(their ratings and history are kept; they drop out of surveys and analysis)</span>
+        </label>
+      )}
+      {isHris && deactivate && delta.missing > 0 && (mass || mm) && (
+        <label style={{ ...warn, display: "flex", gap: 8, alignItems: "flex-start", cursor: "pointer" }}>
+          <input type="checkbox" checked={confirmMass} onChange={(e) => setConfirmMass(e.target.checked)} style={{ marginTop: 2 }} />
+          <span>
+            {mass ? <><b>{pct}% of active employees</b> ({delta.missing} of {delta.activeExisting}) would be deactivated — more than the {Math.round(MASS_DEACTIVATION_SHARE * 100)}% safety limit. </> : <><b>Deactivation is blocked while IDs look mismatched.</b> </>}
+            This usually means a partial pull (filtered report, missing pagination) or changed Employee IDs, not real leavers. Tick only if you have checked the list and this is intended.
+          </span>
+        </label>
+      )}
+      {(delta.changes.length > 0 || delta.missingSample.length > 0) && <button className="expandbtn" onClick={() => setOpen(!open)}>{open ? "Hide details" : "Show details"}</button>}
+      {open && (
+        <table style={{ marginTop: 8 }}><thead><tr><th>Employee</th><th>Change</th></tr></thead><tbody>
+          {delta.changes.map((c) => <tr key={c.code}><td><b>{c.code}</b> · {c.name}</td><td style={{ fontSize: 12.5, color: "var(--muted)" }}>{c.fields.join(", ")}</td></tr>)}
+          {delta.missingSample.map((c) => <tr key={`m-${c.code}`}><td><b>{c.code}</b> · {c.name}</td><td style={{ fontSize: 12.5, color: "var(--g-hi)" }}>not in source</td></tr>)}
+        </tbody></table>
       )}
     </div>
   );

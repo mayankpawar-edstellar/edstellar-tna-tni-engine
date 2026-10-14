@@ -24,7 +24,7 @@ export async function DashboardView() {
   }
 
   const [empCount, skills, comps, roles, domains, frameworkLocked, survey, themes, programmes, calPlan, tnaReport] = await Promise.all([
-    prisma.employee.count({ where: { organisationId: org.id } }),
+    prisma.employee.count({ where: { organisationId: org.id, active: true } }),
     prisma.skill.count({ where: { organisationId: org.id, retired: false } }),
     prisma.competency.count({ where: { organisationId: org.id, retired: false } }),
     prisma.role.count({ where: { organisationId: org.id } }),
@@ -38,7 +38,7 @@ export async function DashboardView() {
   ]);
   const c1Skills = await prisma.skill.count({ where: { organisationId: org.id, retired: false, criticality: "C1" } });
   const report = await computeTnaReport(org.id);
-  const byDept = await prisma.employee.groupBy({ by: ["department"], where: { organisationId: org.id }, _count: true });
+  const byDept = await prisma.employee.groupBy({ by: ["department"], where: { organisationId: org.id, active: true }, _count: true });
 
   const done = new Set<string>();
   if (org.setupComplete) done.add("setup");

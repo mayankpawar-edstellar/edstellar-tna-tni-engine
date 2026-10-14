@@ -93,6 +93,7 @@ model Organisation {
   customFields   CustomFieldDef[]
   employees      Employee[]
   importBatches  ImportBatch[]
+  hrisConnection HrisConnection?
 }
 
 /// Controlled custom fields the org may add (BRD §7.1). Definitions live in config, not schema
@@ -110,6 +111,25 @@ model CustomFieldDef {
 }
 
 /// One import job per client source (BRD §6.1 intake hub). Drives the "N of 3 ready" gate.
+/// HRIS connector for the employee master (BRD §6.1 "HRIS sync"). One per organisation.
+/// Credentials are AES-256-GCM encrypted at rest (lib/hris/crypto.ts) and never sent to the browser.
+model HrisConnection {
+  id                String   @id @default(cuid())
+  organisationId    String   @unique
+  organisation      Organisation @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  provider          String // workday | successfactors | bamboohr | rest
+  configJson        String // non-secret settings (URLs, tenant, username, data path, consent basis)
+  secretEnc         String? // encrypted JSON of secrets (password / API key / token)
+  fieldMapJson      String? // saved HRIS field → engine field mapping, reused on every sync
+  status            String   @default("configured") // configured | connected | error
+  lastTestAt        DateTime?
+  lastSyncAt        DateTime?
+  lastSyncStatsJson String? // pulled / created / updated / deactivated
+  lastError         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
 model ImportBatch {
   id             String   @id @default(cuid())
   organisationId String

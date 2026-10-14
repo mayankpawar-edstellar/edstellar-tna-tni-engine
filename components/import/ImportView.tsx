@@ -24,7 +24,7 @@ export async function ImportView() {
   }
 
   const batches = await prisma.importBatch.findMany({ where: { organisationId: org.id } });
-  const empCount = await prisma.employee.count({ where: { organisationId: org.id } });
+  const empCount = await prisma.employee.count({ where: { organisationId: org.id, active: true } });
   const skillCount = await prisma.skill.count({ where: { organisationId: org.id, retired: false } });
   const statusOf = (source: string): BatchStatus =>
     (batches.find((b) => b.source === source)?.status as BatchStatus) || "not_started";

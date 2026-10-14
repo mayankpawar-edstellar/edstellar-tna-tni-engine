@@ -5,6 +5,7 @@ import { getCurrentUser, type SessionUser } from "@/lib/auth/session";
 import { ForbiddenError } from "@/lib/auth/scope";
 import { AiNotConfiguredError } from "@/lib/ai/provider";
 import { AiStepManualError } from "@/lib/ai/governance";
+import { HrisError } from "@/lib/hris/connectors";
 
 export class UnauthorizedError extends Error {
   status = 401;
@@ -29,6 +30,7 @@ export async function handle(fn: () => Promise<Response>): Promise<Response> {
     if (err instanceof UnauthorizedError) return NextResponse.json({ error: err.message }, { status: 401 });
     if (err instanceof ForbiddenError) return NextResponse.json({ error: err.message }, { status: 403 });
     if (err instanceof AiNotConfiguredError) return NextResponse.json({ error: err.message }, { status: 503 });
+    if (err instanceof HrisError) return NextResponse.json({ error: err.message }, { status: err.status });
     if (err instanceof AiStepManualError) return NextResponse.json({ error: err.message, manual: true }, { status: 409 });
     console.error("[api] unhandled error", err);
     const message = err instanceof Error ? err.message : "Server error";
