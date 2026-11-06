@@ -10,6 +10,8 @@ export interface AccessData {
   canSeeUsers: boolean;
   meId: string;
   roles: { id: string; label: string; scope: string; portal: string }[];
+  /** Roles the signed-in user may grant (Super Admin is never assignable; Admin only by the Super Admin). */
+  assignable: string[];
   roleViews: { id: string; label: string; users: number; scopeText: string; appears: string; groups: { level: string; items: { label: string; code: string; scope: string | null }[] }[] }[];
   matrix: { action: string; label: string; cells: { role: string; def: string; eff: string; locked: string | null; pending: { code: string; by: string } | null }[] }[];
   users: { id: string; name: string; email: string; role: string; status: Status; previousRole: string | null; employeeId: string | null; employeeName: string | null; lastLoginAt: string | null; inviteExpires: string | null }[];
@@ -124,8 +126,8 @@ function UsersTab({ data, onAct }: { data: AccessData; onAct: (b: Record<string,
                 <tr key={u.id}>
                   <td style={{ fontWeight: 600 }}>{u.name}{self && <span style={{ fontSize: 11, color: "var(--muted-2)", fontWeight: 500 }}> (you)</span>}</td>
                   <td style={{ fontSize: 12, color: "var(--muted)" }}>{u.email}</td>
-                  <td>{editable ? (
-                    <select style={sel} value={u.role} onChange={(e) => onAct({ action: "assignRole", userId: u.id, role: e.target.value })}>{data.roles.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+                  <td>{editable && data.assignable.includes(u.role) ? (
+                    <select style={sel} value={u.role} onChange={(e) => onAct({ action: "assignRole", userId: u.id, role: e.target.value })}>{data.roles.filter((x) => data.assignable.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
                   ) : <span className="pill">{r?.label ?? u.role}</span>}</td>
                   <td style={{ fontSize: 12, color: "var(--muted)" }}>{r ? SCOPE_SHORT[r.scope] ?? r.scope : "—"}</td>
                   <td>{data.canManage && u.status !== "Deactivated" ? (

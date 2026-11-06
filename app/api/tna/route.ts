@@ -11,6 +11,7 @@ import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 import { ROLE_META } from "@/lib/constants";
 import { MANDATORY_SECTIONS, REPORT_SECTIONS, parseExcluded } from "@/components/tna/sections";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 // TNA Report actions (BRD v2.1 §8.1): generate AI narrative, save one narrative block in place,
 // choose sections to include, approve & lock (HR Head), unlock & revise (HR Head, with a reason).
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
     }
 
     // Approve & lock / Unlock & revise — HR Head only (decision 7).
-    if (user.role !== "HR_HEAD") throw new ForbiddenError(body.action === "lock" ? "Only the HR Head can approve & lock the report." : "Only the HR Head can unlock the report.");
+    if (!isHrAuthority(user.role)) throw new ForbiddenError(body.action === "lock" ? "Only the HR Head can approve & lock the report." : "Only the HR Head can unlock the report.");
 
     if (body.action === "lock") {
       if (locked) return NextResponse.json({ error: "Report is already locked." }, { status: 409 });

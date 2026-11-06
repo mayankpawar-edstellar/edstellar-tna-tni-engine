@@ -8,6 +8,7 @@ import { getSignInSettings, DEFAULT_SIGNIN } from "@/lib/auth/signin";
 import { DEFAULT_SETTINGS } from "@/lib/rules";
 import { PageHeader } from "@/components/PageHeader";
 import { AccessClient, type AccessData } from "@/components/access/AccessClient";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 const PORTAL_LABEL: Record<string, string> = { admin: "Admin portal", department: "Department Head portal", manager: "Manager portal", employee: "Employee portal" };
 
@@ -16,7 +17,7 @@ export async function AccessView() {
   const org = await getActiveOrg();
 
   const [users, employees, overrides, settings, signIn] = await Promise.all([
-    prisma.user.findMany({ orderBy: { createdAt: "asc" }, include: { employee: { select: { fullName: true } } } }),
+    prisma.user.findMany({ where: { isPlatformStaff: false }, orderBy: { createdAt: "asc" }, include: { employee: { select: { fullName: true } } } }),
     org ? prisma.employee.findMany({ where: { organisationId: org.id, active: true }, select: { id: true, fullName: true, department: true }, orderBy: { fullName: "asc" } }) : Promise.resolve([]),
     org ? prisma.permissionOverride.findMany({ where: { organisationId: org.id, status: { in: ["active", "pending"] } } }) : Promise.resolve([]),
     org ? getOrgSettings(org.id) : Promise.resolve(DEFAULT_SETTINGS),
@@ -38,13 +39,14 @@ export async function AccessView() {
   });
 
   const canManage = can(user.role, "users.manage", "F");
-  const isHr = user.role === "HR_HEAD";
+  const isHr = isHrAuthority(user.role);
   const data: AccessData = {
     canManage,
     isHr,
     canSeeUsers: canManage || isHr,
     meId: user.id,
     roles: ROLE_LIST.map((r) => ({ id: r, label: ROLE_META[r].label, scope: ROLE_META[r].scope, portal: ROLE_META[r].portal })),
+    assignable: ROLE_LIST.filter((r) => r !== "SUPER_ADMIN" && (r !== "ADMIN" || user.role === "SUPER_ADMIN" || !!user.isPlatformStaff)),
     roleViews,
     matrix: (ACTIONS as readonly Action[]).map((a) => ({
       action: a, label: ACTION_LABELS[a],

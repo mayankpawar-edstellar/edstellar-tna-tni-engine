@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 import { getAiGovernance, saveAiGovernance, setPendingMode, surveyDeployed } from "@/lib/ai/governance";
 import { AI_CONTROLS, AI_MODES, AI_STEPS, AI_STEP_META, CONTROL_LABEL } from "@/lib/ai/steps";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 // AI governance (BRD §10.4, v2.1).
 //  • Programme Admin (ai.configure F): set the deployment mode, or one step's default action / AI off.
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
 
     // --- HR Head decision on a pending mode change ---
     if (d.decision) {
-      if (user.role !== "HR_HEAD") throw new ForbiddenError("Only the HR Head approves an AI mode change after the survey is deployed.");
+      if (!isHrAuthority(user.role)) throw new ForbiddenError("Only the HR Head approves an AI mode change after the survey is deployed.");
       if (!gov.pending) return NextResponse.json({ error: "There is no pending AI mode change." }, { status: 409 });
       const { mode: requested, by } = gov.pending;
       if (d.decision === "approve") {

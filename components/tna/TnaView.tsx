@@ -6,6 +6,7 @@ import { stepControl } from "@/lib/ai/governance";
 import { computeReportModel } from "@/lib/analysis/report";
 import { PageHeader } from "@/components/PageHeader";
 import { TnaClient, type TnaClientData } from "@/components/tna/TnaClient";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 export async function TnaView() {
   const user = await requireUser();
@@ -26,7 +27,7 @@ export async function TnaView() {
     aiManual: control === "Manual",
     canGenerate: can(user.role, "tna.run", "F"),
     canEdit: can(user.role, "tna.run", "E"),
-    isHrHead: user.role === "HR_HEAD",
+    isHrHead: isHrAuthority(user.role),
   };
   return <TnaClient data={client} />;
 }

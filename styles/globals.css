@@ -714,3 +714,33 @@ thead th{background:var(--line-2);}
 .sel select,.setuprow input,.setuprow select,.setuprow textarea,.maprow select{border-radius:10px;}
 .sel select:focus,.setuprow input:focus,.setuprow select:focus,.setuprow textarea:focus{border-color:var(--pine-600); box-shadow:0 0 0 3px var(--pine-050);}
 .tabs button.on{color:var(--pine); border-bottom-color:var(--brass);}
+
+/* --- Onboarding / profile / Edstellar portal (multi-tenant onboarding) --- */
+.login-field select,.login-field textarea{font-family:inherit;font-size:14px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);outline:0;width:100%;}
+.login-field select:focus,.login-field textarea:focus{border-color:var(--pine);background:#fff;}
+.login-field input{width:100%;box-sizing:border-box;}
+.login-field .req{color:var(--g-hi);margin-left:2px;}
+.login-field .hint{font-size:11.5px;font-weight:400;color:var(--muted-2);}
+.ob-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.ob-grid .span2{grid-column:1 / -1;}
+@media (max-width:640px){.ob-grid{grid-template-columns:1fr;}.login-card{padding:26px 18px 20px;}}
+.ob-sec{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:10px 0 2px;padding-top:12px;border-top:1px solid var(--line);}
+.ob-sec:first-child{border-top:0;padding-top:0;margin-top:0;}
+.ob-ind{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.ob-ind button{font-family:inherit;text-align:left;font-size:12.5px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);cursor:pointer;}
+.ob-ind button.on{border-color:var(--pine);background:#fff;box-shadow:0 0 0 2px var(--pine) inset;font-weight:600;}
+.ob-check{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink);}
+.ob-check input{margin-top:2px;}
+.ob-ok{font-size:13.5px;line-height:1.55;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px 18px;}
+.edst-wrap{min-height:100vh;background:var(--bg,#f6f4ef);}
+.edst-top{display:flex;align-items:center;gap:12px;padding:14px 24px;background:var(--pine);color:#fff;}
+.edst-top .mark{width:32px;height:32px;border-radius:9px;background:var(--brass);display:grid;place-items:center;font-weight:600;font-size:18px;}
+.edst-top .sp{flex:1;}
+.edst-top a,.edst-top button{color:#fff;}
+.edst-main{max-width:1180px;margin:0 auto;padding:24px 16px 48px;}
+.edst-table{width:100%;border-collapse:collapse;font-size:13px;}
+.edst-table th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--line);}
+.edst-table td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top;}
+.edst-scroll{overflow-x:auto;}
+.staffbar{display:flex;align-items:center;gap:10px;padding:7px 16px;background:var(--brass-050,#fbf4e6);border-bottom:1px solid var(--brass-200,#ecd9b0);font-size:12.5px;color:var(--brass-700,#7a5a17);}
+.staffbar button{font-family:inherit;font-size:12px;padding:4px 10px;border-radius:7px;border:1px solid var(--brass-200,#ecd9b0);background:#fff;cursor:pointer;color:inherit;}

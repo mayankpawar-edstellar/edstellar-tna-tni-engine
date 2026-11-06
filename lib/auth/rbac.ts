@@ -114,27 +114,48 @@ function parseCode(code: string): Perm {
 // lib/auth/overrides.ts (server-only) loads from the database on first use per process, refreshes
 // after every override change, and re-checks on a short TTL (so multi-process deploys converge).
 // The cache sits on globalThis so every route/RSC bundle in the process sees the same map.
-const overrideStore = globalThis as unknown as { __permOverrides?: Map<string, string>; __permOverridesAt?: number };
+// Multi-tenant: one cache per organisation, keyed by the tenant id the server registers through
+// `__tenantKeySync` (lib/db/prisma.ts). Client bundles have no hook and see the §11.3 defaults.
+const overrideStore = globalThis as unknown as {
+  __permOverridesByTenant?: Map<string, { m: Map<string, string>; at: number }>;
+  __tenantKeySync?: () => string | undefined;
+};
+function tenantKey(): string {
+  try { return overrideStore.__tenantKeySync?.() ?? "_"; } catch { return "_"; }
+}
+function tenantOverrides(key = tenantKey()) {
+  return (overrideStore.__permOverridesByTenant ??= new Map()).get(key);
+}
 
-/** Replace the active-override cache (called by the server-side loader). Key: `${action}|${role}`. */
-export function setPermissionOverrides(rows: { action: string; role: string; code: string }[]) {
+/** Replace the active-override cache for the current tenant (called by the server-side loader). Key: `${action}|${role}`. */
+export function setPermissionOverrides(rows: { action: string; role: string; code: string }[], key = tenantKey()) {
   const m = new Map<string, string>();
   for (const r of rows) {
     if (!(ACTIONS as readonly string[]).includes(r.action) || !COLS.includes(r.role as Role)) continue;
     if (isLockedCell(r.action as Action, r.role as Role)) continue; // separation-of-duty cells never change
     m.set(`${r.action}|${r.role}`, r.code);
   }
-  overrideStore.__permOverrides = m;
-  overrideStore.__permOverridesAt = Date.now();
+  (overrideStore.__permOverridesByTenant ??= new Map()).set(key, { m, at: Date.now() });
 }
 
-/** When the cache was last loaded (ms epoch) — 0 if never. */
-export function permissionOverridesLoadedAt(): number {
-  return overrideStore.__permOverridesAt ?? 0;
+/** When the current tenant's cache was last loaded (ms epoch) — 0 if never. */
+export function permissionOverridesLoadedAt(key = tenantKey()): number {
+  return tenantOverrides(key)?.at ?? 0;
+}
+
+/** Organisation super admin / admin: full access to every action, no approval separation. */
+export const FULL_ACCESS_ROLES: readonly Role[] = ["SUPER_ADMIN", "ADMIN"];
+export function isFullAccess(role: Role): boolean {
+  return FULL_ACCESS_ROLES.includes(role);
+}
+/** HR-Head-only approvals/locks: the HR Head, or an organisation super admin / admin. */
+export function isHrAuthority(role: Role): boolean {
+  return role === "HR_HEAD" || isFullAccess(role);
 }
 
 /** The §11.3 DEFAULT code for a role+action (ignores overrides). */
 export function permissionCode(role: Role, action: Action): string {
+  if (isFullAccess(role)) return MATRIX[action] ? "F" : "-";
   const idx = COLS.indexOf(role);
   const row = MATRIX[action];
   return row && idx >= 0 ? row[idx] : "-";
@@ -142,11 +163,13 @@ export function permissionCode(role: Role, action: Action): string {
 
 /** The EFFECTIVE code for a role+action: an active override where one exists, else the §11.3 default. */
 export function effectiveCode(role: Role, action: Action): string {
-  return overrideStore.__permOverrides?.get(`${action}|${role}`) ?? permissionCode(role, action);
+  if (isFullAccess(role)) return permissionCode(role, action);
+  return tenantOverrides()?.m.get(`${action}|${role}`) ?? permissionCode(role, action);
 }
 
 /** The permission cell for a role+action (level + record scope), honouring active overrides. */
 export function permission(role: Role, action: Action): Perm {
+  if (isFullAccess(role)) return MATRIX[action] ? { level: "F", scope: null } : { level: null, scope: null };
   if (!MATRIX[action] || COLS.indexOf(role) < 0) return { level: null, scope: null };
   return parseCode(effectiveCode(role, action));
 }
@@ -197,6 +220,7 @@ const LOCKED_ROWS: Partial<Record<Action, string>> = {
 
 /** Why a cell is locked (separation of duties), or null when it may be edited. */
 export function lockedReason(action: Action, role: Role): string | null {
+  if (isFullAccess(role)) return "Super Admin and Admin always hold full access";
   if (LOCKED_ROWS[action]) return LOCKED_ROWS[action]!;
   // Any default approve cell (roadmap / budget / TNA run / TNI / framework edit approvals) is an
   // approval in a prepare-and-approve pair, so it cannot be tightened away or re-assigned.
@@ -208,7 +232,7 @@ export function isLockedCell(action: Action, role: Role): boolean {
 }
 
 /** Scope suffix a widened cell takes when its default is "-" (the role's natural record scope). */
-const ROLE_SUFFIX: Record<Role, PermScope> = { PROGRAM_ADMIN: null, HR_HEAD: null, DEPT_HEAD: "D", MANAGER: "T", EMPLOYEE: "O", FACILITATOR: null };
+const ROLE_SUFFIX: Record<Role, PermScope> = { SUPER_ADMIN: null, ADMIN: null, PROGRAM_ADMIN: null, HR_HEAD: null, DEPT_HEAD: "D", MANAGER: "T", EMPLOYEE: "O", FACILITATOR: null };
 
 /** Rank of a code's level (0 = no access). */
 export function codeRank(code: string): number {

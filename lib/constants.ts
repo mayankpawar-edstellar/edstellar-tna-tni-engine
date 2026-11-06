@@ -1,10 +1,12 @@
 // Shared constants — roles, portals, currencies, criticality, proficiency scale, nav.
 // SQLite has no enums, so these string unions are the single source of truth, validated
 // with zod at API boundaries.
-import { can, type Action } from "@/lib/auth/rbac";
+import { can, isFullAccess, type Action } from "@/lib/auth/rbac";
 
 // --- Roles (BRD §3 / §11.1) ---
 export const ROLE_LIST = [
+  "SUPER_ADMIN",
+  "ADMIN",
   "PROGRAM_ADMIN",
   "HR_HEAD",
   "DEPT_HEAD",
@@ -18,6 +20,9 @@ export type Portal = "admin" | "department" | "manager" | "employee";
 export type ScopeKind = "org" | "department" | "team" | "own" | "sessions";
 
 export const ROLE_META: Record<Role, { label: string; portal: Portal; scope: ScopeKind; short: string }> = {
+  // Organisation owners (onboarding): full access to every module, no HR-only approval gates.
+  SUPER_ADMIN: { label: "Super Admin", portal: "admin", scope: "org", short: "Super Admin" },
+  ADMIN: { label: "Admin", portal: "admin", scope: "org", short: "Admin" },
   PROGRAM_ADMIN: { label: "Programme Admin", portal: "admin", scope: "org", short: "Admin" },
   HR_HEAD: { label: "HR Head", portal: "admin", scope: "org", short: "HR Head" },
   // Department Head is a first-class login (BRD §3, v1.9): department-wide, manager-style
@@ -97,6 +102,7 @@ export type NavGroup = { grp: string; items: NavItem[] };
 // (navForRole); the Facilitator effectively sees Focus Groups only.
 export const ADMIN_NAV: NavGroup[] = [
   { grp: "Overview", items: [
+    { id: "getting_started", label: "Getting started", icon: "check" },
     { id: "dashboard", label: "Dashboard", icon: "dashboard" },
     { id: "analytics", label: "Analytics", icon: "target" },
   ]},
@@ -208,7 +214,10 @@ export function navForRole(role: Role): NavGroup[] {
   const nav = navForPortal(portal);
   if (portal !== "admin") return nav;
   return nav
-    .map((g) => ({ ...g, items: g.items.filter((i) => { const a = ADMIN_NAV_PERM[i.id]; return !a || can(role, a, "V"); }) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => {
+      if (i.id === "getting_started") return isFullAccess(role); // organisation owners only
+      const a = ADMIN_NAV_PERM[i.id]; return !a || can(role, a, "V");
+    }) }))
     .filter((g) => g.items.length > 0);
 }
 

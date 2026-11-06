@@ -9,6 +9,7 @@ import { notify } from "@/lib/notify";
 import { ROLE_META } from "@/lib/constants";
 import { QUARTER_KEYS, computeRoadmap, loadRoadmapPlan, parseConstraints, validateConstraints, roadmapVersionLabel } from "@/lib/analysis/roadmap";
 import { generateDraftCalendar } from "@/lib/analysis/calendar";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 // Roadmap lifecycle (BRD v2.1 §6.11): Draft → Constrained → Approved & locked.
 //  move / reset        — adjust quarters (Programme Admin / HR Head) while not locked
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
 
     const { plan, status, constraints, defaults, sentFromTni } = await loadRoadmapPlan(org.id);
     const locked = status === "locked";
-    const hrOnly = (what: string) => { if (user.role !== "HR_HEAD") throw new ForbiddenError(`Only the HR Head may ${what} the roadmap.`); };
+    const hrOnly = (what: string) => { if (!isHrAuthority(user.role)) throw new ForbiddenError(`Only the HR Head may ${what} the roadmap.`); };
 
     switch (body.action) {
       case "reset": {

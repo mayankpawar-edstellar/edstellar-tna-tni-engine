@@ -24,10 +24,10 @@ services:
       npm install --include=dev &&
       npx prisma generate &&
       npm run build
-    # Runtime: apply migrations, seed the HSBC dataset on a fresh DB (idempotent), then serve.
+    # Runtime: migrate the platform registry + every organisation schema (idempotent), ensure the
+    # Edstellar staff login exists, then serve.
     startCommand: >-
-      npx prisma migrate deploy &&
-      npx tsx prisma/provision.ts &&
+      npx tsx prisma/migrate-all.ts &&
       npm run start
     healthCheckPath: /login
     envVars:
@@ -43,3 +43,22 @@ services:
         value: claude-opus-5
       - key: NODE_ENV
         value: production
+      # Multi-tenant onboarding
+      - key: APP_URL
+        value: https://edstellar-tna-tni-engine.onrender.com   # base URL used in emailed links
+      - key: EDSTELLAR_ADMIN_EMAIL
+        value: mayank.pawar@edstellar.com
+      - key: EDSTELLAR_ADMIN_PASSWORD
+        sync: false                  # initial Edstellar portal password (used only if none is set yet)
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false                  # e.g. "Edstellar TNA <no-reply@edstellar.com>"
+      - key: TENANT_POOL_SIZE
+        value: "3"                   # DB connections per organisation (free Postgres has a small cap)

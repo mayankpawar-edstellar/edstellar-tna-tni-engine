@@ -11,6 +11,8 @@ export interface ModuleMeta {
 
 export const MODULE_META: Record<string, ModuleMeta> = {
   // --- Admin: Overview ---
+  getting_started: { title: "Getting started", icon: "check",
+    subtitle: "Add admins, job titles, employees and competencies to set the organisation up for its cycle." },
   dashboard: { title: "Cycle overview", icon: "dashboard",
     subtitle: "The framework, the workforce it applies to, and the highlights of this cycle." },
   analytics: { title: "Analytics", icon: "target",

@@ -2,7 +2,7 @@
 // queue is introduced only when production scale requires it"). Each job is tracked in the Job
 // table so the UI can poll progress. Work runs async after the HTTP response returns.
 import "server-only";
-import { prisma } from "@/lib/db/prisma";
+import { prisma, inCurrentTenant } from "@/lib/db/prisma";
 
 export interface JobContext {
   jobId: string;
@@ -26,8 +26,10 @@ export async function startJob<T>(
     },
   });
 
-  // Fire-and-forget; do not await so the caller can return the job id.
-  void runJob(job.id, worker);
+  // Fire-and-forget; do not await so the caller can return the job id. The job keeps the
+  // organisation (tenant) of the request that started it.
+  const run = await inCurrentTenant(() => runJob(job.id, worker));
+  void run();
   return job.id;
 }
 

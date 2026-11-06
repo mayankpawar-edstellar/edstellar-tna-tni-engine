@@ -7,6 +7,7 @@ import { getActiveOrg } from "@/lib/org";
 import { sanitise, type CanonRow, type CleanRow } from "@/lib/sanitise/engine";
 import { loadImportContext, fillFromExisting } from "@/lib/sanitise/context";
 import { logActivity } from "@/lib/activity";
+import { inviteEmployeesWithoutLogin } from "@/lib/auth/invites";
 import { isWritable, computeDelta, isMassDeactivation, MASS_DEACTIVATION_SHARE } from "@/lib/hris/delta";
 
 // Apply (BRD v2.1 §6.1): writes the staged rows as the cycle's employee master.
@@ -73,6 +74,9 @@ export async function POST(req: Request) {
 
     // Removals: an Excel re-import replaces the master; HRIS only when asked; Manual never.
     const keep = new Set(result.cleaned.map((r) => r.employeeCode).filter((c): c is string => !!c));
+    // The Super Admin's / Admins' own records (created from their profile) are never removed by a re-import.
+    const owners = await prisma.user.findMany({ where: { role: { in: ["SUPER_ADMIN", "ADMIN"] }, employeeId: { not: null } }, select: { employee: { select: { employeeCode: true } } } });
+    owners.forEach((o) => { if (o.employee) keep.add(o.employee.employeeCode); });
     const leaving = existing.filter((e) => e.active && !keep.has(e.employeeCode)).length;
     const willDeactivate = leaving > 0 && (method === "Excel" || (method === "HRIS sync" && deactivateMissing));
     if (willDeactivate && !parsed.data.confirmMassDeactivation) {
@@ -185,6 +189,12 @@ export async function POST(req: Request) {
       after: { method, created, updated, deactivated, flagged: stats.flagged, excludedFromAssessment: stats.excluded, rejected: result.stats.rejected, meter: `${result.meter.score}% · ${result.meter.band}` },
     });
 
-    return NextResponse.json({ ok: true, created, updated, deactivated, written: toWrite.length, meter: result.meter, stats: result.stats, activeCount, declaredHeadcount: org.declaredHeadcount });
+    // Every employee now on the master with a work email and no login is invited by email.
+    const invited = await inviteEmployeesWithoutLogin(org.id);
+    if (invited) {
+      await logActivity({ actor: user, category: "Access", action: `Sent sign-in invitations to ${invited} employee${invited === 1 ? "" : "s"} added by the import`, entityType: "User" });
+    }
+
+    return NextResponse.json({ ok: true, created, updated, deactivated, invited, written: toWrite.length, meter: result.meter, stats: result.stats, activeCount, declaredHeadcount: org.declaredHeadcount });
   });
 }

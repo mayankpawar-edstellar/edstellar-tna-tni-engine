@@ -17,6 +17,7 @@
     "db:seed:calibration": "tsx prisma/seed-calibration-hsbc.ts",
     "db:derive": "tsx prisma/derive-artifacts.ts",
     "db:provision": "tsx prisma/provision.ts",
+    "db:migrate-all": "tsx prisma/migrate-all.ts",
     "db:reset-empty": "tsx prisma/reset-empty.ts",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
@@ -31,6 +32,7 @@
     "bcryptjs": "^3.0.2",
     "iron-session": "^8.0.4",
     "next": "^15.5.4",
+    "nodemailer": "^6.10.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "zod": "^4.1.11"
@@ -38,6 +40,7 @@
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^22.18.6",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.1.13",
     "@types/react-dom": "^19.1.9",
     "prisma": "^6.16.2",

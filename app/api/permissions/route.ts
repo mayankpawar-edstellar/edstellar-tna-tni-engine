@@ -9,6 +9,7 @@ import { loadPermissionOverrides } from "@/lib/auth/overrides";
 import { isRole, ROLE_LIST, ROLE_META, type Role } from "@/lib/constants";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 // Permission screen (BRD §11.6, v2.1). The §11.3 matrix with the same codes.
 //  - Programme Admin may TIGHTEN a cell: applies immediately.
@@ -17,7 +18,7 @@ import { notify } from "@/lib/notify";
 //  - Every cell change is audited (row, role, from → to); enforcement reloads the rbac cache.
 
 function viewer(role: Role) {
-  return role === "PROGRAM_ADMIN" || role === "HR_HEAD";
+  return role === "PROGRAM_ADMIN" || isHrAuthority(role);
 }
 
 export async function GET() {
@@ -66,7 +67,7 @@ export async function POST(req: Request) {
 
     if (op === "approve" || op === "reject") {
       // HR Head decides widening requests (separation: the requester cannot approve their own widening).
-      if (user.role !== "HR_HEAD") throw new ForbiddenError("Only the HR Head can approve or reject a widening request.");
+      if (!isHrAuthority(user.role)) throw new ForbiddenError("Only the HR Head can approve or reject a widening request.");
       if (!existing || existing.status !== "pending") return NextResponse.json({ error: "No pending request for this cell." }, { status: 400 });
       if (op === "approve") {
         await prisma.permissionOverride.update({ where, data: { status: "active", approvedByName: user.name } });

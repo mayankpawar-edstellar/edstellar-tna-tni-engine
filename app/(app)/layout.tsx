@@ -6,6 +6,7 @@ import { Topbar } from "@/components/Topbar";
 import { GuidePanel, StepBar } from "@/components/GuidePanel";
 import type { GuideStage } from "@/lib/guide";
 import { getReadiness, pipelineStages, viewGate } from "@/lib/readiness";
+import { StaffBar } from "@/components/edstellar/StaffBar";
 
 // Authenticated app shell — guided workspace: icon rail + topbar/step bar/content + guide panel.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -51,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       />
       <div className="main">
         <Topbar user={{ name: user.name, role: user.role, roleLabel: ROLE_META[user.role].label }} org={orgInfo} nav={nav} />
+        {user.isPlatformStaff && <StaffBar orgName={orgInfo?.name ?? "this organisation"} />}
         <div className="scroll" id="scroll">
           <StepBar stages={guide} cycle={orgInfo?.cycle ?? null} />
           {children}

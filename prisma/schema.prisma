@@ -38,6 +38,14 @@ model User {
   employeeId    String?   @unique
   employee      Employee? @relation(fields: [employeeId], references: [id])
   lastLoginAt   DateTime?
+  // Self-service password reset (one-time token, emailed).
+  resetToken    String?   @unique
+  resetExpires  DateTime?
+  // Mandatory first-sign-in profile (employee-master fields). Nothing else opens until it is set.
+  profileCompletedAt DateTime?
+  // Edstellar staff "shadow" account used when platform staff open this organisation's workspace.
+  // Hidden from the organisation's user list and exempt from the profile gate.
+  isPlatformStaff Boolean @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -46,6 +54,52 @@ model User {
   savedViews    SavedView[]
 
   @@index([role])
+}
+
+// ---------------------------------------------------------------------------
+// Platform registry (multi-tenant). These three tables are only USED in the "platform" Postgres
+// schema; every organisation lives in its own schema holding the full model set below
+// (lib/db/prisma.ts routes each request to its organisation's schema). Because Prisma has one
+// schema file, the tables also exist (empty, unused) inside each organisation schema.
+// ---------------------------------------------------------------------------
+
+/// An onboarded client organisation and the Postgres schema that holds its data.
+model Tenant {
+  id              String    @id @default(cuid())
+  name            String
+  schemaName      String    @unique
+  status          String    @default("provisioning") // provisioning | active | suspended | failed
+  industry        String?
+  superAdminName  String?
+  superAdminEmail String?
+  detailsJson     String? // onboarding page-1 details as submitted
+  error           String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  activatedAt     DateTime?
+}
+
+/// Edstellar staff who sign in to the Edstellar portal (see every organisation).
+model PlatformUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String?
+  active       Boolean   @default(true)
+  resetToken   String?   @unique
+  resetExpires DateTime?
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+}
+
+/// Login routing: which organisation an email signs in to.
+model UserDirectory {
+  email     String   @id
+  tenantId  String
+  createdAt DateTime @default(now())
+
+  @@index([tenantId])
 }
 
 // ---------------------------------------------------------------------------

@@ -24,6 +24,7 @@ import { AccessView } from "@/components/access/AccessView";
 import { ServicesView } from "@/components/services/ServicesView";
 import { AiView } from "@/components/ai/AiView";
 import { AnalyticsView } from "@/components/analytics/AnalyticsView";
+import { GettingStartedView } from "@/components/onboarding/GettingStartedView";
 import { MeGapsView, MePlanView, MePathView, MgrHomeView, MgrGapsView, MgrPlansView, MgrPathsView } from "@/components/portal/PortalViews";
 import { DhHomeView, DhAssessView, DhGapsView, DhPlansView, DhPathsView } from "@/components/portal/DhViews";
 import { CalibrationView } from "@/components/calibration/CalibrationView";
@@ -35,6 +36,7 @@ interface ViewCtx { subject?: string }
 
 // Views with a real module component built. Others fall back to a placeholder.
 const IMPLEMENTED: Record<string, (ctx: ViewCtx) => Promise<React.ReactNode> | React.ReactNode> = {
+  getting_started: () => <GettingStartedView />,
   setup: () => <SetupView />,
   import: () => <ImportView />,
   framework: () => <FrameworkView />,

@@ -21,8 +21,12 @@ export interface NotifyInput {
 async function resolveRecipients(input: NotifyInput): Promise<string[]> {
   const ids = new Set(input.recipientIds ?? []);
   if (input.recipientRoles?.length) {
+    // Organisation owners (Super Admin / Admin) hold every admin authority, so they receive what
+    // goes to the Programme Admin or HR Head. Edstellar staff shadow accounts never receive mail.
+    const roles = new Set<string>(input.recipientRoles);
+    if (roles.has("PROGRAM_ADMIN") || roles.has("HR_HEAD")) { roles.add("SUPER_ADMIN"); roles.add("ADMIN"); }
     const users = await prisma.user.findMany({
-      where: { role: { in: input.recipientRoles }, active: true, status: { not: "Deactivated" } },
+      where: { role: { in: [...roles] }, active: true, status: { not: "Deactivated" }, isPlatformStaff: false },
       select: { id: true },
     });
     users.forEach((u) => ids.add(u.id));

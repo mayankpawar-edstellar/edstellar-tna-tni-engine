@@ -7,6 +7,7 @@ import { getActiveOrg } from "@/lib/org";
 import { AI_MODES, AI_STEPS } from "@/lib/ai/steps";
 import { AiClient, type AiData } from "@/components/ai/AiClient";
 import { formatChange } from "@/components/activity/format";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 // AI & Deployment (BRD §10.4, v2.1): deployment mode, per-step human-in-the-loop control and the
 // AI audit trail. Loads the persisted governance and the "AI" category of the Activity Log.
@@ -18,7 +19,7 @@ export async function AiView() {
 
   const data: AiData = {
     canEdit: can(user.role, "ai.configure", "F"),
-    canApprove: user.role === "HR_HEAD",
+    canApprove: isHrAuthority(user.role),
     mode: gov.mode,
     pending: gov.pending,
     deployed: org ? await surveyDeployed(org.id) : false,

@@ -7,6 +7,7 @@ import { computeRoadmap, computeBudget, loadRoadmapPlan, PHASING_SPLIT, roadmapV
 import { CURRENCIES } from "@/lib/constants";
 import { PageHeader } from "@/components/PageHeader";
 import { RoadmapClient, type RoadmapData } from "@/components/roadmap/RoadmapClient";
+import { isHrAuthority } from "@/lib/auth/rbac";
 
 export async function RoadmapView() {
   const user = await requireUser();
@@ -57,7 +58,7 @@ export async function RoadmapView() {
     constraints: rm.constraints,
     defaults,
     canEdit: can(user.role, "roadmap.create", "E"),
-    isHr: user.role === "HR_HEAD",
+    isHr: isHrAuthority(user.role),
     canBudget,
     quarters: rm.quarters.map((q, i) => ({
       key: q.key, label: q.label, start: q.start, end: q.end, blocked: q.blocked, reason: q.reason,
