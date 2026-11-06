@@ -1,12 +1,14 @@
 import { PROFICIENCY_SCALE } from "@/lib/constants";
+import { ScaleRow, ScaleLegend } from "@/components/survey/Scale";
 
 // The framework "reference key" — proficiency-level and criticality legends shown above every
-// framework tab (ported from the prototype's fwReference). Applies across the whole spine.
-const CRIT: [string, string, string][] = [
-  ["C1", "Critical", "Compliance, conduct or business-critical — a gap here carries the highest risk. Scheduled first."],
-  ["C2", "High", "Important to role performance — addressed after C1 needs."],
-  ["C3", "Standard", "Supports the role — scheduled when capacity allows."],
-  ["C4", "Low", "Useful but not a training priority this cycle."],
+// framework tab, Build included (BRD v2.1 §6.2; ported from the prototype's fwReference).
+// BRD v2.1 §6.2 criticality band wording (verbatim).
+export const CRIT_BANDS: [string, string, string][] = [
+  ["C1", "Critical", "safety, compliance or business-critical; scheduled first"],
+  ["C2", "High", "important to role performance; after C1"],
+  ["C3", "Standard", "supports the role; when capacity allows"],
+  ["C4", "Low", "useful, not a training priority this cycle"],
 ];
 
 function critPill(c: string) {
@@ -30,10 +32,13 @@ export function ReferenceKey() {
               <span style={{ color: "var(--muted)" }}>{s.descriptor}</span>
             </div>
           ))}
+          {/* Ratings use the seven-point scale (decision 12); required levels stay whole L1–L4. */}
+          <div style={{ marginTop: 10 }}><ScaleRow /></div>
+          <ScaleLegend style={{ marginTop: 6 }} />
         </div>
         <div>
           <div style={sectionLabel}>Criticality</div>
-          {CRIT.map((c) => (
+          {CRIT_BANDS.map((c) => (
             <div key={c[0]} style={{ ...rowBorder, display: "grid", gridTemplateColumns: "40px 74px 1fr", gap: 10 }}>
               {critPill(c[0])}
               <span style={{ fontWeight: 600 }}>{c[1]}</span>

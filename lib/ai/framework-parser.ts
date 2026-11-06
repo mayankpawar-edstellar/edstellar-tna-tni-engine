@@ -3,10 +3,11 @@
 // the framework owner reviews before lock (human-confirmation gate).
 import "server-only";
 import { completeJson } from "@/lib/ai/provider";
+import type { JdTables } from "@/lib/framework/tables";
 
 export interface ParsedSkill {
   name: string;
-  requiredLevel: number; // 1..4
+  requiredLevel: number | null; // 1..4; null = not stated in the JD (flagged, never defaulted — decision 9)
   domain: string | null;
   criticality?: string | null; // from the framework file's Criticality column, when present
 }
@@ -16,7 +17,8 @@ export interface ParsedRole {
   jobLevel: string | null;
   type: string | null; // Frontline | Specialist | Supervisor | Leader
   skills: ParsedSkill[];
-  competencies: { name: string; requiredLevel: number }[];
+  competencies: { name: string; requiredLevel: number | null }[];
+  roleId?: string | null;
 }
 export interface ParsedJD {
   roles: ParsedRole[];
@@ -49,18 +51,18 @@ export async function parseJobDescriptions(jdText: string, ctx?: StrategicContex
 ${LEVEL_GUIDE}
 ${contextBlock(ctx)}
 Rules:
-- One entry per ROLE (not per person). Reconcile duplicate role titles to one canonical title.
+- One entry per ROLE (not per person). Reconcile duplicate role titles to one canonical title. Keep the role's own ID if the JD states one.
 - Canonicalise skill names: collapse synonyms/abbreviations to one clear name (e.g. "Sr. SW Engg" and "Senior Software Engineer" are the same).
-- For every role-skill pair give a required level 1-4. For competencies (behavioural, e.g. Communication, Decision Making) give a required level 1-4.
-- Group skills into DOMAINS (knowledge areas) using clear technical groupings; a skill has exactly one domain.
+- For every role-skill pair give the required level 1-4 the JD states or clearly implies. If the JD gives no level for a skill or competency, return null — never guess a default.
+- Do NOT assign domains: the domain taxonomy is owned by the client (return "domain": null and an empty "domains" array).
 - Add a "flags" array for anything you could not confidently map: kind "new" (skill not clearly placeable), "alias" (likely a synonym of another), "level" (required level not stated), "vs" (unclear whether skill or competency). Each flag: {item, issue, kind, options:[...]}.
 
 Return JSON exactly:
 {
-  "roles": [{"title": "...", "department": "..."|null, "jobLevel": "..."|null, "type": "Frontline|Specialist|Supervisor|Leader"|null,
-             "skills": [{"name": "...", "requiredLevel": 1-4, "domain": "..."}],
-             "competencies": [{"name": "...", "requiredLevel": 1-4}]}],
-  "domains": [{"name": "...", "knowledgeArea": "..."|null, "criticality": "C1|C2|C3|C4"|null}],
+  "roles": [{"roleId": "..."|null, "title": "...", "department": "..."|null, "jobLevel": "..."|null, "type": "Frontline|Specialist|Supervisor|Leader"|null,
+             "skills": [{"name": "...", "requiredLevel": 1-4|null, "domain": null}],
+             "competencies": [{"name": "...", "requiredLevel": 1-4|null}]}],
+  "domains": [],
   "flags": [{"item": "...", "issue": "...", "kind": "new|alias|level|vs", "options": ["..."]}]
 }
 
@@ -73,8 +75,8 @@ ${jdText.slice(0, 40000)}
   // Defensive defaults.
   parsed.roles = (parsed.roles || []).map((r) => ({
     ...r,
-    skills: (r.skills || []).filter((s) => s?.name).map((s) => ({ name: s.name, requiredLevel: clampLevel(s.requiredLevel), domain: s.domain || null })),
-    competencies: (r.competencies || []).filter((c) => c?.name).map((c) => ({ name: c.name, requiredLevel: clampLevel(c.requiredLevel) })),
+    skills: (r.skills || []).filter((s) => s?.name).map((s) => ({ name: s.name, requiredLevel: levelOrNull(s.requiredLevel), domain: null })),
+    competencies: (r.competencies || []).filter((c) => c?.name).map((c) => ({ name: c.name, requiredLevel: levelOrNull(c.requiredLevel) })),
   }));
   parsed.domains = parsed.domains || [];
   parsed.flags = parsed.flags || [];
@@ -110,6 +112,24 @@ ${text.slice(0, 30000)}
     requiredLevel: clampLevel(c.requiredLevel),
     statements: (c.statements || []).slice(0, 5),
   }));
+}
+
+/** A stated level 1–4, else null (missing levels are flagged, not defaulted — decision 9). */
+function levelOrNull(n: unknown): number | null {
+  const v = Math.round(Number(n));
+  return Number.isFinite(v) && v >= 1 && v <= 4 && n !== null && n !== "" ? v : null;
+}
+
+/** AI-parsed JDs as the same three tables the structured JD workbook yields (BRD v2.1 §6.2). */
+export function toJdTables(parsed: ParsedJD): JdTables {
+  const t: JdTables = { summary: [], roleSkills: [], roleComps: [] };
+  for (const r of parsed.roles || []) {
+    const roleId = (r.roleId || "").trim() || r.title;
+    t.summary.push({ roleId, title: r.title, department: r.department || "", level: r.jobLevel || "" });
+    r.skills.forEach((s) => t.roleSkills.push({ roleId, title: r.title, skill: s.name, requiredLevel: s.requiredLevel, raw: s.requiredLevel == null ? "" : String(s.requiredLevel) }));
+    r.competencies.forEach((c) => t.roleComps.push({ roleId, title: r.title, competency: c.name, requiredLevel: c.requiredLevel, raw: c.requiredLevel == null ? "" : String(c.requiredLevel) }));
+  }
+  return t;
 }
 
 function clampLevel(n: unknown): number {

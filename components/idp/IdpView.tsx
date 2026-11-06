@@ -1,83 +1,95 @@
 import { prisma } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
 import { requireUser, portalFor } from "@/lib/auth/session";
+import { can } from "@/lib/auth/rbac";
 import { computeEmployeeGaps, priorityScore } from "@/lib/analysis/gaps";
 import { getProgrammes } from "@/lib/analysis/tni";
+import { getOrgSettings } from "@/lib/settings";
 import { PageHeader } from "@/components/PageHeader";
 import { IdpClient, type IdpData } from "@/components/idp/IdpClient";
+import { buildIndividualPlans, redactPlan } from "@/components/idp/planData";
 
-function interventionFor(itemType: string, gap: number): string {
-  if (itemType === "competency") return "Coaching + on-the-job";
-  if (gap >= 2) return "Formal training";
-  if (gap >= 1) return "On-the-job";
-  return "Mentoring";
-}
-
-const CAP = 6; // top priorities per person (prototype v2.0); the rest are deferred
-const quarterFor = (i: number) => `Q${Math.min(4, Math.floor(i / 2) + 1)}`;
+const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * Development plans (BRD §6.10, prototype v2.0). One source of truth, three altitudes.
+ * Development plans (BRD §6.10, v2.1). One source of truth, three altitudes.
  * - fixedEmployeeId: employee portal — their own plan only, no other levels.
  * - scopeIds: manager / department-head portals — individual plans for their scope only.
+ * - restricted: hide the anchored current level / exact gap (§11.4). Defaults to "own plan and the
+ *   manager rating is not visible".
+ * Line status is updated by the manager for their team (idp.edit E); Department Heads view only.
  */
-export async function IdpView({ fixedEmployeeId, scopeIds, title }: { fixedEmployeeId?: string; scopeIds?: string[]; title?: string } = {}) {
+export async function IdpView({ fixedEmployeeId, scopeIds, title, restricted, initialEmployeeId }: { fixedEmployeeId?: string; scopeIds?: string[]; title?: string; restricted?: boolean; initialEmployeeId?: string } = {}) {
   const user = await requireUser();
   const org = await getActiveOrg();
   const heading = title ?? "Development Plans";
   if (!org) return <><PageHeader title={heading} subtitle="IDPs at three levels." /><div className="emptybox">No cycle.</div></>;
 
-  let gaps = (await computeEmployeeGaps(org.id)).filter((g) => g.gap > 0);
+  const settings = await getOrgSettings(org.id);
+  const allGaps = (await computeEmployeeGaps(org.id)).filter((g) => g.gap > 0);
+  let gaps = allGaps;
   if (fixedEmployeeId) gaps = gaps.filter((g) => g.employeeId === fixedEmployeeId);
   else if (scopeIds) gaps = gaps.filter((g) => scopeIds.includes(g.employeeId));
   if (gaps.length === 0) {
     return <><PageHeader title={heading} subtitle="Individual plans roll up to department, then to the organisation." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No plans yet</div><div>Plans generate from the gap analysis once the survey has ratings.</div></div></>;
   }
 
+  const ownView = !!user.employeeId && fixedEmployeeId === user.employeeId;
+  const hide = restricted ?? (ownView && !settings.managerRatingVisible);
+  const orgLevels = !fixedEmployeeId && !scopeIds;
+
   const empIds = [...new Set(gaps.map((g) => g.employeeId))];
-  const [emps, paths, programmes] = await Promise.all([
-    prisma.employee.findMany({ where: { id: { in: empIds } }, select: { id: true, jobLevel: true, manager: { select: { fullName: true } } } }),
+  const [plans, paths, programmes] = await Promise.all([
+    buildIndividualPlans(org.id, gaps, settings),
     prisma.learningPath.findMany({ where: { organisationId: org.id, employeeId: { in: empIds } }, include: { steps: { orderBy: { order: "asc" } } } }),
-    fixedEmployeeId || scopeIds ? Promise.resolve([]) : getProgrammes(org.id),
+    orgLevels ? getProgrammes(org.id) : Promise.resolve([]),
   ]);
-  const empMeta = new Map(emps.map((e) => [e.id, e]));
   const pathBy = new Map(paths.map((p) => [p.employeeId, p.steps]));
 
-  // Individual level: needs per employee, ranked by individual priority (gap × criticality).
-  const grouped = new Map<string, typeof gaps>();
-  gaps.forEach((g) => grouped.set(g.employeeId, [...(grouped.get(g.employeeId) || []), g]));
-  const individuals: IdpData["individuals"] = [...grouped.entries()].map(([id, gs]) => {
-    const first = gs[0];
-    const ranked = gs
-      .map((g) => ({ name: g.name, kind: g.itemType, current: g.current, required: g.required, gap: +g.gap.toFixed(1), criticality: g.criticality, intervention: interventionFor(g.itemType, g.gap), priority: priorityScore(g.gap, g.criticality) }))
-      .sort((a, b) => b.priority - a.priority);
-    const needs = ranked.map((n, i) => ({ ...n, quarter: i < CAP ? quarterFor(i) : null }));
-    const saved = pathBy.get(id);
+  const individuals: IdpData["individuals"] = plans.map((p0) => {
+    const p = hide ? redactPlan(p0) : p0;
+    const saved = pathBy.get(p.id);
     const path = saved && saved.length
-      ? saved.map((s) => ({ name: s.itemName, kind: (needs.find((n) => n.name === s.itemName)?.kind ?? "skill") as "skill" | "competency", current: s.currentLevel, required: s.targetLevel, mode: s.intervention, quarter: s.quarter ?? "", prerequisite: s.prerequisite }))
-      : needs.slice(0, CAP).map((n, i) => ({ name: n.name, kind: n.kind, current: n.current, required: n.required, mode: n.intervention, quarter: n.quarter ?? "", prerequisite: i > 0 && needs[i - 1].kind === n.kind && n.kind === "competency" }));
-    const m = empMeta.get(id);
-    return { id, name: first.employeeName, role: first.role, dept: first.department, level: m?.jobLevel ?? first.level, manager: m?.manager?.fullName ?? null, needs, path, pathSaved: !!(saved && saved.length) };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+      ? saved.map((s) => ({ name: s.itemName, kind: (s.kind === "competency" ? "competency" : "skill") as "skill" | "competency", current: hide ? -1 : s.currentLevel, required: s.targetLevel, mode: s.intervention, quarter: s.quarter ?? "", prerequisiteOrder: s.prerequisiteOrder }))
+      : p.active.slice(0, settings.pathTopGaps).map((n) => ({ name: n.name, kind: n.itemType, current: n.current, required: n.required, mode: n.action, quarter: n.quarter, prerequisiteOrder: null as number | null }));
+    return { ...p, path, pathSaved: !!(saved && saved.length) };
+  });
 
-  // Department level: distinct needs + headcount per department.
-  const deptMap = new Map<string, Map<string, number>>();
-  gaps.forEach((g) => { const d = deptMap.get(g.department) || new Map(); d.set(g.name, (d.get(g.name) || 0) + 1); deptMap.set(g.department, d); });
-  const departments = [...deptMap.entries()].map(([dept, needs]) => ({
-    dept, headcount: individuals.filter((i) => i.dept === dept).length,
-    needs: [...needs.entries()].map(([name, n]) => ({ name, headcount: n })).sort((a, b) => b.headcount - a.headcount),
-  }));
+  // Department level: one row per shared need — people with the gap, average gap, aggregate priority
+  // (gap × criticality weight × headcount) and criticality, sorted by priority.
+  const departments: IdpData["departments"] = [];
+  if (orgLevels) {
+    const byDept = new Map<string, typeof allGaps>();
+    allGaps.forEach((g) => byDept.set(g.department, [...(byDept.get(g.department) || []), g]));
+    for (const [dept, gs] of byDept) {
+      const items = new Map<string, typeof gs>();
+      gs.forEach((g) => { const k = `${g.itemType}:${g.itemKey}`; items.set(k, [...(items.get(k) || []), g]); });
+      const needs = [...items.values()].map((xs) => {
+        const avgGap = round1(xs.reduce((a, x) => a + x.gap, 0) / xs.length);
+        return { name: xs[0].name, kind: xs[0].itemType, people: xs.length, avgGap, priority: round1(priorityScore(avgGap, xs[0].criticality, xs.length)), criticality: xs[0].criticality, criticalityDefaulted: xs.some((x) => x.criticalityDefaulted) };
+      }).sort((a, b) => b.priority - a.priority);
+      departments.push({ dept, headcount: new Set(gs.map((g) => g.employeeId)).size, needs });
+    }
+    departments.sort((a, b) => a.dept.localeCompare(b.dept));
+  }
 
   const portal = portalFor(user);
   const data: IdpData = {
     orgName: org.name,
     portal,
     fixedEmployeeId: fixedEmployeeId ?? null,
-    levels: fixedEmployeeId || scopeIds ? ["Individual"] : ["Individual", "Department", "Organisation"],
+    // ?emp= preselects a person, but only one already in the viewer's scoped list.
+    initialEmployeeId: initialEmployeeId && individuals.some((i) => i.id === initialEmployeeId) ? initialEmployeeId : null,
+    viewerEmployeeId: user.employeeId ?? null,
+    levels: orgLevels ? ["Individual", "Department", "Organisation"] : ["Individual"],
     title: heading,
+    cap: settings.idpActiveCap,
+    restricted: hide,
+    canEditStatus: can(user.role, "idp.edit", "E") && !ownView,
+    canProposeStatus: ownView && settings.employeeIdpStatus === "propose",
     individuals,
     departments,
-    organisation: { total: individuals.length, programmes: programmes.map((p) => ({ name: p.name, headcount: p.headcount, criticality: p.criticality })) },
+    organisation: { total: new Set(allGaps.map((g) => g.employeeId)).size, programmes: programmes.map((p) => ({ rank: p.rank, name: p.name, domain: p.domain, headcount: p.headcount, priority: p.priority, criticality: p.criticality, criticalityDefaulted: p.criticalityDefaulted })) },
   };
   return <IdpClient data={data} />;
 }

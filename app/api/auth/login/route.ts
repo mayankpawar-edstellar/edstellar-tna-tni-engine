@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { getSession } from "@/lib/auth/session";
-import { isRole, ROLE_META, homeForPortal } from "@/lib/constants";
+import { isRole, ROLE_META, homeForRole } from "@/lib/constants";
 import { logActivity } from "@/lib/activity";
 
 const schema = z.object({
@@ -24,7 +24,9 @@ export async function POST(req: Request) {
   const hash = user?.passwordHash ?? "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidin";
   const ok = await bcrypt.compare(password, hash);
 
-  if (!user || !ok || !user.active || !isRole(user.role)) {
+  // Only Active accounts may sign in: Invited users activate via their sign-in link first and
+  // Deactivated users are refused (records and audit history are kept) — BRD §11, v2.1.
+  if (!user || !ok || !user.active || user.status !== "Active" || !isRole(user.role)) {
     return NextResponse.json({ error: "Incorrect email or password." }, { status: 401 });
   }
 
@@ -47,6 +49,6 @@ export async function POST(req: Request) {
     entityId: user.id,
   });
 
-  const home = "/" + homeForPortal(ROLE_META[user.role].portal);
+  const home = "/" + homeForRole(user.role);
   return NextResponse.json({ ok: true, redirect: home });
 }

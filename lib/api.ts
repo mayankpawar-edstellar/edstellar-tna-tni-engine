@@ -15,7 +15,11 @@ export class UnauthorizedError extends Error {
   }
 }
 
-/** Current user in an API route, or throw 401. */
+/**
+ * Current user in an API route, or throw 401. getCurrentUser re-checks the user's status in the
+ * DB on every request, so a Deactivated account is rejected immediately (BRD §11, v2.1), and it
+ * warms the permission-override cache that `can()` / `assertCan()` consult.
+ */
 export async function requireApiUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) throw new UnauthorizedError();

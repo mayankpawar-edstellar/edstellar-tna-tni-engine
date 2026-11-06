@@ -9,6 +9,8 @@ import { synthesiseThemes } from "@/lib/ai/fgd-synthesis";
 import { computeSurveyAnalysis } from "@/lib/analysis/survey-analysis";
 import { startJob } from "@/lib/jobs/runner";
 import { logActivity } from "@/lib/activity";
+import { cohortLoader } from "@/lib/fgd/cohort";
+import { parseAgenda, agendaFinding } from "@/lib/fgd/agenda";
 
 // AI theme synthesis (BRD §6.6). Clusters the captured structured observations into themes;
 // falls back to pasted notes if no observations exist. Runs as a background job.
@@ -32,7 +34,10 @@ export async function POST(req: Request) {
       prisma.observation.findMany({ where: { organisationId: org.id }, include: { focusGroup: true } }),
     ]);
     const canonical = [...skills.map((s) => s.name), ...comps.map((c) => c.name)];
-    const findings = analysis.probe.map((p) => `${p.name} (gap ${p.gap}, ${p.criticality})`);
+    // Prefer the Survey Analysis hand-off agenda (Survey.agendaJson); fall back to the live probe list.
+    const survey = await prisma.survey.findFirst({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" }, select: { agendaJson: true } });
+    const agenda = parseAgenda(survey?.agendaJson);
+    const findings = agenda.length ? agenda.map((a) => agendaFinding(a)) : analysis.probe.map((p) => `${p.name} (gap ${p.gap}, ${p.criticality})`);
 
     // Prefer clustering the captured observations; fall back to pasted notes.
     let input = "";
@@ -57,19 +62,24 @@ export async function POST(req: Request) {
       const skillId = new Map(skillRows.map((s) => [s.name.toLowerCase(), s.id]));
       const compId = new Map(compRows.map((c) => [c.name.toLowerCase(), c.id]));
 
+      // Structured cohort per theme (decision 2), derived from the participants of the groups whose
+      // observations raised it; the facilitator can edit it on the theme card.
+      const cohortOf = await cohortLoader(org.id);
       let created = 0;
       for (const t of themes) {
         const nameLc = t.linkedItemName.toLowerCase();
         let linkedItemType = "net-new", linkedItemKey: string | null = null, domain: string | null = null;
         if (!t.isNetNew && skillByName.has(nameLc)) { linkedItemType = "skill"; linkedItemKey = skillId.get(nameLc) ?? null; }
         else if (!t.isNetNew && compByName.has(nameLc)) { linkedItemType = "competency"; linkedItemKey = compId.get(nameLc) ?? null; }
+        const cohort = cohortOf({ linkedItemName: t.linkedItemName, linkedItemType });
         await prisma.theme.create({
           data: {
             organisationId: org.id, focusGroupId: body.focusGroupId ?? null,
             name: t.name, linkedItemType, linkedItemKey, linkedItemName: t.linkedItemName, domain,
             direction: t.direction, severity: t.severity, rootCause: t.rootCause,
             evidenceJson: JSON.stringify(t.observations), affected: t.affected,
-            surveyFinding: t.surveyFinding, surveyRelation: t.surveyRelation, status: "draft",
+            surveyFinding: t.surveyFinding, focusGroupFinding: t.focusGroupFinding, surveyRelation: t.surveyRelation, status: "draft",
+            affectedDepartmentsJson: JSON.stringify(cohort.departments), affectedRolesJson: JSON.stringify(cohort.roles), affectedLevelsJson: JSON.stringify(cohort.levels),
           },
         });
         created++;

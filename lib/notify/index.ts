@@ -14,13 +14,15 @@ export interface NotifyInput {
   recipientRoles?: Role[];
   payload?: unknown;
   channel?: "inapp" | "email";
+  /** In-app deep link: a view id, optionally with a query (e.g. "idp?employee=…"), resolved within the recipient's portal. */
+  link?: string;
 }
 
 async function resolveRecipients(input: NotifyInput): Promise<string[]> {
   const ids = new Set(input.recipientIds ?? []);
   if (input.recipientRoles?.length) {
     const users = await prisma.user.findMany({
-      where: { role: { in: input.recipientRoles }, active: true },
+      where: { role: { in: input.recipientRoles }, active: true, status: { not: "Deactivated" } },
       select: { id: true },
     });
     users.forEach((u) => ids.add(u.id));
@@ -37,7 +39,7 @@ export async function notify(input: NotifyInput): Promise<number> {
   if (recipients.length === 0) {
     // System-wide/no-recipient event: still record once with no recipient for the feed.
     await prisma.notification.create({
-      data: { event: input.event, title: input.title, body: input.body, payloadJson, channel },
+      data: { event: input.event, title: input.title, body: input.body, payloadJson, channel, link: input.link },
     });
     return 0;
   }
@@ -50,6 +52,7 @@ export async function notify(input: NotifyInput): Promise<number> {
       body: input.body,
       payloadJson,
       channel,
+      link: input.link,
     })),
   });
 
@@ -58,3 +61,6 @@ export async function notify(input: NotifyInput): Promise<number> {
   }
   return recipients.length;
 }
+
+// Deep-link helpers (pure): build a `link` for notify(), resolve it within the recipient's portal.
+export { viewLink, resolveNotificationHref } from "@/lib/notify/links";

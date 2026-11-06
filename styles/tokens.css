@@ -1,40 +1,51 @@
 /*
  * Edstellar TNA/TNI Engine — Design Tokens
- * Ported verbatim from BRD §12 Design System (green-and-brass, editorial serif-over-grotesk).
+ * Guided-workspace UX, Royal Indigo & Coral theme (was BRD §12 green-and-brass).
  * Implemented as CSS custom properties so the whole product re-themes from one place.
  * Fonts (Fraunces + Hanken Grotesk) are injected as CSS variables by next/font in app/layout.tsx.
  */
 :root {
   /* Core brand palette (§12.2) */
-  --ink: #14201c;        /* Primary text (near-black, green-tinted) */
-  --pine: #1e4a3f;       /* Primary brand — headers, primary buttons, active nav */
-  --pine-600: #27604f;   /* Hover / deeper brand accents */
-  --pine-050: #eaf1ee;   /* Pale brand tint — selected rows, soft backgrounds */
-  --brass: #a9761f;      /* Secondary accent — highlights, AI markers, callout titles */
-  --brass-050: #f6efe0;  /* Pale brass tint — callout and warning backgrounds */
+  --ink: #16162a;        /* Primary text (near-black, indigo-tinted) */
+  --pine: #2d2a7c;       /* Primary brand (Royal Indigo) — headers, primary buttons, active nav */
+  --pine-600: #4440b0;   /* Hover / brighter brand accents */
+  --pine-900: #1e1b5a;   /* Deepest brand — hero gradients */
+  --pine-200: #d6d3f5;   /* Brand-tint borders */
+  --pine-050: #eceafb;   /* Pale brand tint — selected rows, soft backgrounds */
+  --brass: #e8573a;      /* Secondary accent (Coral) — highlights, AI markers, callout titles */
+  --brass-700: #b2391f;  /* Accent text on pale accent backgrounds */
+  --brass-200: #f7c9bc;  /* Accent-tint borders */
+  --brass-050: #fdebe6;  /* Pale coral tint — callout and warning backgrounds */
 
   /* Neutrals & surfaces (§12.3) */
-  --paper: #f4f6f3;      /* App background (soft off-white green) */
+  --paper: #f5f5fa;      /* App background (soft off-white indigo) */
   --surface: #ffffff;    /* Cards, panels, tables */
-  --line: #dde3de;       /* Borders, dividers */
-  --line-2: #eef1ee;     /* Subtle inner dividers */
-  --muted: #5c6b64;      /* Secondary text */
-  --muted-2: #8a978f;    /* Tertiary text, placeholders */
+  --line: #e3e3ee;       /* Borders, dividers */
+  --line-2: #f0f0f6;     /* Subtle inner dividers */
+  --muted: #5b5f75;      /* Secondary text */
+  --muted-2: #8c8fa3;    /* Tertiary text, placeholders */
 
   /* Semantic / status colours (§12.4) — reserved for meaning, never decoration */
   --g-ok: #3e7c5a;       /* Good / on-track / low gap / improved */
+  /* v2.1 five-band gap scale (lib/rules.ts gapBand) */
+  --g-lm: #7f8f3e;
+  --g-crit-bg: #f1d3cc;
+  --g-hi-bg: #f7ddd5;
+  --g-mod-bg: #f6edcc;
+  --g-lm-bg: #ecefd9;
+  --g-ok-bg: #dcebe2;
   --g-mod: #c9a227;      /* Moderate / medium gap (amber-gold) */
   --g-hi: #b4472e;       /* High severity / C1 critical / regressed (terracotta) */
   --g-crit: #8f2f1c;     /* Critical extreme (deepest red) */
 
   /* Fonts (§12.1) — variables provided by next/font, with the spec's fallback stacks */
   --font-display: 'Fraunces', Georgia, serif;
-  --font-body: 'Hanken Grotesk', system-ui, Arial, sans-serif;
+  --font-body: 'Inter', system-ui, Arial, sans-serif;
 
   /* Shape (§12.5) */
-  --radius-card: 12px;   /* cards ~11–14px */
+  --radius-card: 16px;   /* guided workspace: softer cards */
   --radius-pill: 20px;   /* pills / buttons ~7–20px */
   --radius-btn: 8px;
-  --shadow-1: 0 1px 2px rgba(20, 32, 28, 0.04);
-  --shadow-2: 0 6px 20px rgba(20, 32, 28, 0.08);
+  --shadow-1: 0 1px 3px rgba(22, 22, 42, 0.05);
+  --shadow-2: 0 18px 44px rgba(22, 22, 42, 0.08);
 }

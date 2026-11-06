@@ -2,7 +2,10 @@
 // skills gap only (formula §2.4). Contradicted (process/tooling) gaps are held out of training.
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
-import { computeEmployeeGaps, aggregateByItem, priorityScore, priorityBand, perceptionRows, domainGaps, type ItemGap } from "@/lib/analysis/gaps";
+import { computeEmployeeGaps, aggregateByItem, priorityScore, priorityBand, perceptionRows, domainGaps, type ItemGap, type EmployeeGap } from "@/lib/analysis/gaps";
+import { defaultIntervention } from "@/lib/rules";
+import { cohortLoader } from "@/lib/fgd/cohort";
+import { parseList, themeConcerns } from "@/lib/fgd/rules";
 
 export interface RankedNeed extends ItemGap {
   score: number;
@@ -10,61 +13,115 @@ export interface RankedNeed extends ItemGap {
   bandCls: string;
   triangulation: string | null;
   interventionType: string;
+  /** v2.1 §6.9: item had no criticality (skill → domain → C2) / competency had no required level (→ 3). */
+  criticalityDefaulted: boolean;
+  requiredDefaulted: boolean;
 }
 
 export interface NonTrainingItem {
   themeId: string; name: string; rootCause: string; surveyRead: string | null; fgdFinding: string | null;
   recommendedAction: string; route: string; evidence: string | null;
+  /** v2.1: Process | Tooling | Organisational — the routing class behind action + route. */
+  routeClass: "Process" | "Tooling" | "Organisational";
 }
 
-function classifyIntervention(item: ItemGap): string {
-  if (item.criticality === "C1") return "formal training"; // critical → structured, certifiable
-  if (item.itemType === "competency") return "coaching";
-  if (item.gap >= 1.5) return "formal training";
-  if (item.gap >= 0.8) return "on-the-job";
-  return "mentoring";
+/**
+ * §6.9 default intervention (shared rule, lib/rules): competency → Coaching + on-the-job; skill with
+ * required level 4 → Formal training; other skill → On-the-job + mentoring. Editable per need downstream.
+ * The item's required level is the (rounded) average across the roles that require it.
+ */
+export function classifyIntervention(item: Pick<ItemGap, "itemType" | "avgRequired">): string {
+  return defaultIntervention(item.itemType, Math.round(item.avgRequired));
 }
 
-export async function computeRankedNeeds(organisationId: string): Promise<RankedNeed[]> {
-  const gaps = await computeEmployeeGaps(organisationId);
+/** Which items carry a defaulted criticality / required level on any record (flagged, never silent — decision 9). */
+function defaultedFlags(gaps: EmployeeGap[]): Map<string, { crit: boolean; req: boolean }> {
+  const m = new Map<string, { crit: boolean; req: boolean }>();
+  for (const g of gaps) {
+    const k = `${g.itemType}:${g.itemKey}`;
+    const f = m.get(k) || { crit: false, req: false };
+    f.crit ||= g.criticalityDefaulted; f.req ||= g.requiredDefaulted;
+    m.set(k, f);
+  }
+  return m;
+}
+
+/**
+ * Decision 2 (cohort-level attribution): a confirmed Contradicts theme holds an item out of training
+ * only for the people it concerns (its affected departments / roles / levels, else the departments of
+ * the groups that raised it) — not organisation-wide. Returns the gap records still eligible.
+ */
+export async function withoutHeldNeeds(organisationId: string, gaps: EmployeeGap[]): Promise<EmployeeGap[]> {
+  const held = await prisma.theme.findMany({ where: { organisationId, status: "confirmed", surveyRelation: "Contradicts", linkedItemKey: { not: null } } });
+  if (!held.length) return gaps;
+  const cohortOf = await cohortLoader(organisationId);
+  const rules = held.map((t) => ({
+    key: t.linkedItemKey as string,
+    cohort: { departments: parseList(t.affectedDepartmentsJson), roles: parseList(t.affectedRolesJson), levels: parseList(t.affectedLevelsJson) },
+    fallback: cohortOf(t).departments,
+  }));
+  return gaps.filter((g) => !rules.some((r) => r.key === g.itemKey && themeConcerns(r.cohort, { department: g.department, role: g.role, level: g.level }, r.fallback)));
+}
+
+export async function computeRankedNeeds(organisationId: string, preGaps?: EmployeeGap[]): Promise<RankedNeed[]> {
+  const gaps = await withoutHeldNeeds(organisationId, preGaps ?? (await computeEmployeeGaps(organisationId)));
   const items = aggregateByItem(gaps).filter((i) => i.gap > 0);
-
-  // Confirmed contradicted items are routed out of training.
-  const contradicted = new Set(
-    (await prisma.theme.findMany({ where: { organisationId, status: "confirmed", surveyRelation: "Contradicts", linkedItemKey: { not: null } } }))
-      .map((t) => t.linkedItemKey as string)
-  );
+  const flags = defaultedFlags(gaps);
   const tags = new Map(
     (await prisma.theme.findMany({ where: { organisationId, status: "confirmed", surveyRelation: { not: null }, linkedItemKey: { not: null } } }))
       .map((t) => [t.linkedItemKey as string, t.surveyRelation as string])
   );
 
   const scored = items
-    .filter((i) => !contradicted.has(i.itemKey))
     .map((i) => ({ item: i, score: priorityScore(i.gap, i.criticality, i.headcount) }));
   const maxScore = Math.max(1, ...scored.map((s) => s.score));
 
   return scored
     .map(({ item: i, score }) => {
       const band = priorityBand(score, true, maxScore); // relative to this cycle's top score
-      return { ...i, score: Math.round(score * 10) / 10, band: band.t, bandCls: band.cls, triangulation: tags.get(i.itemKey) ?? null, interventionType: classifyIntervention(i) };
+      const f = flags.get(`${i.itemType}:${i.itemKey}`);
+      return {
+        ...i, score: Math.round(score * 10) / 10, band: band.t, bandCls: band.cls, triangulation: tags.get(i.itemKey) ?? null,
+        interventionType: classifyIntervention(i), criticalityDefaulted: !!f?.crit, requiredDefaulted: !!f?.req,
+      };
     })
     .sort((a, b) => b.score - a.score);
 }
 
-const ROUTE: Record<string, { route: string; action: string }> = {
-  Process: { route: "OD consulting / line management", action: "Process / role clarity — define expectations, cadence or ownership." },
+// §6.9a default action + route by root cause (v2.1). Only Process and Tooling have their own lever;
+// every other cause (Staffing or capacity, Leadership or culture, External, …) is an organisational
+// intervention routed to OD consulting — previously every non-Tooling cause was mis-routed as Process.
+const ROUTE: Record<NonTrainingItem["routeClass"], { route: string; action: string }> = {
+  Process: { route: "OD consulting / line management or the process owner", action: "Process / role-clarity action — define expectations, cadence or ownership." },
   Tooling: { route: "IT / systems owner", action: "Tooling / systems fix — the capability exists but the tools don't support it." },
+  Organisational: { route: "OD consulting", action: "Organisational intervention." },
 };
+
+export function routeClassFor(rootCause: string | null | undefined): NonTrainingItem["routeClass"] {
+  const c = (rootCause || "").toLowerCase();
+  if (/tool|system/.test(c)) return "Tooling";
+  if (/process/.test(c)) return "Process";
+  return "Organisational";
+}
 
 export async function computeNonTraining(organisationId: string): Promise<NonTrainingItem[]> {
   const themes = await prisma.theme.findMany({ where: { organisationId, status: "confirmed", surveyRelation: "Contradicts" } });
   return themes.map((t) => {
-    const cause = /tool/i.test(t.rootCause) ? "Tooling" : /process/i.test(t.rootCause) ? "Process" : "Process";
-    const r = ROUTE[cause] || { route: "OD consulting", action: "Organisational intervention." };
-    const obs = t.evidenceJson ? (JSON.parse(t.evidenceJson) as string[]) : [];
-    return { themeId: t.id, name: t.name, rootCause: cause, surveyRead: t.surveyFinding, fgdFinding: t.linkedItemName, recommendedAction: r.action, route: r.route, evidence: obs[0] ?? null };
+    const routeClass = routeClassFor(t.rootCause);
+    const r = ROUTE[routeClass];
+    let obs: string[] = [];
+    try { obs = t.evidenceJson ? (JSON.parse(t.evidenceJson) as string[]) : []; } catch { obs = []; }
+    return {
+      themeId: t.id, name: t.name, rootCause: t.rootCause || "Organisational", routeClass,
+      surveyRead: t.surveyFinding, fgdFinding: t.focusGroupFinding ?? t.linkedItemName,
+      recommendedAction: r.action, route: r.route, evidence: obs[0] ?? null,
+    };
   });
+}
+
+/** §6.9a summary: total flagged + counts by root cause. */
+export function nonTrainingSummary(items: NonTrainingItem[]): { total: number; byCause: { cause: string; n: number }[] } {
+  return { total: items.length, byCause: tally(items.map((i) => i.rootCause)).map(({ k, n }) => ({ cause: k, n })) };
 }
 
 export interface TnaReportData {
@@ -78,16 +135,19 @@ export interface TnaReportData {
   domainGap: { domain: string; gap: number }[];
   triangulation: { direction: string; name: string; item: string; rootCause: string }[];
   nonTraining: NonTrainingItem[];
+  /** v2.1 §6.9a: total flagged and counts by root cause. */
+  nonTrainingSummary: ReturnType<typeof nonTrainingSummary>;
 }
 
 export async function computeTnaReport(organisationId: string): Promise<TnaReportData> {
   const gaps = await computeEmployeeGaps(organisationId);
-  const ranked = await computeRankedNeeds(organisationId);
+  const ranked = await computeRankedNeeds(organisationId, gaps);
   const employees = await prisma.employee.findMany({ where: { organisationId, active: true }, select: { department: true, jobLevel: true } });
   const themes = await prisma.theme.findMany({ where: { organisationId, status: "confirmed", surveyRelation: { not: null } } });
 
-  const byDept = tally(employees.map((e) => e.department));
-  const byLevel = tally(employees.map((e) => e.jobLevel));
+  const nonTraining = await computeNonTraining(organisationId);
+  const byDept = tally(employees.map((e) => e.department ?? "—"));
+  const byLevel = tally(employees.map((e) => e.jobLevel ?? "—"));
   const withGap = gaps.filter((g) => g.gap > 0);
   const avgGap = withGap.length ? round1(withGap.reduce((a, g) => a + g.gap, 0) / withGap.length) : 0;
   const paired = gaps.filter((g) => g.perception != null);
@@ -108,7 +168,8 @@ export async function computeTnaReport(organisationId: string): Promise<TnaRepor
     perception: perceptionRows(gaps).slice(0, 8),
     domainGap: domainGaps(gaps),
     triangulation: themes.map((t) => ({ direction: t.surveyRelation!, name: t.name, item: t.linkedItemName, rootCause: t.rootCause })),
-    nonTraining: await computeNonTraining(organisationId),
+    nonTraining,
+    nonTrainingSummary: nonTrainingSummary(nonTraining),
   };
 }
 

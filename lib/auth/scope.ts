@@ -22,7 +22,7 @@ export async function resolveEmployeeContext(
     select: { id: true, department: true, organisationId: true },
   });
   return emp
-    ? { employeeId: emp.id, department: emp.department, organisationId: emp.organisationId }
+    ? { employeeId: emp.id, department: emp.department ?? undefined, organisationId: emp.organisationId }
     : {};
 }
 

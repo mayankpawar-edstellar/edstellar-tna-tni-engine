@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       if (survey.instrumentLocked) return NextResponse.json({ error: "The instrument is already locked." }, { status: 409 });
       await prisma.survey.update({ where: { id: survey.id }, data: { instrumentLocked: true, lockedByName: `${user.name} · ${ROLE_META[user.role].label}`, lockedAt: new Date() } });
       await logActivity({ actor: user, category: "Survey", action: "Validated & locked survey instrument — all role questionnaires approved for deployment", entityType: "Survey", entityId: survey.id });
-      await notify({ event: "survey.instrument.locked", title: "Survey instrument locked — ready to deploy", recipientRoles: ["PROGRAM_ADMIN"], body: "The HR Head has validated the questionnaires for every role. You can deploy the survey now." });
+      await notify({ event: "survey.instrument.locked", title: "Survey instrument locked — ready to deploy", link: "survey", recipientRoles: ["PROGRAM_ADMIN"], body: "The HR Head has validated the questionnaires for every role. You can deploy the survey now." });
       return NextResponse.json({ ok: true, locked: true });
     }
 
@@ -37,9 +37,9 @@ export async function POST(req: Request) {
     const wasLive = survey.status === "live";
     await prisma.survey.update({ where: { id: survey.id }, data: { instrumentLocked: false, lockedByName: null, lockedAt: null, ...(wasLive ? { status: "draft" } : {}) } });
     await logActivity({ actor: user, category: "Survey", action: wasLive ? "Unlocked survey instrument for revision — survey recalled pending re-approval" : "Unlocked survey instrument for revision", entityType: "Survey", entityId: survey.id });
-    await notify({ event: "survey.instrument.unlocked", title: "Survey instrument unlocked for revision", recipientRoles: ["PROGRAM_ADMIN"], body: wasLive ? "The live survey has been recalled. It must be re-approved by the HR Head before it is deployed again." : "The questionnaires are open for revision and must be re-approved before deployment." });
+    await notify({ event: "survey.instrument.unlocked", title: "Survey instrument unlocked for revision", link: "survey", recipientRoles: ["PROGRAM_ADMIN"], body: wasLive ? "The live survey has been recalled. It must be re-approved by the HR Head before it is deployed again." : "The questionnaires are open for revision and must be re-approved before deployment." });
     if (wasLive) {
-      await notify({ event: "survey.recalled", title: "The assessment has been paused", recipientRoles: ["EMPLOYEE", "MANAGER", "DEPT_HEAD"], body: "The survey is being revised. Your saved answers are kept; you'll be notified when it reopens." });
+      await notify({ event: "survey.recalled", title: "The assessment has been paused", link: "me_survey", recipientRoles: ["EMPLOYEE", "MANAGER", "DEPT_HEAD"], body: "The survey is being revised. Your saved answers are kept; you'll be notified when it reopens." });
     }
     return NextResponse.json({ ok: true, locked: false, recalled: wasLive });
   });

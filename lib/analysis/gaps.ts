@@ -1,10 +1,14 @@
-// Gap computation engine (BRD §6.8, §2.4) — shared by Survey Analysis (Phase 4) and Gap
-// Analysis / TNA (Phase 5). Gap = required (framework) − current (manager rating where present,
-// else self as low-confidence fallback, BRD §6.4). Perception gap = self − manager.
+// Gap computation engine (BRD §6.8, §2.4) — shared by Survey Analysis, Gap Analysis, Consolidation,
+// TNA/TNI, IDPs, paths, dashboards and the portals. Gap = required (framework) − current, where
+// current follows the org's configurable anchor (v2.1 decision 1: Manager default / Average / Lower),
+// a Department Head calibration replaces the manager value first, and self is the low-confidence
+// fallback under every anchor. Perception gap = self − the manager's ORIGINAL rating.
 import "server-only";
 import { prisma } from "@/lib/db/prisma";
-import { getRoleInstrument } from "@/lib/survey/instrument";
+import { getRoleInstrument, getAllRoleInstruments, DEFAULT_SHAPE } from "@/lib/survey/instrument";
 import { CRIT_WEIGHT, type Criticality } from "@/lib/constants";
+import { getOrgSettings } from "@/lib/settings";
+import { resolveCurrent, perceptionClass, critOf, coverageBand, bandLabel, type GapAnchor, type PerceptionClass } from "@/lib/rules";
 
 export interface EmployeeGap {
   employeeId: string;
@@ -27,6 +31,8 @@ export interface EmployeeGap {
   perception: number | null; // self - managerOriginal (never hidden by calibration)
   lowConfidence: boolean; // no manager rating
   calibrated: boolean; // a Department Head calibrated the manager rating for this item
+  criticalityDefaulted: boolean; // no criticality on the item or its domain → C2 (flagged)
+  requiredDefaulted: boolean; // competency without a required level → 3 (flagged)
 }
 
 interface RatingMaps { self: Map<string, number>; manager: Map<string, number> }
@@ -39,9 +45,19 @@ async function calibrationMap(organisationId: string): Promise<Map<string, numbe
   return m;
 }
 
-/** All per-employee, per-item gap records for the org (only items that have at least one rating). */
-export async function computeEmployeeGaps(organisationId: string): Promise<EmployeeGap[]> {
-  const employees = await prisma.employee.findMany({ where: { organisationId, active: true } });
+/** The org's active current-level anchor (Programme Admin setting, §6.8). */
+export async function getGapAnchor(organisationId: string): Promise<GapAnchor> {
+  return (await getOrgSettings(organisationId)).gapAnchor;
+}
+
+/**
+ * All per-employee, per-item gap records for the org (only items that have at least one rating).
+ * Employees flagged excludedFromAssessment (a Required value missing, decision 9) are left out.
+ * Pass `anchor` to override the org setting (e.g. a saved view preview).
+ */
+export async function computeEmployeeGaps(organisationId: string, opts: { anchor?: GapAnchor } = {}): Promise<EmployeeGap[]> {
+  const anchor = opts.anchor ?? (await getGapAnchor(organisationId));
+  const employees = await prisma.employee.findMany({ where: { organisationId, active: true, excludedFromAssessment: false } });
   const survey = await prisma.survey.findFirst({ where: { organisationId }, orderBy: { createdAt: "desc" } });
   if (!survey) return [];
 
@@ -63,30 +79,32 @@ export async function computeEmployeeGaps(organisationId: string): Promise<Emplo
   const out: EmployeeGap[] = [];
 
   for (const e of employees) {
+    if (!e.jobRole) continue;
     const roleKey = e.jobRole.toLowerCase();
     let inst = instCache.get(roleKey);
     if (!inst) { inst = await getRoleInstrument(organisationId, e.jobRole); instCache.set(roleKey, inst); }
     const ratings = byEmp.get(e.id);
     if (!ratings) continue;
 
-    const push = (itemType: "skill" | "competency", itemKey: string, name: string, domain: string | null, criticality: string, required: number) => {
+    const push = (itemType: "skill" | "competency", itemKey: string, name: string, domain: string | null, criticality: string, required: number, flags: { crit?: boolean; req?: boolean }) => {
       const self = ratings.self.get(`${itemType}:${itemKey}`) ?? null;
       const managerOriginal = ratings.manager.get(`${itemType}:${itemKey}`) ?? null;
       const calibrated = calMap.get(`${e.id}:${itemType}:${itemKey}`);
-      // Effective manager value drives the gap/ranking; the original drives the perception gap.
+      // Effective manager value (calibrated where present) feeds the anchor; the original drives perception.
       const manager = calibrated ?? managerOriginal;
-      const current = manager ?? self;
+      const current = resolveCurrent(self, manager, anchor);
       if (current == null) return;
       out.push({
-        employeeId: e.id, employeeName: e.fullName, department: e.department, businessUnit: e.businessUnit,
-        role: e.jobRole, level: e.jobLevel, itemType, itemKey, name, domain, criticality,
+        employeeId: e.id, employeeName: e.fullName, department: e.department ?? "—", businessUnit: e.businessUnit,
+        role: e.jobRole!, level: e.jobLevel ?? "—", itemType, itemKey, name, domain, criticality,
         required, self, manager, managerOriginal, current, gap: Math.max(0, required - current),
         perception: self != null && managerOriginal != null ? self - managerOriginal : null,
         lowConfidence: managerOriginal == null, calibrated: calibrated != null,
+        criticalityDefaulted: !!flags.crit, requiredDefaulted: !!flags.req,
       });
     };
-    inst.skills.forEach((s) => push("skill", s.skillId, s.name, s.domain, s.criticality, s.requiredLevel));
-    inst.competencies.forEach((c) => push("competency", c.competencyId, c.name, null, "C2", c.requiredLevel));
+    inst.skills.forEach((s) => push("skill", s.skillId, s.name, s.domain, s.criticality, s.requiredLevel, { crit: s.criticalityDefaulted }));
+    inst.competencies.forEach((c) => push("competency", c.competencyId, c.name, null, c.criticality, c.requiredLevel, { req: c.requiredDefaulted }));
   }
   return out;
 }
@@ -157,17 +175,20 @@ export function domainGaps(gaps: EmployeeGap[]): { domain: string; gap: number }
 }
 
 // --- Single-employee gap profile (BRD §6.8 drill-down) -----------------------
-export interface ProfileItem { name: string; domain: string | null; criticality: string; required: number; self: number | null; manager: number | null; managerOriginal: number | null; current: number | null; gap: number; perception: number | null; calibrated: boolean }
+export interface ProfileItem { itemType: "skill" | "competency"; itemKey: string; name: string; domain: string | null; criticality: string; required: number; self: number | null; manager: number | null; managerOriginal: number | null; current: number | null; gap: number; perception: number | null; calibrated: boolean }
 export interface EmployeeProfile {
-  employeeId: string; name: string; role: string; department: string; level: string; managerName: string | null;
+  employeeId: string; name: string; role: string; department: string; level: string; managerName: string | null; anchor: GapAnchor;
+  /** Level as "<code> · <name>" from the org's job-level bands (falls back to the raw level). */
+  levelLabel?: string; businessUnit?: string | null;
   skills: ProfileItem[]; competencies: ProfileItem[];
   avgSkillGap: number; avgCompGap: number; biggest: { name: string; gap: number } | null;
 }
 
 /** Full gap profile for one employee — every mapped role item, rated or not. */
-export async function computeEmployeeProfile(organisationId: string, employeeId: string): Promise<EmployeeProfile | null> {
+export async function computeEmployeeProfile(organisationId: string, employeeId: string, opts: { anchor?: GapAnchor } = {}): Promise<EmployeeProfile | null> {
   const emp = await prisma.employee.findFirst({ where: { id: employeeId, organisationId }, include: { manager: true } });
   if (!emp) return null;
+  const anchor = opts.anchor ?? (await getGapAnchor(organisationId));
   const inst = await getRoleInstrument(organisationId, emp.jobRole);
   const survey = await prisma.survey.findFirst({ where: { organisationId }, orderBy: { createdAt: "desc" } });
   const responses = survey ? await prisma.surveyResponse.findMany({ where: { surveyId: survey.id, employeeId }, include: { ratings: true } }) : [];
@@ -180,18 +201,19 @@ export async function computeEmployeeProfile(organisationId: string, employeeId:
     const mOriginal = manager.get(`${itemType}:${key}`) ?? null;
     const calibrated = calMap.get(`${employeeId}:${itemType}:${key}`);
     const m = calibrated ?? mOriginal; // effective manager value for the gap
-    const current = m ?? s;
-    return { name, domain, criticality, required, self: s, manager: m, managerOriginal: mOriginal, current, gap: current == null ? 0 : Math.max(0, required - current), perception: s != null && mOriginal != null ? s - mOriginal : null, calibrated: calibrated != null };
+    const current = resolveCurrent(s, m, anchor);
+    return { itemType, itemKey: key, name, domain, criticality, required, self: s, manager: m, managerOriginal: mOriginal, current, gap: current == null ? 0 : Math.max(0, required - current), perception: s != null && mOriginal != null ? s - mOriginal : null, calibrated: calibrated != null };
   };
   const skills = inst.skills.map((sk) => build("skill", sk.skillId, sk.name, sk.domain, sk.criticality, sk.requiredLevel)).sort((a, b) => b.gap - a.gap);
-  const competencies = inst.competencies.map((c) => build("competency", c.competencyId, c.name, null, "C2", c.requiredLevel)).sort((a, b) => b.gap - a.gap);
+  const competencies = inst.competencies.map((c) => build("competency", c.competencyId, c.name, null, c.criticality, c.requiredLevel)).sort((a, b) => b.gap - a.gap);
 
   const sg = skills.filter((x) => x.current != null).map((x) => x.gap);
   const cg = competencies.filter((x) => x.current != null).map((x) => x.gap);
   const all = [...skills, ...competencies].filter((x) => x.gap > 0).sort((a, b) => b.gap - a.gap);
   return {
-    employeeId: emp.id, name: emp.fullName, role: emp.jobRole, department: emp.department, level: emp.jobLevel,
-    managerName: emp.manager?.fullName ?? null,
+    employeeId: emp.id, name: emp.fullName, role: emp.jobRole ?? "—", department: emp.department ?? "—", level: emp.jobLevel ?? "—",
+    managerName: emp.manager?.fullName ?? null, anchor,
+    levelLabel: (await levelLabels(organisationId))(emp.jobLevel), businessUnit: emp.businessUnit,
     skills, competencies,
     avgSkillGap: round1(avg(sg)), avgCompGap: round1(avg(cg)), biggest: all[0] ? { name: all[0].name, gap: all[0].gap } : null,
   };
@@ -212,8 +234,10 @@ export function perceptionRows(gaps: EmployeeGap[]): PerceptionRow[] {
     return {
       itemType: g[0].itemType, itemKey: g[0].itemKey, name: g[0].name,
       avgSelf: round1(avg(selfs)), avgManager: round1(avg(mgrs)), delta: round1(avg(selfs) - avg(mgrs)),
-      over: g.filter((x) => (x.perception ?? 0) > 0).length, under: g.filter((x) => (x.perception ?? 0) < 0).length,
-      aligned: g.filter((x) => (x.perception ?? 0) === 0).length, head: g.length,
+      // Classes use the shared 0.3 threshold (decision 4) — identical on every surface incl. the report.
+      over: g.filter((x) => perceptionClass(x.perception) === "Over-confident").length,
+      under: g.filter((x) => perceptionClass(x.perception) === "Under-confident").length,
+      aligned: g.filter((x) => perceptionClass(x.perception) === "Aligned").length, head: g.length,
     };
   }).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 }
@@ -222,7 +246,7 @@ export function perceptionRows(gaps: EmployeeGap[]): PerceptionRow[] {
 export interface MatrixData {
   roles: string[];
   items: { key: string; name: string; criticality: string }[];
-  cells: Record<string, { required: number | null; gap: number | null }>; // key `${role}|${itemKey}`
+  cells: Record<string, { required: number | null; gap: number | null; avgCurrent: number | null; rated: number }>; // key `${role}|${itemKey}`
 }
 
 // Canonical role order (prototype v2.0): frontline → leadership, used everywhere roles are placed
@@ -259,22 +283,22 @@ export async function roleItemMatrix(organisationId: string, itemType: "skill" |
   const roles = sortRoles(await prisma.role.findMany({
     where: { organisationId },
     include: itemType === "skill"
-      ? { roleSkills: { include: { skill: true } } }
+      ? { roleSkills: { include: { skill: { include: { domain: true } } } } }
       : { roleCompetencies: { include: { competency: true } } },
   }), (r) => r.title, await roleOrderKeys(organisationId));
   const itemMap = new Map<string, { key: string; name: string; criticality: string }>();
   const required = new Map<string, number>(); // `${role}|${key}`
   for (const r of roles) {
     if (itemType === "skill") {
-      for (const rs of (r as typeof roles[number] & { roleSkills: { skill: { id: string; name: string; retired: boolean; criticality: string }; requiredLevel: number }[] }).roleSkills) {
+      for (const rs of (r as typeof roles[number] & { roleSkills: { skill: { id: string; name: string; retired: boolean; criticality: string | null; domain: { criticality: string | null } | null }; requiredLevel: number }[] }).roleSkills) {
         if (rs.skill.retired) continue;
-        itemMap.set(rs.skill.id, { key: rs.skill.id, name: rs.skill.name, criticality: rs.skill.criticality });
+        itemMap.set(rs.skill.id, { key: rs.skill.id, name: rs.skill.name, criticality: critOf(rs.skill.criticality, rs.skill.domain?.criticality).crit });
         required.set(`${r.title}|${rs.skill.id}`, rs.requiredLevel);
       }
     } else {
-      for (const rc of (r as typeof roles[number] & { roleCompetencies: { competency: { id: string; name: string; retired: boolean }; requiredLevel: number }[] }).roleCompetencies) {
+      for (const rc of (r as typeof roles[number] & { roleCompetencies: { competency: { id: string; name: string; retired: boolean; criticality: string }; requiredLevel: number }[] }).roleCompetencies) {
         if (rc.competency.retired) continue;
-        itemMap.set(rc.competency.id, { key: rc.competency.id, name: rc.competency.name, criticality: "C2" });
+        itemMap.set(rc.competency.id, { key: rc.competency.id, name: rc.competency.name, criticality: rc.competency.criticality || "C2" });
         required.set(`${r.title}|${rc.competency.id}`, rc.requiredLevel);
       }
     }
@@ -288,9 +312,69 @@ export async function roleItemMatrix(organisationId: string, itemType: "skill" |
   const cells: MatrixData["cells"] = {};
   for (const [k, req] of required) {
     const cur = curAgg.get(k);
-    cells[k] = { required: req, gap: cur ? round1(Math.max(0, req - avg(cur))) : null };
+    // Role-by-item current = the plain average of the anchored ratings of employees in that role.
+    cells[k] = { required: req, gap: cur ? round1(Math.max(0, req - avg(cur))) : null, avgCurrent: cur ? round1(avg(cur)) : null, rated: cur?.length ?? 0 };
   }
   return { roles: roles.map((r) => r.title), items: [...itemMap.values()].sort((a, b) => a.name.localeCompare(b.name)), cells };
+}
+
+// --- Job-level labels (BRD §7.1: bands display as "<code> · <name>") ----------
+/** Resolver from an employee's stored level (band code or name) to "<code> · <name>". */
+export async function levelLabels(organisationId: string): Promise<(level: string | null | undefined) => string> {
+  const bands = await prisma.jobLevelBand.findMany({ where: { organisationId }, select: { code: true, name: true } });
+  const m = new Map<string, string>();
+  bands.forEach((b) => { const l = bandLabel(b.code, b.name); m.set(b.code.toLowerCase(), l); m.set(b.name.toLowerCase(), l); });
+  return (level) => (!level ? "—" : m.get(level.toLowerCase()) ?? level);
+}
+
+// --- Response coverage (BRD §6.8) ---------------------------------------------
+export interface ItemCoverage { rated: number; inScope: number; pct: number; lowConfidence: boolean }
+
+/**
+ * Coverage per item = rated ÷ in-scope headcount. In-scope = active, assessable employees whose role
+ * requires the item; rated = distinct employees with a gap record (a usable current level) for it.
+ * Items below 60 % are low-confidence and must not drive spend (TNI / budget exclude them).
+ * Keyed by itemKey. Pass `employeeIds` to restrict both sides to a viewer's scope.
+ */
+export async function itemCoverage(organisationId: string, gaps: EmployeeGap[], opts: { employeeIds?: Iterable<string> } = {}): Promise<Map<string, ItemCoverage>> {
+  const only = opts.employeeIds ? new Set(opts.employeeIds) : null;
+  const [employees, instruments] = await Promise.all([
+    prisma.employee.findMany({ where: { organisationId, active: true, excludedFromAssessment: false, jobRole: { not: null } }, select: { id: true, jobRole: true } }),
+    getAllRoleInstruments(organisationId, DEFAULT_SHAPE),
+  ]);
+  const itemsByRole = new Map<string, string[]>();
+  instruments.forEach((i) => itemsByRole.set(i.roleTitle.toLowerCase(), [...i.skills.map((s) => s.skillId), ...i.competencies.map((c) => c.competencyId)]));
+  const inScope = new Map<string, number>();
+  for (const e of employees) {
+    if (only && !only.has(e.id)) continue;
+    for (const k of itemsByRole.get((e.jobRole || "").toLowerCase()) || []) inScope.set(k, (inScope.get(k) || 0) + 1);
+  }
+  const rated = new Map<string, Set<string>>();
+  for (const g of gaps) {
+    if (only && !only.has(g.employeeId)) continue;
+    const s = rated.get(g.itemKey) || new Set<string>(); s.add(g.employeeId); rated.set(g.itemKey, s);
+  }
+  const out = new Map<string, ItemCoverage>();
+  for (const k of new Set([...inScope.keys(), ...rated.keys()])) {
+    const r = rated.get(k)?.size ?? 0, n = inScope.get(k) ?? 0;
+    const pct = n ? Math.round((r / n) * 100) : 0;
+    out.set(k, { rated: r, inScope: n, pct, lowConfidence: coverageBand(pct).lowConfidence });
+  }
+  return out;
+}
+
+// --- Perception by department (BRD §6.8 Perception tab, TNA report) -----------
+export interface DeptPerception { department: string; avgSelf: number; avgManager: number; delta: number; cls: PerceptionClass | null; head: number }
+
+/** Self vs the manager's ORIGINAL rating per department, sorted by |Δ| descending (0.3 classes). */
+export function perceptionByDepartment(gaps: EmployeeGap[]): DeptPerception[] {
+  const map = new Map<string, EmployeeGap[]>();
+  gaps.filter((g) => g.perception != null).forEach((g) => { const a = map.get(g.department) || []; a.push(g); map.set(g.department, a); });
+  return [...map.entries()].map(([department, g]) => {
+    const s = avg(g.map((x) => x.self!)), m = avg(g.map((x) => x.managerOriginal!));
+    const delta = round1(s - m);
+    return { department, avgSelf: round1(s), avgManager: round1(m), delta, cls: perceptionClass(delta), head: new Set(g.map((x) => x.employeeId)).size };
+  }).sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 }
 
 /** Confirmed focus-group triangulation direction per canonical item (for gap-row tags). */

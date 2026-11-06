@@ -34,7 +34,7 @@ export async function OversightView() {
 
       <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(4,1fr)", marginBottom: 16 }}>
         {kpi("Calibrations", o.counts.calibrations, "this cycle")}
-        {kpi("Direction", `${o.direction.net > 0 ? "+" : ""}${o.direction.net}`, `net · ${o.direction.up} up / ${o.direction.down} down`)}
+        {kpi("Net direction", `${o.direction.net > 0 ? "+" : ""}${o.direction.net}`, `Σ(calibrated − original) · ${o.direction.up} raised / ${o.direction.down} lowered`)}
         {kpi("Sent back", o.counts.sentBack, "to managers")}
         {kpi("Dept heads active", o.counts.headsActive, "making changes")}
       </div>
@@ -42,8 +42,8 @@ export async function OversightView() {
       {o.byHead.length > 0 && (
         <div className="card pad0" style={{ marginBottom: 16 }}>
           <div style={{ padding: "14px 20px 4px" }}><h3>By department head</h3></div>
-          <table><thead><tr><th>Department head</th><th>Calibrations</th></tr></thead>
-            <tbody>{o.byHead.map((h) => <tr key={h.name}><td style={{ fontWeight: 600 }}>{h.name}</td><td>{h.count}</td></tr>)}</tbody>
+          <table><thead><tr><th>Department head</th><th>Calibrations</th><th>Sent back</th><th>Total actions</th></tr></thead>
+            <tbody>{o.byHead.map((h) => <tr key={h.name}><td style={{ fontWeight: 600 }}>{h.name}</td><td>{h.calibrations}</td><td>{h.sentBack}</td><td>{h.count}</td></tr>)}</tbody>
           </table>
         </div>
       )}
@@ -55,10 +55,10 @@ export async function OversightView() {
             <thead><tr><th>Action</th><th>Employee</th><th>Item</th><th>Change</th><th>By</th><th>When</th><th>Reason / note</th></tr></thead>
             <tbody>
               {o.activity.map((a, i) => (
-                <tr key={i}>
+                <tr key={`${a.at}-${i}`}>
                   <td>{a.type === "Calibrated"
-                    ? <span className="crit" style={{ background: "var(--brass-050)", color: "#795618", borderColor: "#e8d6ad" }}>Calibrated</span>
-                    : <span className="crit" style={{ background: "#eef1ee", color: "var(--muted)", borderColor: "#dde3de" }}>Sent back</span>}</td>
+                    ? <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)" }}>Calibrated</span>
+                    : <span className="crit" style={{ background: "#eef1ee", color: "var(--muted)", borderColor: "#dde3de" }}>{a.type}</span>}</td>
                   <td style={{ fontWeight: 600 }}>{a.employeeName}</td>
                   <td>{a.itemName}</td>
                   <td>{a.change ?? "—"}</td>

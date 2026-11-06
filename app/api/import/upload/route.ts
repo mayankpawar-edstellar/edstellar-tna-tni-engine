@@ -6,14 +6,35 @@ import { requireApiUser, handle } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
-import { readWorkbook, sheetObjects, col } from "@/lib/framework/workbook";
-import { parseStructuredWorkbooks } from "@/lib/framework/build";
+import { readWorkbook, documentText, workbookText } from "@/lib/framework/workbook";
+import { parseJdWorkbook, parseCfWorkbook, jdStats, cfStats, cfDetectedLine, jdParsedLine } from "@/lib/framework/tables";
+import { loadSources } from "@/lib/framework/sources";
+import { assertAiStep, logAiAction, AiStepManualError } from "@/lib/ai/governance";
+import { parseJobDescriptions, toJdTables } from "@/lib/ai/framework-parser";
+import { startJob } from "@/lib/jobs/runner";
 
-// Upload a Job-Description workbook or the (optional) competency framework file. Files are saved
-// to local storage; a structured workbook is read straight away so the upload reports what it
-// found. The framework itself is built in the Framework step.
+// Upload a Job-Description source or the framework workbook (BRD v2.1 §6.1/§6.2). The upload is
+// parsed straight away and held "in progress" — nothing is applied until the reviewer confirms:
+//  - JD workbook (JD Summary / Role-Skill / Role-Competency): shows JDs parsed, skill requirements
+//    and distinct skills → "Confirm & hand off" (POST ./confirm).
+//  - JD documents (PDF / DOCX / TXT): AI "JD parsing" produces the same three tables in a
+//    background job (Accept / Modify / Manual), then "Confirm & hand off".
+//  - Framework workbook (Skills Taxonomy / Competency Dictionary): "N domains · N skills · N
+//    competencies detected", each competency "valid" or "missing definition" → "Apply to framework".
 const SOURCE_LABEL: Record<string, string> = { jd: "Job Descriptions", competencyFramework: "Competency framework" };
 const STORAGE = path.join(process.cwd(), "storage", "uploads");
+
+/** Current state of both framework sources (for the intake screens). */
+export async function GET() {
+  return handle(async () => {
+    const user = await requireApiUser();
+    assertCan(user, "framework.import", "V");
+    const org = await getActiveOrg();
+    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    const s = await loadSources(org.id);
+    return NextResponse.json({ jd: s.jd, cf: s.cf });
+  });
+}
 
 export async function POST(req: Request) {
   return handle(async () => {
@@ -30,38 +51,72 @@ export async function POST(req: Request) {
     const file = form.get("file");
     if (!(file instanceof File)) return NextResponse.json({ error: "No file provided" }, { status: 400 });
 
-    const dir = path.join(STORAGE, org.id);
-    await fs.mkdir(dir, { recursive: true });
-    const safeName = `${source}-${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`;
-    const filePath = path.join(dir, safeName);
     const buf = Buffer.from(await file.arrayBuffer());
-    await fs.writeFile(filePath, buf);
-
-    // Read structured workbooks now so the upload confirms what the build will use.
-    let summary: string | null = null;
     const sheets = readWorkbook(buf, file.name);
-    if (sheets && source === "jd") {
-      const parsed = parseStructuredWorkbooks(sheets, null);
-      summary = parsed ? `${parsed.jd.roles.length} roles parsed` : "no role → skill sheet found — will be parsed as free text with AI";
-    } else if (sheets && source === "competencyFramework") {
-      const tax = sheets.flatMap((sh) => sheetObjects(sh, ["Domain", "Skill"]));
-      const dict = sheets.flatMap((sh) => sheetObjects(sh, ["Competency", "Definition"]));
-      const domains = new Set(tax.map((r) => col(r, "Domain")).filter(Boolean));
-      summary = `${tax.length} skills in ${domains.size} domains · ${dict.length} competencies parsed`;
+    const save = async () => {
+      const dir = path.join(STORAGE, org.id);
+      await fs.mkdir(dir, { recursive: true });
+      const filePath = path.join(dir, `${source}-${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`);
+      await fs.writeFile(filePath, buf);
+      return filePath;
+    };
+    const hold = async (filePath: string, stats: object) => {
+      const data = { status: "in_progress", method: "Upload", fileName: file.name, filePath, statsJson: JSON.stringify(stats) };
+      await prisma.importBatch.upsert({ where: { organisationId_source: { organisationId: org.id, source } }, update: data, create: { organisationId: org.id, source, ...data } });
+    };
+
+    // ---------------------------------------------------------------- framework workbook
+    if (source === "competencyFramework") {
+      const cf = sheets ? parseCfWorkbook(sheets) : null;
+      if (!cf) return NextResponse.json({ error: "No Skills Taxonomy (Domain, Skill, Domain Definition) or Competency Dictionary (Competency, Definition) sheet found. Upload the framework workbook (.xlsx or .csv)." }, { status: 400 });
+      const stats = cfStats(cf);
+      const filePath = await save();
+      await hold(filePath, { tables: cf, stats, mode: "structured" });
+      await logActivity({ actor: user, category: "Data Import", action: `Uploaded ${SOURCE_LABEL[source]} (${file.name} — ${cfDetectedLine(stats)}${stats.missingDefinitions ? `, ${stats.missingDefinitions} missing definition` : ""})`, entityType: "ImportBatch", entityId: org.id });
+      return NextResponse.json({ ok: true, fileName: file.name, status: "in_progress", needsConfirm: true, summary: cfDetectedLine(stats), stats, tables: cf });
     }
 
-    await prisma.importBatch.upsert({
-      where: { organisationId_source: { organisationId: org.id, source } },
-      update: { status: "applied", method: "Upload", fileName: file.name, filePath, statsJson: JSON.stringify({ size: file.size, summary }) },
-      create: { organisationId: org.id, source, status: "applied", method: "Upload", fileName: file.name, filePath, statsJson: JSON.stringify({ size: file.size, summary }) },
-    });
+    // ---------------------------------------------------------------- structured JD workbook
+    const jd = sheets ? parseJdWorkbook(sheets) : null;
+    if (jd) {
+      const stats = jdStats(jd);
+      const filePath = await save();
+      await hold(filePath, { tables: jd, stats, mode: "structured" });
+      await logActivity({ actor: user, category: "Data Import", action: `Uploaded ${SOURCE_LABEL[source]} (${file.name} — ${jdParsedLine(stats)})`, entityType: "ImportBatch", entityId: org.id });
+      return NextResponse.json({ ok: true, fileName: file.name, status: "in_progress", needsConfirm: true, mode: "structured", summary: jdParsedLine(stats), stats, tables: jd });
+    }
 
-    await logActivity({
-      actor: user, category: "Data Import",
-      action: `Uploaded ${SOURCE_LABEL[source]} (${file.name}${summary ? ` — ${summary}` : ""})`,
-      entityType: "ImportBatch", entityId: org.id,
+    // ---------------------------------------------------------------- JD documents → AI parsing
+    const text = sheets ? workbookText(sheets) : documentText(buf, file.name);
+    if (!text) return NextResponse.json({ error: "Couldn't read any text from this file. Upload the structured JD workbook (JD Summary, Role-Skill, Role-Competency) or a text-based PDF / DOCX." }, { status: 400 });
+    try {
+      await assertAiStep("JD parsing");
+    } catch (e) {
+      if (e instanceof AiStepManualError) {
+        await logAiAction({ actor: user, step: "JD parsing", action: "Manual", detail: `${file.name} not parsed — structured JD workbook required` });
+        return NextResponse.json({ error: `${e.message} Upload the structured JD workbook (JD Summary, Role-Skill, Role-Competency) instead.`, manual: true }, { status: 409 });
+      }
+      throw e;
+    }
+    const filePath = await save();
+    await hold(filePath, { mode: "ai", parsing: true });
+    const org_ = org;
+    const jobId = await startJob("jd.parse", { fileName: file.name }, async (ctx) => {
+      await ctx.setProgress(10);
+      const parsed = await parseJobDescriptions(text, { vision: org_.vision, goals: org_.goals, priorities: org_.priorities }).catch(async (e) => {
+        await prisma.importBatch.update({ where: { organisationId_source: { organisationId: org_.id, source: "jd" } }, data: { statsJson: JSON.stringify({ mode: "ai", error: e instanceof Error ? e.message : "AI parsing failed" }) } });
+        throw e;
+      });
+      await ctx.setProgress(85);
+      const tables = toJdTables(parsed);
+      const stats = jdStats(tables);
+      await prisma.importBatch.update({
+        where: { organisationId_source: { organisationId: org_.id, source: "jd" } },
+        data: { statsJson: JSON.stringify({ tables, stats, mode: "ai", aiFlags: parsed.flags }) },
+      });
+      await logActivity({ actor: user, category: "Data Import", action: `AI-parsed ${SOURCE_LABEL.jd} (${file.name} — ${jdParsedLine(stats)}) for review`, entityType: "ImportBatch", entityId: org_.id });
+      return { stats, summary: jdParsedLine(stats) };
     });
-
-    return NextResponse.json({ ok: true, fileName: file.name, summary });
+    return NextResponse.json({ ok: true, fileName: file.name, status: "in_progress", needsConfirm: true, mode: "ai", jobId });
   });
 }

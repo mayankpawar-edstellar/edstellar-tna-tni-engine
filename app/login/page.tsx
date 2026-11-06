@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
-import { getCurrentUser, portalFor } from "@/lib/auth/session";
-import { homeForPortal } from "@/lib/constants";
+import { getCurrentUser } from "@/lib/auth/session";
+import { homeForRole } from "@/lib/constants";
 import { LoginForm } from "@/components/LoginForm";
 
 export default async function LoginPage() {
   const user = await getCurrentUser();
-  if (user) redirect("/" + homeForPortal(portalFor(user)));
+  if (user) redirect("/" + homeForRole(user.role));
 
   return (
     <div className="login-wrap">

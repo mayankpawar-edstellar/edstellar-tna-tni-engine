@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TNA/TNI Teaser</title>
+<meta name="description" content="45-second teaser for the Edstellar TNA/TNI Engine, with voice-over and music.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --p:#2d2a7c;--p6:#4440b0;--p9:#1e1b5a;--p05:#eceafb;--c:#e8573a;--chi:#ff8a6e;--c05:#fdebe6;
+  --bg:#0c0b22;--ink:#16162a;--muted:#a9a7d6;
+  --crit:#9b2c1c;--crit-bg:#f6d5cd;--high:#c2410c;--high-bg:#fde2d3;--mod:#a16207;--mod-bg:#fdf0c7;--lm:#5f7a1f;--lm-bg:#ecf3d6;--ok:#15803d;--ok-bg:#dcf3e4;
+  --serif:'Fraunces',Georgia,serif;--sans:'Inter',system-ui,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#050414;overflow:hidden;font-family:var(--sans);-webkit-font-smoothing:antialiased}
+#wrap{position:fixed;inset:0 0 56px 0}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center;overflow:hidden;color:#fff;border-radius:12px;
+  background:radial-gradient(1400px 900px at 20% 0%,#2b2780 0%,#15134a 45%,var(--bg) 100%)}
+#stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(1200px 800px at 50% 50%,transparent 60%,rgba(0,0,0,.45))}
+.orb{position:absolute;border-radius:50%;filter:blur(90px);opacity:.45;animation:drift 18s ease-in-out infinite alternate}
+.orb.a{width:700px;height:700px;background:#4440b0;left:-200px;top:-200px}
+.orb.b{width:600px;height:600px;background:#e8573a;right:-220px;bottom:-240px;opacity:.28;animation-duration:22s}
+@keyframes drift{to{transform:translate(160px,90px) scale(1.15)}}
+
+/* scenes: .on starts the choreography; children animate with --d delays */
+.scene{position:absolute;inset:0;display:grid;place-items:center;opacity:0;visibility:hidden;transition:opacity .6s,visibility .6s}
+.scene.on{opacity:1;visibility:visible}
+.scene .x{opacity:0}
+.scene.on .x{animation:var(--a,up) .8s cubic-bezier(.2,.8,.2,1) var(--d,0s) both}
+@keyframes up{from{opacity:0;transform:translateY(40px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}to{opacity:1;transform:none}}
+@keyframes slam{from{opacity:0;transform:scale(1.8);filter:blur(10px)}to{opacity:1;transform:none;filter:none}}
+@keyframes left{from{opacity:0;transform:translateX(-80px)}to{opacity:1;transform:none}}
+@keyframes right{from{opacity:0;transform:translateX(80px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.tag{position:absolute;top:70px;left:90px;font:800 18px var(--sans);letter-spacing:.28em;text-transform:uppercase;color:var(--chi);display:flex;gap:14px;align-items:center}
+.tag b{background:var(--c);color:#fff;border-radius:8px;padding:4px 10px;letter-spacing:.1em}
+.h{font:600 84px/1.08 var(--serif);text-align:center;margin:0;letter-spacing:-.01em}
+.h em{font-style:normal;color:var(--chi)}
+.sub{font-size:30px;color:var(--muted);text-align:center;margin-top:22px}
+
+/* s1 */
+.ghost{position:absolute;inset:0;display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:60px;opacity:.07}
+.ghost i{border:1px solid #fff}
+.qm{position:absolute;font:600 120px var(--serif);color:#fff;opacity:0}
+.scene.on .qm{animation:qm 4s ease-in-out var(--d) both}
+@keyframes qm{0%{opacity:0;transform:translateY(30px) rotate(-10deg)}30%{opacity:.14}100%{opacity:0;transform:translateY(-60px) rotate(10deg)}}
+.typ{border-right:6px solid var(--c);padding-right:8px;white-space:nowrap;overflow:hidden;width:0;display:inline-block}
+.scene.on .typ{animation:type 1.6s steps(38) .15s forwards,caret .7s step-end infinite}
+@keyframes type{to{width:100%}}@keyframes caret{50%{border-color:transparent}}
+/* s2 */
+.slams{display:flex;flex-direction:column;gap:26px;align-items:center}
+.slams div{--a:slam;font:700 104px/1 var(--serif);position:relative}
+.slams div::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:8px;border-radius:4px;background:var(--c);transform:scaleX(0);transform-origin:left}
+.scene.on .slams div::after{animation:line .5s ease var(--dd) forwards}
+@keyframes line{to{transform:scaleX(1)}}
+/* s3 logo */
+.logo{display:flex;flex-direction:column;align-items:center}
+.mk{width:180px;height:180px;border-radius:46px;background:linear-gradient(135deg,var(--c),var(--chi));display:grid;place-items:center;font:600 108px var(--serif);box-shadow:0 30px 90px rgba(232,87,58,.5);--a:pop}
+.ring{position:absolute;width:180px;height:180px;border-radius:50%;border:3px solid var(--chi);opacity:0}
+.scene.on .ring{animation:ring 1.6s ease-out .2s}
+.scene.on .ring.r2{animation-delay:.5s}
+@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(6)}}
+.brand{font:600 120px/1 var(--serif);margin-top:44px}
+.prod{font:700 30px var(--sans);letter-spacing:.42em;text-transform:uppercase;color:var(--chi);margin-top:18px}
+/* panels */
+.panel{background:rgba(255,255,255,.96);color:var(--ink);border-radius:28px;padding:34px 38px;box-shadow:0 40px 100px rgba(0,0,0,.45)}
+.row{display:flex;gap:40px;align-items:center}
+.doc{width:200px;height:250px;border-radius:18px;background:#fff;color:var(--ink);padding:22px;box-shadow:0 20px 50px rgba(0,0,0,.4);--a:left}
+.doc b{display:block;font-size:20px;margin-bottom:14px}.doc i{display:block;height:9px;border-radius:5px;background:#e5e5f0;margin-bottom:10px}
+.docs{display:grid;grid-template-columns:repeat(2,200px);gap:22px}
+.arrow{display:flex;flex-direction:column;align-items:center;gap:12px;font:800 22px var(--sans);color:var(--chi);--a:fade}
+.arrow span{font-size:70px;line-height:1}
+.chips{display:grid;grid-template-columns:repeat(3,250px);gap:16px;width:830px}
+.chips div{--a:pop;border-radius:16px;padding:20px 22px;font-size:22px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
+.chips small{font-size:15px;font-weight:800;border-radius:8px;padding:3px 9px;background:rgba(255,255,255,.7)}
+/* survey */
+.rater{display:grid;grid-template-columns:220px 1fr 220px;align-items:center;gap:26px;margin:26px 0}
+.rater b{font:700 32px var(--sans)}
+.scale7{display:flex;gap:12px}
+.scale7 span{width:86px;height:66px;border-radius:16px;border:3px solid #e1e0f0;display:grid;place-items:center;font:700 24px var(--sans);color:#8a88a8;transition:all .3s}
+.scale7 span.sel{background:var(--p);border-color:var(--p);color:#fff;transform:scale(1.08)}
+.scale7 span.req{box-shadow:inset 0 -6px 0 var(--c)}
+.delta{font:800 30px var(--sans);color:var(--high);--a:pop}
+/* themes */
+.themes{display:grid;grid-template-columns:repeat(3,480px);gap:30px}
+.th{--a:pop;background:#fff;color:var(--ink);border-radius:24px;padding:30px;box-shadow:0 30px 70px rgba(0,0,0,.4);min-height:250px}
+.th .v{display:inline-block;font:800 18px var(--sans);border-radius:10px;padding:6px 14px}
+.v1{background:var(--ok-bg);color:var(--ok)}.v2{background:var(--high-bg);color:var(--high)}.v3{background:#e3e9f9;color:#33507e}
+.th h4{font:600 32px/1.2 var(--serif);margin:18px 0 10px}.th p{font-size:20px;color:#5b5f75;margin:0}
+.route{margin-top:46px;font:700 34px var(--sans);text-align:center;--a:up}
+.route em{font-style:normal;color:var(--chi)}
+/* heat */
+.heat{display:grid;grid-template-columns:330px repeat(8,128px);gap:9px}
+.heat .hh{font:700 19px var(--sans);color:var(--muted);text-align:center;align-self:end;padding-bottom:6px}
+.heat .rh{font:700 22px var(--sans);display:flex;align-items:center}
+.heat .hc{--a:pop;height:66px;border-radius:14px;display:grid;place-items:center;font:800 24px var(--sans)}
+.heat .na{background:repeating-linear-gradient(45deg,rgba(255,255,255,.06),rgba(255,255,255,.06) 6px,transparent 6px,transparent 12px);color:#6d6b9a}
+.b-critical{background:var(--crit-bg);color:var(--crit)}.b-high{background:var(--high-bg);color:var(--high)}.b-moderate{background:var(--mod-bg);color:var(--mod)}.b-lowmod{background:var(--lm-bg);color:var(--lm)}.b-ok{background:var(--ok-bg);color:var(--ok)}
+.hot{position:relative}
+.scene.on .hot::after{content:"";position:absolute;inset:-8px;border-radius:18px;border:4px solid #fff;animation:pulse 1.2s ease-in-out 1.8s infinite;opacity:0}
+@keyframes pulse{0%,100%{opacity:0;transform:scale(1)}50%{opacity:1;transform:scale(1.08)}}
+.callout{--a:up;margin:34px auto 0;width:max-content;text-align:center;background:var(--c);border-radius:22px;padding:24px 30px;font:700 28px var(--sans);box-shadow:0 30px 70px rgba(232,87,58,.45)}
+.callout small{display:block;font-size:19px;font-weight:600;opacity:.9;margin-top:4px}
+/* plan */
+.plan{display:grid;grid-template-columns:repeat(3,520px);gap:34px}
+.plan .col{--a:up;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:26px;padding:28px}
+.plan h5{font:800 18px var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--chi);margin:0 0 20px}
+.bar{display:grid;grid-template-columns:170px 1fr;gap:14px;align-items:center;font-size:18px;font-weight:600;margin-bottom:16px}
+.bar i{display:block;height:20px;border-radius:10px;background:linear-gradient(90deg,var(--c),var(--chi));width:0}
+.scene.on .bar i{animation:grow 1s cubic-bezier(.2,.8,.2,1) var(--d) forwards}
+@keyframes grow{to{width:var(--w)}}
+.pc{--a:right;background:#fff;color:var(--ink);border-radius:16px;padding:14px 18px;margin-bottom:12px;font-size:19px;font-weight:700;display:flex;justify-content:space-between}
+.pc span{font-size:15px;color:#fff;background:var(--p);border-radius:8px;padding:3px 9px}
+.gantt{position:relative;height:300px}
+.gantt .gl{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.12)}
+.ev{position:absolute;height:34px;border-radius:9px;width:0;font:800 14px var(--sans);display:flex;align-items:center;padding-left:10px;overflow:hidden;white-space:nowrap}
+.scene.on .ev{animation:grow .9s cubic-bezier(.2,.8,.2,1) var(--d) forwards}
+.lock{--a:pop;margin-top:16px;display:inline-flex;gap:10px;align-items:center;font:800 20px var(--sans);background:#fff;color:var(--p);border-radius:12px;padding:10px 16px}
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,360px);gap:30px}
+.st{--a:up;text-align:center;border-radius:28px;padding:40px 20px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12)}
+.st b{display:block;font:700 108px/1 var(--sans);letter-spacing:-.03em;background:linear-gradient(180deg,#fff,var(--chi));-webkit-background-clip:text;background-clip:text;color:transparent}
+.st span{font-size:24px;color:var(--muted);font-weight:600}
+/* end */
+.cta{--a:up;margin-top:40px;display:inline-flex;gap:14px;align-items:center;background:var(--c);border-radius:18px;padding:20px 34px;font:800 30px var(--sans);box-shadow:0 20px 60px rgba(232,87,58,.45)}
+.tagline{font:600 64px var(--serif);margin-top:30px}
+
+.still .scene .x,.still .scene .typ{animation:none!important;opacity:1!important}.still .typ{width:auto!important;border-color:transparent}.still .bar i,.still .ev{animation:none!important;width:var(--w)!important}.still .qm{display:none}
+/* subtitles */
+#sub{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);max-width:1400px;text-align:center;font:600 32px/1.35 var(--sans);color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.6);background:rgba(10,8,34,.55);padding:12px 26px;border-radius:14px;transition:opacity .3s;z-index:5}
+#sub:empty,#sub.off{opacity:0}
+#gate{position:absolute;inset:0;z-index:20;display:grid;place-items:center;text-align:center;cursor:pointer;background:radial-gradient(1200px 800px at 50% 40%,#2b2780,#0c0b22)}
+#gate .pl{width:170px;height:170px;border-radius:50%;background:var(--c);display:grid;place-items:center;font-size:70px;margin:0 auto 40px;box-shadow:0 0 0 22px rgba(232,87,58,.22);transition:transform .2s}
+#gate:hover .pl{transform:scale(1.06)}
+#gate h2{font:600 76px var(--serif);margin:0 0 12px}#gate p{font-size:28px;color:var(--muted);margin:0}
+
+/* controls */
+#ctl{position:fixed;left:0;right:0;bottom:0;height:56px;background:#07061a;border-top:1px solid #1d1b44;display:flex;align-items:center;gap:12px;padding:0 16px;color:#d6d4f5;font-size:13px}
+#ctl button{background:#16143a;color:#eceafb;border:1px solid #2a2766;border-radius:8px;height:34px;min-width:38px;padding:0 12px;font:600 13px var(--sans);cursor:pointer}
+#ctl button.on{background:var(--c);border-color:var(--c);color:#fff}
+#bar{flex:1;height:8px;background:#1d1b44;border-radius:5px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--c),var(--chi))}
+#tm{font-variant-numeric:tabular-nums;color:#a9a7d6;min-width:90px}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div class="orb a"></div><div class="orb b"></div>
+
+  <section class="scene" id="s1">
+    <div class="ghost"></div>
+    <h1 class="h"><span class="typ">Most training plans start with a guess.</span></h1>
+  </section>
+
+  <section class="scene" id="s2">
+    <div class="slams">
+      <div class="x" style="--d:.1s;--dd:.6s">Budget spent.</div>
+      <div class="x" style="--d:1.1s;--dd:1.6s">Gaps still <em style="font-style:normal;color:var(--chi)">open.</em></div>
+      <div class="x" style="--d:2.2s;--dd:2.7s">No proof why.</div>
+    </div>
+  </section>
+
+  <section class="scene" id="s3">
+    <div class="logo"><div class="ring"></div><div class="ring r2"></div>
+      <div class="mk x">E</div>
+      <div class="brand x" style="--d:.4s">Edstellar</div>
+      <div class="prod x" style="--d:.8s">TNA / TNI Engine</div>
+      <div class="sub x" style="--d:1.1s">Training Needs Analysis &amp; Identification, in one governed cycle</div>
+    </div>
+  </section>
+
+  <section class="scene" id="s4">
+    <div class="tag x"><b>01</b>Build the framework</div>
+    <div class="row">
+      <div class="docs"></div>
+      <div class="arrow x" style="--d:.7s"><span>→</span>✦ AI</div>
+      <div class="chips" id="chips"></div>
+    </div>
+  </section>
+
+  <section class="scene" id="s5">
+    <div class="tag x"><b>02</b>Assess · self + manager</div>
+    <div class="panel x" style="--a:pop">
+      <div style="font:600 40px var(--serif);margin-bottom:6px">Predictive Maintenance</div>
+      <div style="font-size:21px;color:#5b5f75">Required level: 3.5 — Practitioner+</div>
+      <div class="rater"><b>Self</b><div class="scale7" id="sc1"></div><span></span></div>
+      <div class="rater" style="margin-bottom:0"><b>Manager</b><div class="scale7" id="sc2"></div><div class="delta x" style="--d:2.3s">Δ +1.5<br><span style="font-size:20px">Over-confident</span></div></div>
+    </div>
+  </section>
+
+  <section class="scene" id="s6">
+    <div class="tag x"><b>03</b>Focus groups · AI triangulation</div>
+    <div>
+      <div class="themes">
+        <div class="th x" style="--d:.3s"><span class="v v1">Corroborates</span><h4>Sensor data unused</h4><p>Technicians never trained to read trend charts.</p></div>
+        <div class="th x" style="--d:.6s"><span class="v v2">Contradicts</span><h4>Permit-to-work differs by shift</h4><p>Root cause: process, not skill.</p></div>
+        <div class="th x" style="--d:.9s"><span class="v v3">Extends</span><h4>Cobot safety</h4><p>A need the survey never asked about.</p></div>
+      </div>
+      <div class="route x" style="--d:1.6s">Broken process? <em>Routed to its owner</em> — not the training budget.</div>
+    </div>
+  </section>
+
+  <section class="scene" id="s7">
+    <div class="tag x"><b>04</b>Gap analysis</div>
+    <div style="margin-top:-60px"><div class="heat" id="heat"></div>
+    <div class="callout x" style="--d:1.9s">Maintenance Technician × Predictive Maintenance · 2.6 Critical<small>52 people · 94% coverage · drill down to every person</small></div></div>
+  </section>
+
+  <section class="scene" id="s8">
+    <div class="tag x"><b>05</b>Prioritise · plan · schedule</div>
+    <div class="plan">
+      <div class="col x" style="--d:.1s"><h5>Ranked by impact</h5>
+        
+      </div>
+      <div class="col x" style="--d:.8s"><h5>Programmes</h5>
+        <div class="pc x" style="--d:1.0s">Predictive Maintenance <span>58</span></div>
+        <div class="pc x" style="--d:1.15s">Lean Practitioner <span>71</span></div>
+        <div class="pc x" style="--d:1.3s">EHS Refresher <span>64</span></div>
+        <div class="pc x" style="--d:1.45s">Root Cause Analysis <span>46</span></div>
+        <div class="pc x" style="--d:1.6s">Power BI for Plants <span>49</span></div>
+      </div>
+      <div class="col x" style="--d:1.6s"><h5>Locked calendar · 2027</h5>
+        <div class="gantt" id="gantt"></div>
+        <div class="lock x" style="--d:3.1s">🔒 34 sessions locked</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" id="s9">
+    <div>
+      <h2 class="h x" style="margin-bottom:60px">Evidence in. <em>A defensible plan out.</em></h2>
+      <div class="stats">
+        <div class="st x" style="--d:.2s"><b data-n="301">0</b><span>employees assessed</span></div>
+        <div class="st x" style="--d:.35s"><b data-n="5418">0</b><span>ratings captured</span></div>
+        <div class="st x" style="--d:.5s"><b data-n="7">0</b><span>ranked programmes</span></div>
+        <div class="st x" style="--d:.65s"><b data-n="34">0</b><span>sessions scheduled</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="scene" id="s10">
+    <div class="logo">
+      <div class="mk x">E</div>
+      <div class="brand x" style="--d:.3s;font-size:96px;margin-top:34px">Edstellar TNA / TNI Engine</div>
+      <div class="tagline x" style="--d:.7s">Train what <em style="font-style:normal;color:var(--chi)">matters.</em></div>
+      <div class="cta x" style="--d:1.1s">Book a demo →</div>
+    </div>
+  </section>
+
+  <div id="sub" class="off"></div>
+  <div id="gate"><div><div class="pl">▶</div><h2>Edstellar TNA / TNI Engine</h2><p>45-second teaser · voice-over &amp; music · click to play</p></div></div>
+</div></div>
+
+<div id="ctl">
+  <button id="bPlay">❚❚</button><button id="bRe" title="Replay">↺</button>
+  <span id="tm">0:00 / 0:45</span><div id="bar"><i></i></div>
+  <button id="bVo" class="on" title="Voice-over">🔊 Voice</button><button id="bMu" class="on" title="Music">♫ Music</button>
+  <button id="bFs" title="Fullscreen">⤢</button>
+</div>
+
+<script>
+const $=s=>document.querySelector(s),stage=$("#stage");
+function fit(){const s=Math.min((innerWidth-16)/1920,(innerHeight-72)/1080);stage.style.transform=`translate(-50%,-50%) scale(${s})`}
+addEventListener("resize",fit);fit();
+
+/* ---------- build repeated visuals ---------- */
+$("#s1 .ghost").innerHTML="<i></i>".repeat(12*18);
+[[180,160,.2],[1500,200,.8],[320,760,1.4],[1620,720,.5],[900,120,1.1],[1100,820,1.8]].forEach(([x,y,d])=>$("#s1").insertAdjacentHTML("beforeend",`<div class="qm" style="left:${x}px;top:${y}px;--d:${d}s">?</div>`));
+$("#s4 .docs").innerHTML=["Maintenance Technician","Production Engineer","Quality Analyst","Shift Supervisor"].map((t,i)=>`<div class="doc x" style="--d:${.05+i*.12}s"><b>${t}</b><i></i><i style="width:80%"></i><i></i><i style="width:60%"></i><i></i><i style="width:70%"></i></div>`).join("");
+const DC={Ops:["#eceafb","#2d2a7c"],Quality:["#dcf3e4","#15803d"],Automation:["#fde2d3","#c2410c"],Digital:["#e3e9f9","#33507e"],Safety:["#fdf0c7","#a16207"],People:["#fdebe6","#b2391f"]};
+$("#chips").innerHTML=[["Lean Manufacturing","Ops","C1"],["Root Cause Analysis","Quality","C1"],["PLC Programming","Automation","C2"],["Predictive Maint.","Automation","C1"],["Power BI","Digital","C2"],["ISO 9001","Quality","C2"],["EHS Compliance","Safety","C1"],["Stakeholder Comms","People","C3"],["Coaching Others","People","C3"]]
+  .map(([n,d,c],i)=>`<div class="x" style="--d:${1.0+i*.11}s;background:${DC[d][0]};color:${DC[d][1]}">${n}<small>${c}</small></div>`).join("");
+const sc=id=>$(id).innerHTML=[1,1.5,2,2.5,3,3.5,4].map(v=>`<span data-v="${v}" class="${v===3.5?"req":""}">${v}</span>`).join("");sc("#sc1");sc("#sc2");
+const SK=["Lean","RCA","PLC","PdM","Power BI","ISO 9001","EHS","Comms"],RO=["Production Engineer","Quality Analyst","Maintenance Technician","Shift Supervisor","Supply Chain Planner","Plant Data Analyst"];
+const G=[[1.5,.6,.8,1.3,1.2,.4,1.6,.5],[.9,1.4,null,null,1.7,1,.8,.6],[1.1,.9,1.9,2.6,null,null,1.9,.7],[1.9,1.2,null,1,.8,.7,1.4,1.3],[.8,.5,null,null,2,null,.4,.9],[.6,.7,null,1.1,1,null,.3,1.2]];
+const band=g=>g>=2.4?"critical":g>=1.8?"high":g>=1.2?"moderate":g>=.7?"lowmod":"ok";
+let h="<div></div>"+SK.map(s=>`<div class="hh">${s}</div>`).join("");
+RO.forEach((r,ri)=>{h+=`<div class="rh x" style="--a:left;--d:${.1+ri*.08}s">${r}</div>`;G[ri].forEach((g,ci)=>{const d=(.2+(ri+ci)*.06).toFixed(2);h+=g==null?`<div class="hc na x" style="--d:${d}s">—</div>`:`<div class="hc b-${band(g)} x ${ri===2&&ci===3?"hot":""}" style="--d:${d}s">${g.toFixed(1)}</div>`})});
+$("#heat").innerHTML=h;
+$("#s8 .col").innerHTML=`<h5>Ranked by impact</h5>`+[["Predictive Maint.",100],["Lean",99],["EHS",68],["Root Cause",57],["Power BI",48],["PLC",27]].map(([n,w],i)=>`<div class="bar"><span>${n}</span><i style="--w:${w}%;--d:${.2+i*.1}s"></i></div>`).join("");
+const EV=[[0,0,22,"#e8573a"],[0,30,14,"#e8573a"],[1,6,20,"#e8573a"],[2,26,16,"#ff8a6e"],[3,44,18,"#4440b0"],[4,52,22,"#4440b0"],[5,70,20,"#8d8af0"]];
+$("#gantt").innerHTML=[0,1,2,3,4,5].map(i=>`<div class="gl" style="top:${i*46+40}px"></div>`).join("")+EV.map(([r,l,w,c],i)=>`<div class="ev" style="top:${r*46+4}px;left:${l}%;--w:${w}%;background:${c};--d:${1.9+i*.14}s">C${i+1}</div>`).join("");
+
+/* ---------- timeline ---------- */
+// d = minimum time on screen; each scene moves on as soon as its voice line ends (no dead air).
+const SCENES=[
+ {id:"s1",d:2600,vo:"Most training plans start with a guess."},
+ {id:"s2",d:3200,vo:"The budget gets spent. The gaps stay open. And nobody can prove why."},
+ {id:"s3",d:2800,vo:"Meet the Edstellar T N A, T N I Engine.",sfx:"impact"},
+ {id:"s4",d:3200,vo:"It reads your job descriptions and builds your skills framework, with A I."},
+ {id:"s5",d:3400,vo:"Every employee rates themselves. Every manager rates them too.",run:survey},
+ {id:"s6",d:3400,vo:"Focus groups explain why, and A I separates real skill gaps from broken processes."},
+ {id:"s7",d:3400,vo:"Gap analysis shows exactly where it hurts. By role. By skill. By person."},
+ {id:"s8",d:3800,vo:"Ranked by impact. Turned into programmes. Scheduled into a locked calendar."},
+ {id:"s9",d:2800,vo:"Evidence in. A defensible training plan out.",run:countUp},
+ {id:"s10",d:3600,vo:"The Edstellar T N A, T N I Engine. Train what matters.",sfx:"impact"},
+];
+const SUBS=["Most training plans start with a guess.","The budget gets spent. The gaps stay open. And nobody can prove why.","Meet the Edstellar TNA / TNI Engine.","It reads your job descriptions and builds your skills framework — with AI.","Every employee rates themselves. Every manager rates them too.","Focus groups explain why — and AI separates real skill gaps from broken processes.","Gap analysis shows exactly where it hurts. By role. By skill. By person.","Ranked by impact. Turned into programmes. Scheduled into a locked calendar.","Evidence in. A defensible training plan out.","Edstellar TNA / TNI Engine. Train what matters."];
+const RATE=1.1,TAIL=180;
+const est=t=>t.split(/\s+/).length/(2.75*RATE)*1000+t.split(/[.,]/).length*120; // spoken length estimate
+const TOTAL=SCENES.reduce((a,s)=>a+Math.max(s.d,est(s.vo))+TAIL,0);
+let GEN=0,PAUSED=false,VOICE=true,MUSIC=true,T=0;
+class Abort extends Error{}
+async function wait(ms,g){let left=ms;while(left>0){await new Promise(r=>setTimeout(r,40));if(g!==GEN)throw new Abort();if(!PAUSED){left-=40;T+=40}}}
+
+/* ---------- voice ---------- */
+const synth=window.speechSynthesis;
+const PREF=[/Google UK English Female/i,/Google UK English Male/i,/Google US English/i,/Microsoft (Sonia|Libby|Aria|Jenny|Guy).*Online/i,/Natural/i,/Samantha|Daniel/i,/^en/i];
+function voice(){const vs=synth?synth.getVoices():[];for(const re of PREF){const v=vs.find(x=>re.test(x.name)||re.test(x.lang));if(v)return v}return null}
+function speak(t){const st={ended:!VOICE||!synth};if(st.ended)return st;synth.cancel();const u=new SpeechSynthesisUtterance(t);const v=voice();if(v){u.voice=v;u.lang=v.lang}
+  u.rate=RATE;u.pitch=1;u.onend=u.onerror=()=>st.ended=true;synth.speak(u);st.guard=Date.now()+t.length*110+2500;return st}
+
+/* ---------- music: generated live with Web Audio (C – G – Am – F at 96 bpm) ---------- */
+let AC=null,master=null;
+function startMusic(){
+  AC=new (window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=MUSIC?.0:0;master.connect(AC.destination);
+  master.gain.linearRampToValueAtTime(MUSIC?.55:0,AC.currentTime+2);
+  const bar=2.5,t0=AC.currentTime+.05,N=22;
+  const CH=[[130.81,164.81,196,261.63],[98,123.47,146.83,196],[110,130.81,164.81,220],[87.31,110,130.81,174.61]];
+  const lp=AC.createBiquadFilter();lp.type="lowpass";lp.frequency.value=900;lp.connect(master);
+  for(let b=0;b<N;b++){const c=CH[b%4],t=t0+b*bar;
+    c.forEach((f,k)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=k?"triangle":"sawtooth";o.frequency.value=f*(k?2:1);o.detune.value=(k%2?6:-6);
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(k?.05:.035,t+.6);g.gain.linearRampToValueAtTime(0,t+bar+.3);o.connect(g).connect(lp);o.start(t);o.stop(t+bar+.4)});
+    const bs=AC.createOscillator(),bg=AC.createGain();bs.type="sine";bs.frequency.value=c[0]/2;bg.gain.setValueAtTime(0,t);bg.gain.linearRampToValueAtTime(.18,t+.05);bg.gain.exponentialRampToValueAtTime(.001,t+bar);bs.connect(bg).connect(master);bs.start(t);bs.stop(t+bar);
+    if(b>=2) for(let q=0;q<4;q++){kick(t+q*bar/4,b>=5?.5:.32); if(b>=5)hat(t+q*bar/4+bar/8)}
+    if(b>=9&&b%2===0)for(let q=0;q<8;q++){const o=AC.createOscillator(),g=AC.createGain();o.type="square";o.frequency.value=c[[0,2,3,2,1,2,3,2][q]]*4;g.gain.setValueAtTime(.018,t+q*bar/8);g.gain.exponentialRampToValueAtTime(.0005,t+q*bar/8+.25);o.connect(g).connect(lp);o.start(t+q*bar/8);o.stop(t+q*bar/8+.3)}
+  }
+}
+function kick(t,v){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(42,t+.14);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.3);o.connect(g).connect(master);o.start(t);o.stop(t+.32)}
+let NB=null;function noise(){if(NB)return NB;NB=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;return NB}
+function hat(t){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise();f.type="highpass";f.frequency.value=7500;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+.06)}
+function impact(){if(!AC)return;const t=AC.currentTime;kick(t,1);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noise();f.type="lowpass";f.frequency.setValueAtTime(4000,t);f.frequency.exponentialRampToValueAtTime(200,t+1.2);g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+1.3);s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+1.4)}
+function stopMusic(){if(AC){try{master.gain.cancelScheduledValues(AC.currentTime);master.gain.linearRampToValueAtTime(0,AC.currentTime+1.5);const a=AC;setTimeout(()=>a.close(),1700)}catch(e){}AC=null}}
+
+/* ---------- scene helpers ---------- */
+async function survey(g){
+  const pick=async(id,v)=>{for(const x of[1,1.5,2,2.5,3,3.5,4].filter(x=>x<=v)){document.querySelectorAll(`${id} span`).forEach(s=>s.classList.toggle("sel",+s.dataset.v===x));await wait(80,g)}};
+  document.querySelectorAll("#sc1 span,#sc2 span").forEach(s=>s.classList.remove("sel"));
+  await wait(350,g);await pick("#sc1",3.5);await wait(200,g);await pick("#sc2",2);
+}
+async function countUp(g){const els=[...document.querySelectorAll("#s9 [data-n]")];els.forEach(e=>e.textContent="0");await wait(250,g);
+  for(let i=1;i<=24;i++){els.forEach(e=>e.textContent=Math.round(+e.dataset.n*i/24).toLocaleString("en-IN"));await wait(45,g)}}
+
+/* ---------- player ---------- */
+async function play(){
+  const g=++GEN;T=0;PAUSED=false;$("#bPlay").textContent="❚❚";synth&&synth.cancel();stopMusic();startMusic();
+  try{
+    for(let i=0;i<SCENES.length;i++){
+      const sc=SCENES[i];document.querySelectorAll(".scene").forEach(s=>s.classList.toggle("on",s.id===sc.id));
+      $("#sub").textContent=SUBS[i];$("#sub").classList.remove("off");
+      if(sc.sfx==="impact")impact();
+      const st=speak(sc.vo);const start=T;
+      if(sc.run)sc.run(g).catch(()=>{});
+      await wait(VOICE?sc.d:Math.max(sc.d,est(sc.vo)),g);
+      while(!st.ended&&!(Date.now()>st.guard)){await new Promise(r=>setTimeout(r,40));if(g!==GEN)throw new Abort();if(PAUSED)st.guard+=40;else T+=40}
+      await wait(TAIL,g);
+      T=Math.max(T,start+Math.max(sc.d,est(sc.vo))+TAIL);
+    }
+    $("#sub").classList.add("off");stopMusic();PAUSED=true;$("#bPlay").textContent="▶";
+  }catch(e){if(!(e instanceof Abort))console.error(e)}
+}
+const fmt=ms=>{const s=Math.round(ms/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+(function tick(){$("#bar i").style.width=Math.min(100,T/TOTAL*100)+"%";$("#tm").textContent=fmt(Math.min(T,TOTAL))+" / "+fmt(TOTAL);requestAnimationFrame(tick)})();
+$("#gate").onclick=()=>{$("#gate").remove();if(synth)synth.speak(new SpeechSynthesisUtterance(""));play()};
+$("#bPlay").onclick=()=>{if(!AC&&T>=TOTAL-100){play();return}PAUSED=!PAUSED;$("#bPlay").textContent=PAUSED?"▶":"❚❚";
+  document.querySelectorAll(".scene,.scene *").forEach(e=>e.style.animationPlayState=PAUSED?"paused":"");
+  if(synth)PAUSED?synth.pause():synth.resume();if(AC)PAUSED?AC.suspend():AC.resume()};
+$("#bRe").onclick=()=>{$("#gate")?.remove();document.querySelectorAll(".scene").forEach(s=>s.classList.remove("on"));setTimeout(play,60)};
+$("#bVo").onclick=()=>{VOICE=!VOICE;$("#bVo").classList.toggle("on",VOICE);$("#bVo").textContent=VOICE?"🔊 Voice":"🔇 Voice";if(!VOICE&&synth)synth.cancel()};
+$("#bMu").onclick=()=>{MUSIC=!MUSIC;$("#bMu").classList.toggle("on",MUSIC);if(master)master.gain.linearRampToValueAtTime(MUSIC?.55:0,AC.currentTime+.3)};
+$("#bFs").onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
+addEventListener("keydown",e=>{if(e.code==="Space"){e.preventDefault();$("#gate")?$("#gate").click():$("#bPlay").click()}if(e.key==="f")$("#bFs").click()});
+// #scene=N shows one scene statically (for previews)
+{const m=location.hash.match(/scene=(\d+)/);if(m){if(/still/.test(location.hash))document.body.classList.add("still");$("#gate").remove();VOICE=false;MUSIC=false;const i=+m[1];document.querySelectorAll(".scene").forEach((s,k)=>s.classList.toggle("on",k===i));$("#sub").textContent=SUBS[i];$("#sub").classList.remove("off");const sc=SCENES[i];if(sc.run)sc.run(GEN).catch(()=>{})}}
+</script>
+</body>
+</html>

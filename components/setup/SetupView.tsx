@@ -1,5 +1,11 @@
 import { prisma } from "@/lib/db/prisma";
-import { SetupWizard, type SetupInitial } from "@/components/setup/SetupWizard";
+import { INDUSTRIES } from "@/lib/setup-templates";
+import { SetupWizard, type SetupInitial, type Custom } from "@/components/setup/SetupWizard";
+
+function parseOptions(j: string | null): string[] | undefined {
+  if (!j) return undefined;
+  try { const v = JSON.parse(j); return Array.isArray(v) ? v.map(String) : undefined; } catch { return undefined; }
+}
 
 function toDateInput(d: Date | null): string {
   return d ? d.toISOString().slice(0, 10) : "";
@@ -15,11 +21,12 @@ export async function SetupView() {
   const initial: SetupInitial | null = org
     ? {
         name: org.name,
-        industry: org.industry || org.sector || "Specialty Chemicals",
-        hierarchyShape: org.hierarchyShape || "Hybrid",
-        operatingModel: org.operatingModel || org.structureType || "Multi-site",
+        industry: [org.industry, org.sector].find((x) => !!x && INDUSTRIES.includes(x)) || "",
+        hierarchyShape: org.hierarchyShape || "",
+        operatingModel: org.operatingModel || (["Single-site", "Multi-site", "Matrix"].includes(org.structureType || "") ? org.structureType! : ""),
         sizeBand: org.sizeBand || "",
-        headcount: org.headcount,
+        // Declared "employees in scope"; older orgs only had headcount.
+        headcount: org.declaredHeadcount ?? (org.headcount || null),
         region: org.region || "India",
         currency: org.currency,
         sponsor: org.sponsor || "",
@@ -33,8 +40,17 @@ export async function SetupView() {
         priorities: org.priorities || "",
         standards: org.standardsJson ? (JSON.parse(org.standardsJson) as string[]) : [],
         bands: org.jobLevelBands.map((b) => ({ code: b.code, label: b.name === b.code ? "" : b.name })),
-        customFields: org.customFields.map((c) => ({ f: c.name, req: c.requirement as SetupInitial["customFields"][number]["req"] })),
+        customFields: org.customFields
+          .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+          .map((c) => ({
+            f: c.name,
+            req: c.requirement as Custom["req"],
+            dataType: (["text", "number", "date", "picklist"].includes(c.dataType) ? c.dataType : "text") as Custom["dataType"],
+            options: parseOptions(c.optionsJson),
+            source: c.source === "AI-proposed" ? "AI-proposed" : "Custom",
+          })),
         setupComplete: org.setupComplete,
+        hasLogo: !!org.logoPath,
       }
     : null;
 

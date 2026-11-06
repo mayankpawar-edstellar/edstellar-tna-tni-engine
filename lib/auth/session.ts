@@ -6,7 +6,9 @@ import { getIronSession, type IronSession, type SessionOptions } from "iron-sess
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { Role } from "@/lib/constants";
-import { ROLE_META } from "@/lib/constants";
+import { ROLE_META, isRole } from "@/lib/constants";
+import { prisma } from "@/lib/db/prisma";
+import { ensurePermissionOverrides } from "@/lib/auth/overrides";
 
 export interface SessionUser {
   id: string;
@@ -45,13 +47,27 @@ export async function getSession(): Promise<IronSession<AppSession>> {
   return getIronSession<AppSession>(cookieStore, sessionOptions);
 }
 
-/** Current user or null. */
+/**
+ * Current user or null. The sealed cookie alone is not trusted for lifecycle: every call re-reads
+ * the user's status/role (one cheap indexed select), so a Deactivate revokes sign-in on the very
+ * next request and a role change applies immediately (BRD §11, v2.1). It also keeps the
+ * permission-override cache warm so the synchronous `can()` reflects the permission screen.
+ */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   const session = await getSession();
-  return session.user ?? null;
+  const u = session.user;
+  if (!u) return null;
+  const db = await prisma.user.findUnique({
+    where: { id: u.id },
+    select: { email: true, name: true, role: true, employeeId: true, status: true, active: true },
+  });
+  // Deactivated (or deleted / still-Invited) accounts are treated as signed out.
+  if (!db || db.status !== "Active" || !db.active || !isRole(db.role)) return null;
+  await ensurePermissionOverrides();
+  return { id: u.id, email: db.email, name: db.name, role: db.role, employeeId: db.employeeId };
 }
 
-/** Current user or redirect to /login (for server components / pages). */
+/** Current user (re-validated against the DB, see getCurrentUser) or redirect to /login. */
 export async function requireUser(): Promise<SessionUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");

@@ -3,6 +3,7 @@
 // facilitator-confirmed before it enters triangulation (human-confirmation gate).
 import "server-only";
 import { completeJson } from "@/lib/ai/provider";
+import { ROOT_CAUSES as RC, normRootCause } from "@/lib/fgd/rules";
 
 export interface SynthTheme {
   name: string;
@@ -10,14 +11,15 @@ export interface SynthTheme {
   isNetNew: boolean;
   direction: "Strength" | "Gap" | "Emerging need";
   severity: "High" | "Medium" | "Low";
-  rootCause: string; // Skill / knowledge | Tooling | Process | Staffing or capacity | Leadership or culture | External
+  rootCause: string; // Skill or knowledge | Tooling | Process | Staffing or capacity | Leadership or culture | External
   observations: string[]; // supporting quotes, no personal identifiers
   affected: string | null;
   surveyFinding: string | null;
+  focusGroupFinding: string | null; // what the groups actually said, in one line
   surveyRelation: "Corroborates" | "Contradicts" | "Extends" | null;
 }
 
-const ROOT_CAUSES = ["Skill / knowledge", "Tooling", "Process", "Staffing or capacity", "Leadership or culture", "External"];
+const ROOT_CAUSES: string[] = [...RC];
 
 export interface ExtractedObservation {
   linkedItemName: string; direction: "Gap" | "Strength" | "Emerging need"; rootCause: string; severity: "High" | "Medium" | "Low"; note: string;
@@ -46,7 +48,7 @@ ${notes.slice(0, 20000)}
   return (res.observations || []).map((o) => ({
     linkedItemName: o.linkedItemName || "net-new",
     direction: (["Gap", "Strength", "Emerging need"] as const).includes(o.direction) ? o.direction : "Gap",
-    rootCause: ROOT_CAUSES.includes(o.rootCause) ? o.rootCause : "Skill / knowledge",
+    rootCause: normRootCause(o.rootCause),
     severity: (["High", "Medium", "Low"] as const).includes(o.severity) ? o.severity : "Medium",
     note: o.note || "",
   }));
@@ -64,12 +66,13 @@ Cluster the raw notes below into distinct THEMES. For each theme:
 - observations: 1-3 short supporting statements, with NO personal identifiers.
 - affected: affected roles/departments/levels, or null.
 - surveyFinding: the closest survey finding it tests (choose from the list below), or null.
+- focusGroupFinding: one line summarising what the groups actually said about it (no personal identifiers).
 - surveyRelation: judged against that finding — "Corroborates" (supports the gap), "Contradicts" (the cause is process/tooling, not skill), or "Extends" (a net-new need the survey never measured). null if unclear.
 
 CANONICAL ITEMS: ${canonicalItems.join(" | ")}
 SURVEY FINDINGS (gaps to probe): ${surveyFindings.length ? surveyFindings.join(" | ") : "(none provided)"}
 
-Return JSON: { "themes": [ { "name","linkedItemName","direction","severity","rootCause","observations":[...],"affected","surveyFinding","surveyRelation" } ] }
+Return JSON: { "themes": [ { "name","linkedItemName","direction","severity","rootCause","observations":[...],"affected","surveyFinding","focusGroupFinding","surveyRelation" } ] }
 
 RAW FOCUS-GROUP NOTES:
 """
@@ -83,10 +86,11 @@ ${notes.slice(0, 30000)}
     isNetNew: (t.linkedItemName || "").toLowerCase() === "net-new",
     direction: coerce(t.direction, ["Strength", "Gap", "Emerging need"], "Gap"),
     severity: coerce(t.severity, ["High", "Medium", "Low"], "Medium"),
-    rootCause: ROOT_CAUSES.includes(t.rootCause) ? t.rootCause : "Skill / knowledge",
+    rootCause: normRootCause(t.rootCause),
     observations: Array.isArray(t.observations) ? t.observations.slice(0, 4) : [],
     affected: t.affected || null,
     surveyFinding: t.surveyFinding || null,
+    focusGroupFinding: t.focusGroupFinding || null,
     surveyRelation: t.surveyRelation && ["Corroborates", "Contradicts", "Extends"].includes(t.surveyRelation) ? t.surveyRelation : null,
   }));
 }

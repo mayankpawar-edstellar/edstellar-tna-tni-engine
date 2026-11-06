@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "fgd.manage", "E");
-    const { control } = await assertAiStep("Focus-group synthesis");
+    const { control } = await assertAiStep("Focus-group note extraction");
     const org = await getActiveOrg();
     if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
     const d = schema.safeParse(await req.json().catch(() => null));
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     ]);
     const canonical = [...skills.map((s) => s.name), ...comps.map((c) => c.name)];
     const drafts = await extractObservations(d.data.notes, canonical);
-    await logAiAction({ actor: user, step: "Focus-group synthesis", action: control, detail: `extracted ${drafts.length} draft observations from session notes`, entityType: "FocusGroup", entityId: d.data.focusGroupId });
+    await logAiAction({ actor: user, step: "Focus-group note extraction", action: control, detail: `extracted ${drafts.length} draft observations from session notes`, entityType: "FocusGroup", entityId: d.data.focusGroupId });
     return NextResponse.json({ ok: true, drafts, control });
   });
 }

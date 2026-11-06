@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db/prisma";
 import { requireUser } from "@/lib/auth/session";
 import { getActiveOrg } from "@/lib/org";
-import { getRoleInstrument, skillAnswers } from "@/lib/survey/instrument";
+import { getRoleInstrument, skillAnswers, compAnswers, subjectMeta } from "@/lib/survey/instrument";
+import { currentSurvey, windowState, daysRemaining } from "@/lib/survey/cycle";
 import { PageHeader } from "@/components/PageHeader";
 import { RatingForm, type RatingInitial } from "@/components/survey/RatingForm";
 
@@ -15,12 +16,16 @@ export async function EmployeeSurveyView() {
   const employee = await prisma.employee.findUnique({ where: { id: user.employeeId } });
   if (!org || !employee) return <div className="emptybox">No cycle.</div>;
 
-  const survey = await prisma.survey.findFirst({ where: { organisationId: org.id, status: "live" }, orderBy: { createdAt: "desc" } });
+  const latest = await currentSurvey(org.id);
+  const survey = latest && latest.status !== "draft" ? latest : null;
   if (!survey) {
     return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>The survey isn&apos;t open yet</div><div>You&apos;ll be notified when the assessment window opens.</div></div></>;
   }
 
   const inst = await getRoleInstrument(org.id, employee.jobRole, { qPerSkill: survey.qPerSkill, qPerComp: survey.qPerComp });
+  if (!survey.selfEnabled) {
+    return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No self-assessment this cycle</div><div>This cycle&apos;s survey collects manager ratings only.</div></div></>;
+  }
   if (inst.skills.length === 0 && inst.competencies.length === 0) {
     return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No items for your role</div><div>Your role “{employee.jobRole}” has no mapped skills in the framework yet.</div></div></>;
   }
@@ -33,8 +38,13 @@ export async function EmployeeSurveyView() {
     skillLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "skill").map((r) => [r.itemKey, r.level])),
     skillAnswers: skillAnswers(existing?.ratings || []),
     compLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "competency").map((r) => [r.itemKey, r.level])),
+    compAnswers: compAnswers(existing?.ratings || []),
+    devRequest: await prisma.devRequest.findFirst({ where: { surveyId: survey.id, employeeId: employee.id }, orderBy: { createdAt: "desc" } })
+      .then((r) => (r ? { what: r.what, why: r.why ?? "", format: r.format ?? "" } : null)),
     submitted: existing?.status === "submitted",
   };
+  const w = windowState(survey);
+  const days = daysRemaining(survey.closesAt);
 
   return (
     <>
@@ -43,8 +53,8 @@ export async function EmployeeSurveyView() {
         instrument={{ qPerSkill: inst.qPerSkill, skills: inst.skills.map((s) => ({ skillId: s.skillId, name: s.name })), competencies: inst.competencies.map((c) => ({ competencyId: c.competencyId, name: c.name, statements: c.statements })) }}
         employeeId={employee.id} raterType="self"
         subjectName={employee.fullName}
-        subjectMeta={`${employee.jobRole} · ${employee.department} · ${employee.jobLevel}`}
-        initial={initial} showDevRequests
+        subjectMeta={await subjectMeta(employee.id) + (w.open && days != null ? ` · closes in ${days} day${days === 1 ? "" : "s"}` : "")}
+        initial={initial} showDevRequests window={{ open: w.open, reason: w.reason }}
       />
     </>
   );

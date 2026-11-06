@@ -1,6 +1,7 @@
 // Derive TNI programme demand items and a locked training calendar from the imported data —
 // self-contained (no server-only imports) so it runs during provisioning/build. Mirrors the
 // app's gap engine (BRD §2.4): aggregate priority = gap × criticality × headcount.
+import { defaultIntervention } from "../lib/rules";
 import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
@@ -16,7 +17,7 @@ async function main() {
   const domById = new Map((await prisma.domain.findMany({ where: { organisationId: org.id } })).map((d) => [d.id, d.name]));
   for (const r of roles) {
     roleInst.set(r.title.toLowerCase(), {
-      skills: r.roleSkills.filter((rs) => !rs.skill.retired).map((rs) => ({ key: rs.skill.id, name: rs.skill.name, req: rs.requiredLevel, crit: rs.skill.criticality, domain: rs.skill.domainId ? domById.get(rs.skill.domainId) ?? null : null })),
+      skills: r.roleSkills.filter((rs) => !rs.skill.retired).map((rs) => ({ key: rs.skill.id, name: rs.skill.name, req: rs.requiredLevel, crit: rs.skill.criticality ?? "C2", domain: rs.skill.domainId ? domById.get(rs.skill.domainId) ?? null : null })),
       comps: r.roleCompetencies.filter((rc) => !rc.competency.retired).map((rc) => ({ key: rc.competency.id, name: rc.competency.name, req: rc.requiredLevel })),
     });
   }
@@ -37,7 +38,7 @@ async function main() {
   interface Agg { name: string; type: string; crit: string; domain: string | null; reqs: number[]; curs: number[]; withGap: number; depts: Set<string> }
   const agg = new Map<string, Agg>();
   for (const e of employees) {
-    const inst = roleInst.get(e.jobRole.toLowerCase());
+    const inst = roleInst.get((e.jobRole ?? "").toLowerCase());
     const rr = rat.get(e.id);
     if (!inst || !rr) continue;
     const items = [...inst.skills.map((s) => ({ ...s, type: "skill" as const })), ...inst.comps.map((c) => ({ ...c, type: "competency" as const, crit: "C2", domain: null as string | null }))];
@@ -47,7 +48,7 @@ async function main() {
       const gap = Math.max(0, it.req - cur);
       const k = `${it.type}:${it.key}`;
       const a = agg.get(k) || { name: it.name, type: it.type, crit: it.crit, domain: it.domain, reqs: [], curs: [], withGap: 0, depts: new Set<string>() };
-      a.reqs.push(it.req); a.curs.push(cur); if (gap > 0) { a.withGap++; a.depts.add(e.department); } agg.set(k, a);
+      a.reqs.push(it.req); a.curs.push(cur); if (gap > 0) { a.withGap++; a.depts.add(e.department ?? "—"); } agg.set(k, a);
     }
   }
 
@@ -61,7 +62,8 @@ async function main() {
     .map((x) => ({ ...x, score: x.gap * (CRIT_WEIGHT[x.crit] ?? 2) * x.headcount }))
     .sort((a, b) => b.score - a.score);
 
-  const intervention = (x: (typeof ranked)[number]) => x.crit === "C1" ? "formal training" : x.type === "competency" ? "coaching" : x.gap >= 1.5 ? "formal training" : x.gap >= 0.8 ? "on-the-job" : "mentoring";
+  // Same default intervention rule as the live engine (BRD §6.9, lib/rules).
+  const intervention = (x: (typeof ranked)[number]) => defaultIntervention(x.type === "competency" ? "competency" : "skill", Math.round(x.req));
 
   await prisma.tniProgramme.deleteMany({ where: { organisationId: org.id } });
   for (const x of ranked) {

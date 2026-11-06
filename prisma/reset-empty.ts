@@ -56,6 +56,13 @@ async function main() {
   await prisma.activityLog.deleteMany({});
   await prisma.notification.deleteMany({});
   await prisma.job.deleteMany({});
+  // Standalone tables (no FK to Organisation, so nothing cascades to them).
+  await prisma.frameworkAmendment.deleteMany({});
+  await prisma.roadmapPlan.deleteMany({});
+  await prisma.tniRequestItem.deleteMany({});
+  await prisma.idpItem.deleteMany({});
+  await prisma.permissionOverride.deleteMany({});
+  await prisma.serviceRequest.deleteMany({});
 
   const users = await prisma.user.count();
   const orgs = await prisma.organisation.count();

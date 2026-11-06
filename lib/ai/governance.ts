@@ -6,13 +6,15 @@ import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import type { SessionUser } from "@/lib/auth/session";
 import {
-  AI_MODES, AI_STEPS, defaultStepSettings, effectiveControl,
+  AI_MODES, AI_STEPS, AI_STEP_META, defaultStepSettings, effectiveControl,
   type AiControl, type AiMode, type AiStep, type AiStepSetting,
 } from "@/lib/ai/steps";
 
 export interface AiGovernance {
   mode: AiMode;
   steps: Record<AiStep, AiStepSetting>;
+  /** Mode change requested after survey deploy, awaiting HR Head approval (§10.4). */
+  pending: { mode: AiMode; by: string } | null;
 }
 
 /** Thrown when a step is Manual (No-AI mode, step switched off, or set to "Manual only"). */
@@ -22,7 +24,9 @@ export class AiStepManualError extends Error {
     super(
       mode === "No-AI"
         ? `AI is disabled (No-AI mode) — "${step}" runs its manual path.`
-        : `"${step}" is set to Manual on the AI & Deployment page — the AI is not called for this step.`
+        : mode === "Air-gapped" && AI_STEP_META[step].airgap === "rules"
+          ? `Air-gapped mode — "${step}" falls back to its rules-based path; the AI is not called.`
+          : `"${step}" is set to Manual on the AI & Deployment page — the AI is not called for this step.`
     );
     this.name = "AiStepManualError";
   }
@@ -46,7 +50,9 @@ export function parseSteps(json: string | null | undefined): Record<AiStep, AiSt
 export async function getAiGovernance(): Promise<AiGovernance> {
   const org = await getActiveOrg();
   const mode = (AI_MODES as readonly string[]).includes(org?.aiMode ?? "") ? (org!.aiMode as AiMode) : "Standard";
-  return { mode, steps: parseSteps(org?.aiStepsJson) };
+  const pm = org?.aiModePending;
+  const pending = pm && (AI_MODES as readonly string[]).includes(pm) ? { mode: pm as AiMode, by: org?.aiModePendingBy ?? "Programme Admin" } : null;
+  return { mode, steps: parseSteps(org?.aiStepsJson), pending };
 }
 
 /** The effective control for a step right now. */
@@ -85,9 +91,24 @@ export async function logAiAction(input: { actor?: SessionUser | null; step: AiS
   });
 }
 
-/** Persist the deployment mode / per-step settings for the active org. */
-export async function saveAiGovernance(orgId: string, mode: AiMode, steps: Record<AiStep, AiStepSetting>) {
-  await prisma.organisation.update({ where: { id: orgId }, data: { aiMode: mode, aiStepsJson: JSON.stringify(steps) } });
+/** Persist the deployment mode / per-step settings for the active org (clears any pending request
+ *  when `clearPending` is set). */
+export async function saveAiGovernance(orgId: string, mode: AiMode, steps: Record<AiStep, AiStepSetting>, clearPending = false) {
+  await prisma.organisation.update({
+    where: { id: orgId },
+    data: { aiMode: mode, aiStepsJson: JSON.stringify(steps), ...(clearPending ? { aiModePending: null, aiModePendingBy: null } : {}) },
+  });
+}
+
+/** Record (or clear, with mode null) a mode change awaiting HR Head approval. */
+export async function setPendingMode(orgId: string, mode: AiMode | null, by: string | null) {
+  await prisma.organisation.update({ where: { id: orgId }, data: { aiModePending: mode, aiModePendingBy: mode ? by : null } });
+}
+
+/** Once the survey is deployed (live or closed), a mode change needs HR Head approval (§10.4). */
+export async function surveyDeployed(orgId: string): Promise<boolean> {
+  const n = await prisma.survey.count({ where: { organisationId: orgId, status: { in: ["live", "closed"] } } });
+  return n > 0;
 }
 
 // ---------------------------------------------------------------------------

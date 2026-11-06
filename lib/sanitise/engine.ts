@@ -3,6 +3,12 @@
 // (every proposed change, before it is applied), an issue summary, cleaned rows, and the meter.
 // Rules are the categories from the BRD table: format normalisation, canonicalisation,
 // deduplication, completeness, validity/referential integrity, PII/consent.
+//
+// v2.1 row rules (decision 9): the only hard minimum is Employee ID + full name. Every other row
+// imports — a missing or invalid value is left BLANK (never defaulted), listed in the row's
+// problems (stored as Employee.issuesJson) and, when the field is Required, the row is excluded
+// from assessment until fixed. Dispositions: Auto (applied + audited), Review (Accept / Skip —
+// department alias, duplicate merge), Flag (cannot be fixed by a rule).
 
 export type RuleAction = "auto" | "review" | "flag";
 
@@ -15,21 +21,36 @@ export interface CanonRow {
   jobRole?: string;
   jobLevel?: string;
   manager?: string; // id or email of reporting manager
+  secondaryManager?: string; // matrix: dotted-line manager (id or email)
   consent?: string | boolean;
   employmentType?: string;
   location?: string;
   team?: string;
-  [k: string]: unknown;
+  availableTrainingDays?: string | number;
+  _row?: number; // spreadsheet row number (carried from the file)
+  [k: string]: unknown; // "x:<name>" extended / custom attributes
 }
 
 export interface DryRunItem {
-  row: number; // 1-based row index
+  row: number; // spreadsheet row number
   field: string;
   before: string;
   after: string;
   rule: string;
   act: RuleAction;
 }
+
+/** A Review item needing Accept / Skip (sent back to Apply as decisions[id]). */
+export interface ReviewItem {
+  id: string;
+  row: number;
+  kind: "alias" | "duplicate";
+  field: string;
+  before: string;
+  after: string;
+  note: string;
+}
+export type Decision = "accept" | "skip";
 
 export interface IssueSummary {
   type: string;
@@ -48,29 +69,61 @@ export interface ContextMeter {
 
 export interface CleanRow extends CanonRow {
   _row: number;
+  /** Not written as its own record: merged into / skipped in favour of an earlier row. */
   _duplicate?: boolean;
-  _issues: string[];
+  /** Missing Employee ID or full name — cannot be imported. */
+  _rejected?: boolean;
+  _issues: string[]; // categories
+  _problems: string[]; // human-readable, per field ("Missing: Work email", "Invalid Job level / band: L9")
+  _excluded: boolean; // a Required value is missing or invalid → excludedFromAssessment
+  _invalid?: string[]; // keys whose value failed validation (blanked)
 }
+
+export interface ProblemRow { row: number; code: string; name: string; problems: string[]; rejected?: boolean }
 
 export interface SanitiseResult {
   cleaned: CleanRow[];
   dryRun: DryRunItem[];
+  reviews: ReviewItem[];
   issues: IssueSummary[];
+  problems: ProblemRow[];
   meter: ContextMeter;
-  stats: { parsed: number; autoCleaned: number; needReview: number; duplicates: number };
+  stats: { parsed: number; clean: number; needReview: number; duplicates: number; rejected: number; excluded: number; autoCleaned: number };
 }
 
-const REQUIRED: (keyof CanonRow)[] = [
-  "employeeCode", "fullName", "workEmail", "department", "jobRole", "jobLevel", "manager", "consent",
-];
+export interface FieldSpec { key: string; label: string; dataType?: string; options?: string[] }
 
-// Small built-in title-canonicalisation map (extended by AI/tenant rules later).
+export interface SanitiseContext {
+  validLevels?: string[]; // job-level band codes from setup
+  existingCodes?: string[]; // already-imported employee codes (for referential/manager resolution)
+  existingEmails?: string[];
+  /** Keys of every field marked Required in setup (composed set). Defaults to the §6.1 core set. */
+  required?: string[];
+  /** Labels, data types and pick-list options for messages and validity checks. */
+  fields?: FieldSpec[];
+  /** Known departments (org lists) used as canonical spellings for alias review. */
+  departments?: string[];
+  /** Accept / Skip decisions for Review items, keyed by ReviewItem.id. */
+  decisions?: Record<string, Decision>;
+}
+
+export const DEFAULT_REQUIRED = ["employeeCode", "fullName", "workEmail", "department", "jobRole", "jobLevel", "manager", "consent"];
+
+// Small built-in title-canonicalisation map (extended by AI/tenant rules later). Auto per §7.2.
 const TITLE_CANON: Record<string, string> = {
   "sr. sw engg": "Senior Software Engineer",
   "sr sw engineer": "Senior Software Engineer",
   "sw engg": "Software Engineer",
   "asst manager": "Assistant Manager",
   "sr. manager": "Senior Manager",
+};
+
+// The top of the hierarchy legitimately has no manager (§6.1): flagged, but still assessed.
+const NOT_EXCLUDING = new Set(["manager", "secondaryManager"]);
+const LABEL: Record<string, string> = {
+  employeeCode: "Employee ID", fullName: "Full name", workEmail: "Work email", department: "Department", businessUnit: "Business Unit",
+  jobRole: "Job role / title", jobLevel: "Job level / band", manager: "Reporting manager", secondaryManager: "Secondary (dotted-line) manager",
+  consent: "Consent flag", location: "Location / Site", team: "Team", employmentType: "Employment type", availableTrainingDays: "Available training days",
 };
 
 function s(v: unknown): string {
@@ -82,151 +135,300 @@ function normWhitespace(v: string): string {
 function titleCase(v: string): string {
   return v.replace(/\w\S*/g, (t) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase());
 }
-function parseConsent(v: unknown): boolean {
-  const t = s(v).trim().toLowerCase();
-  return t === "true" || t === "yes" || t === "y" || t === "1";
+const CONSENT_YES = new Set(["true", "yes", "y", "1", "given", "granted", "consented"]);
+const CONSENT_NO = new Set(["false", "no", "n", "0", "withdrawn", "refused", "declined", "not given"]);
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Department alias key: case, punctuation and "&"/"and" insensitive.
+const aliasKey = (v: string) => v.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/\band\b/g, "").replace(/\s+/g, "");
+
+/** Required keys (beyond the Employee ID + name minimum) that are blank on a row. */
+function missingRequired(r: CanonRow, required: string[]): string[] {
+  return required.filter((f) => f !== "employeeCode" && f !== "fullName" && (f === "consent" ? r.consent === undefined : !s(r[f])));
 }
 
-export interface SanitiseContext {
-  validLevels?: string[]; // job-level band codes from setup
-  existingCodes?: string[]; // already-imported employee codes (for referential/manager resolution)
+/** Excel date serial or a parseable date → ISO yyyy-mm-dd, else null. */
+function toIsoDate(v: string): string | null {
+  if (/^\d{1,6}(\.\d+)?$/.test(v)) {
+    const n = Number(v);
+    if (n >= 1 && n < 80000) return new Date(Math.round((n - 25569) * 86400000)).toISOString().slice(0, 10);
+    return null;
+  }
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null;
 }
 
 export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseResult {
   const dryRun: DryRunItem[] = [];
+  const reviews: ReviewItem[] = [];
   const cleaned: CleanRow[] = [];
-  const validLevels = (ctx.validLevels || []).map((l) => l.toUpperCase());
-  const seenCodes = new Set<string>();
-  const seenEmails = new Set<string>();
+  const validLevels = new Map((ctx.validLevels || []).map((l) => [l.toUpperCase(), l]));
+  const required = (ctx.required?.length ? ctx.required : DEFAULT_REQUIRED).filter((k, i, a) => a.indexOf(k) === i);
+  const spec = new Map((ctx.fields || []).map((f) => [f.key, f]));
+  const label = (k: string) => spec.get(k)?.label || LABEL[k] || (k.startsWith("x:") ? k.slice(2) : k);
+  const decisions = ctx.decisions || {};
 
-  // First pass: build the set of codes present (for manager referential checks).
+  // First pass: codes and emails present (for manager referential checks).
   const codeSet = new Set<string>([...(ctx.existingCodes || [])]);
-  const emailSet = new Set<string>();
+  const emailSet = new Set<string>((ctx.existingEmails || []).map((e) => e.toLowerCase()));
   rows.forEach((r) => {
     const c = normWhitespace(s(r.employeeCode));
     if (c) codeSet.add(c);
-    const e = s(r.workEmail).trim().toLowerCase();
+    const e = normWhitespace(s(r.workEmail)).toLowerCase();
     if (e) emailSet.add(e);
   });
 
-  rows.forEach((raw, i) => {
-    const rowNum = i + 1;
-    const issues: string[] = [];
-    const out: CleanRow = { _row: rowNum, _issues: issues };
+  // Canonical department spellings: org list first, then the most frequent spelling in the file.
+  const deptCanon = new Map<string, string>();
+  (ctx.departments || []).forEach((d) => { const k = aliasKey(d); if (k && !deptCanon.has(k)) deptCanon.set(k, d); });
+  const freq = new Map<string, Map<string, number>>();
+  rows.forEach((r) => {
+    const d = titleCase(normWhitespace(s(r.department)));
+    if (!d) return;
+    const k = aliasKey(d);
+    const m = freq.get(k) || new Map<string, number>();
+    m.set(d, (m.get(d) || 0) + 1); freq.set(k, m);
+  });
+  freq.forEach((m, k) => { if (!deptCanon.has(k)) deptCanon.set(k, [...m.entries()].sort((a, b) => b[1] - a[1])[0][0]); });
 
-    // --- Format normalisation (auto) ---
-    const record = (field: keyof CanonRow, before: string, after: string, rule: string, act: RuleAction) => {
-      if (before !== after) dryRun.push({ row: rowNum, field: String(field), before: before || "(blank)", after, rule, act });
+  const firstByCode = new Map<string, CleanRow>();
+  const firstByEmail = new Map<string, CleanRow>();
+
+  rows.forEach((raw, i) => {
+    const rowNum = typeof raw._row === "number" && raw._row > 0 ? raw._row : i + 1;
+    const issues: string[] = [];
+    const problems: string[] = [];
+    const out: CleanRow = { _row: rowNum, _issues: issues, _problems: problems, _excluded: false };
+    const invalid = new Set<string>();
+
+    const record = (field: string, before: string, after: string, rule: string, act: RuleAction) => {
+      if (before !== after) dryRun.push({ row: rowNum, field, before: before || "(blank)", after: after || "(blank)", rule, act });
       return after;
     };
+    const flagInvalid = (field: string, value: string, why: string) => {
+      invalid.add(field);
+      if (!issues.includes("Invalid / unknown value")) issues.push("Invalid / unknown value");
+      problems.push(`Invalid ${label(field)}: ${value}${why ? ` (${why})` : ""}`);
+      dryRun.push({ row: rowNum, field, before: value, after: "(blank) — flagged", rule: "Validity check", act: "flag" });
+    };
 
-    out.employeeCode = record("employeeCode", s(raw.employeeCode), normWhitespace(s(raw.employeeCode)), "Trim + collapse", "auto");
-    out.fullName = record("fullName", s(raw.fullName), normWhitespace(s(raw.fullName)), "Trim + collapse", "auto");
+    // --- Format normalisation (auto) ---
+    out.employeeCode = record("employeeCode", s(raw.employeeCode), normWhitespace(s(raw.employeeCode)), "Trim + collapse", "auto") || undefined;
+    out.fullName = record("fullName", s(raw.fullName), normWhitespace(s(raw.fullName)), "Trim + collapse", "auto") || undefined;
     const emailBefore = s(raw.workEmail);
-    out.workEmail = record("workEmail", emailBefore, normWhitespace(emailBefore).toLowerCase(), "Email normalisation", "auto");
-    const deptBefore = s(raw.department);
-    out.department = record("department", deptBefore, titleCase(normWhitespace(deptBefore)), "Trim + title case", "auto");
+    const email = record("workEmail", emailBefore, normWhitespace(emailBefore).toLowerCase(), "Email normalisation", "auto");
+    if (email && !EMAIL_RE.test(email)) flagInvalid("workEmail", email, "not an email address");
+    else out.workEmail = email || undefined;
 
-    // --- Canonicalisation (review) — job title synonyms ---
+    const deptBefore = s(raw.department);
+    let dept = record("department", deptBefore, titleCase(normWhitespace(deptBefore)), "Trim + title case", "auto");
+    // --- Canonicalisation (review) — department alias to a canonical spelling ---
+    if (dept) {
+      const canon = deptCanon.get(aliasKey(dept));
+      if (canon && canon !== dept) {
+        const id = `${rowNum}:department`;
+        reviews.push({ id, row: rowNum, kind: "alias", field: "department", before: dept, after: canon, note: "Department alias → canonical name" });
+        dryRun.push({ row: rowNum, field: "department", before: dept, after: canon, rule: "Department alias", act: "review" });
+        if (decisions[id] === "accept") dept = canon;
+      }
+    }
+    out.department = dept || undefined;
+
+    // Job-title canonicalisation (auto per §7.2 dispositions).
     const roleTrim = normWhitespace(s(raw.jobRole));
-    const canonKey = roleTrim.toLowerCase();
-    const canon = TITLE_CANON[canonKey];
-    out.jobRole = canon ? record("jobRole", roleTrim, canon, "Job-title canonicalisation", "review") : roleTrim;
+    const canonRole = TITLE_CANON[roleTrim.toLowerCase()];
+    out.jobRole = (canonRole ? record("jobRole", roleTrim, canonRole, "Job-title canonicalisation", "auto") : roleTrim) || undefined;
 
     out.businessUnit = normWhitespace(s(raw.businessUnit)) || undefined;
     out.location = normWhitespace(s(raw.location)) || undefined;
     out.team = normWhitespace(s(raw.team)) || undefined;
     out.employmentType = normWhitespace(s(raw.employmentType)) || undefined;
+    const days = normWhitespace(s(raw.availableTrainingDays));
+    if (days) {
+      if (/^\d+(\.\d+)?$/.test(days)) out.availableTrainingDays = String(Math.round(Number(days)));
+      else flagInvalid("availableTrainingDays", days, "not a number");
+    }
 
-    // Job level: uppercase; validity check against bands.
-    const levelRaw = normWhitespace(s(raw.jobLevel)).toUpperCase();
-    out.jobLevel = record("jobLevel", s(raw.jobLevel), levelRaw, "Level normalisation", "auto");
-    if (levelRaw && validLevels.length && !validLevels.includes(levelRaw)) {
-      issues.push("Invalid / unknown value");
-      dryRun.push({ row: rowNum, field: "jobLevel", before: levelRaw, after: "— not in band list —", rule: "Validity check", act: "flag" });
+    // Job level: must match a setup band. Unknown values are blanked + flagged, never written as-is.
+    const levelRaw = normWhitespace(s(raw.jobLevel));
+    if (levelRaw) {
+      const hit = validLevels.size ? validLevels.get(levelRaw.toUpperCase()) : levelRaw.toUpperCase();
+      if (hit) out.jobLevel = record("jobLevel", s(raw.jobLevel), hit, "Level normalisation", "auto");
+      else flagInvalid("jobLevel", levelRaw, "not a band defined in setup");
     }
 
     out.manager = normWhitespace(s(raw.manager)) || undefined;
+    out.secondaryManager = normWhitespace(s(raw.secondaryManager)) || undefined;
 
-    // Consent.
-    const consentBool = parseConsent(raw.consent);
-    out.consent = consentBool;
-    if (!consentBool) {
-      issues.push("PII / consent");
-      dryRun.push({ row: rowNum, field: "consent", before: s(raw.consent) || "(blank)", after: "excluded from individual analysis", rule: "Consent handling", act: "flag" });
+    // Consent: blank = missing (Required); recognised no = false (excluded from individual analysis).
+    const consentRaw = normWhitespace(s(raw.consent)).toLowerCase();
+    if (consentRaw) {
+      if (CONSENT_YES.has(consentRaw)) out.consent = true;
+      else if (CONSENT_NO.has(consentRaw)) {
+        out.consent = false;
+        issues.push("PII / consent");
+        problems.push("Consent not given — excluded from individual analysis");
+        dryRun.push({ row: rowNum, field: "consent", before: s(raw.consent), after: "excluded from individual analysis", rule: "Consent handling", act: "flag" });
+      } else flagInvalid("consent", s(raw.consent), "expected yes / no");
     }
 
-    // --- Completeness (flag) ---
-    REQUIRED.forEach((f) => {
-      const val = f === "consent" ? String(out.consent) : s(out[f]);
-      if (!val || val === "undefined") {
-        issues.push("Missing required field");
-        dryRun.push({ row: rowNum, field: String(f), before: "(blank)", after: "— required —", rule: `Missing ${String(f)}`, act: "flag" });
+    // Extended / custom attributes (x:<name>): typed validation for custom fields.
+    for (const [k, v] of Object.entries(raw)) {
+      if (!k.startsWith("x:")) continue;
+      const val = normWhitespace(s(v));
+      if (!val) continue;
+      const f = spec.get(k);
+      if (f?.dataType === "number" && !/^-?\d+(\.\d+)?$/.test(val.replace(/,/g, ""))) { flagInvalid(k, val, "not a number"); continue; }
+      if (f?.dataType === "date") { const iso = toIsoDate(val); if (!iso) { flagInvalid(k, val, "not a date"); continue; } out[k] = iso; continue; }
+      if (f?.dataType === "picklist" && f.options?.length) {
+        const opt = f.options.find((o) => o.toLowerCase() === val.toLowerCase());
+        if (!opt) { flagInvalid(k, val, `not one of ${f.options.join(" / ")}`); continue; }
+        out[k] = opt; continue;
       }
-    });
-
-    // --- Deduplication (review) ---
-    const code = s(out.employeeCode);
-    const email = s(out.workEmail);
-    if ((code && seenCodes.has(code)) || (email && seenEmails.has(email))) {
-      out._duplicate = true;
-      issues.push("Duplicate record");
-      dryRun.push({ row: rowNum, field: "employeeCode", before: code || email, after: "merge duplicate record", rule: "Record deduplication", act: "review" });
+      out[k] = val;
     }
-    if (code) seenCodes.add(code);
-    if (email) seenEmails.add(email);
 
-    // --- Referential integrity (flag) — manager must resolve ---
-    const mgr = s(out.manager);
-    if (mgr) {
-      const found = codeSet.has(mgr) || emailSet.has(mgr.toLowerCase());
-      if (!found) {
-        issues.push("Referential integrity");
-        dryRun.push({ row: rowNum, field: "manager", before: mgr, after: "manager not found", rule: "Referential integrity", act: "flag" });
+    // --- Hard minimum: Employee ID + full name ---
+    if (!out.employeeCode || !out.fullName) {
+      out._rejected = true;
+      issues.push("Missing required field");
+      problems.push(`Cannot import — ${[!out.employeeCode && "Employee ID", !out.fullName && "Full name"].filter(Boolean).join(" and ")} missing (the minimum for a record)`);
+    }
+
+    // --- Completeness (flag): every field marked Required in setup ---
+    out._invalid = [...invalid];
+    const missing = missingRequired(out, required).filter((f) => !invalid.has(f));
+    missing.forEach((f) => dryRun.push({ row: rowNum, field: f, before: "(blank)", after: "— required —", rule: `Missing ${label(f)}`, act: "flag" }));
+    if (missing.length) {
+      if (!issues.includes("Missing required field")) issues.push("Missing required field");
+      problems.push(`Missing: ${missing.map(label).join(", ")}`);
+    }
+
+    // --- Deduplication (review: Accept = merge into the first record, Skip = keep separate / ignore) ---
+    const code = s(out.employeeCode);
+    const mail = s(out.workEmail);
+    const prior = (code && firstByCode.get(code)) || (mail && firstByEmail.get(mail)) || null;
+    if (prior && !out._rejected) {
+      const sameCode = !!code && prior.employeeCode === code;
+      const id = `${rowNum}:duplicate`;
+      reviews.push({ id, row: rowNum, kind: "duplicate", field: sameCode ? "employeeCode" : "workEmail", before: sameCode ? code : mail, after: `merge into row ${prior._row}`, note: sameCode ? "Same Employee ID as an earlier row" : "Same work email as an earlier row" });
+      dryRun.push({ row: rowNum, field: sameCode ? "employeeCode" : "workEmail", before: code || mail, after: `merge into row ${prior._row}`, rule: "Record deduplication", act: "review" });
+      issues.push("Duplicate record");
+      const d = decisions[id];
+      // Undecided: a repeated Employee ID can't be two records → merge; an email-only match stays separate.
+      const merge = d === "accept" || (d === undefined && sameCode);
+      problems.push(merge ? `Duplicate of row ${prior._row} — merged into it` : sameCode ? `Duplicate of row ${prior._row} — skipped` : `Same work email as row ${prior._row} — kept as a separate record`);
+      if (merge) {
+        out._duplicate = true;
+        for (const [k, v] of Object.entries(out)) {
+          if (k.startsWith("_") || v === undefined || v === "") continue;
+          if (prior[k] === undefined || prior[k] === "") prior[k] = v;
+        }
+      } else if (sameCode) {
+        out._duplicate = true; // Skip on a repeated ID: the later row is ignored (explicit choice).
+      }
+    }
+    if (code && !firstByCode.has(code) && !out._rejected) firstByCode.set(code, out);
+    if (mail && !firstByEmail.has(mail) && !out._rejected) firstByEmail.set(mail, out);
+
+    // --- Referential integrity (flag) — managers must resolve to a record ---
+    for (const f of ["manager", "secondaryManager"] as const) {
+      const m = s(out[f]);
+      if (!m) continue;
+      if (m === code || m.toLowerCase() === mail) {
+        if (!issues.includes("Referential integrity")) issues.push("Referential integrity");
+        problems.push(`${label(f)} is the employee themself: ${m}`);
+        dryRun.push({ row: rowNum, field: f, before: m, after: "self-reference — not linked", rule: "Referential integrity", act: "flag" });
+        continue;
+      }
+      if (!codeSet.has(m) && !emailSet.has(m.toLowerCase())) {
+        if (!issues.includes("Referential integrity")) issues.push("Referential integrity");
+        problems.push(`${label(f)} not found: ${m}`);
+        dryRun.push({ row: rowNum, field: f, before: m, after: "manager not found", rule: "Referential integrity", act: "flag" });
       }
     }
 
     cleaned.push(out);
   });
 
+  // Duplicate-merge decisions fill blanks on the first record: refresh its missing list, then
+  // decide exclusion (a Required value other than the manager link is missing or invalid).
+  const reqSet = new Set(required);
+  for (const r of cleaned) {
+    if (r._duplicate) { // reported on the kept row
+      r._problems = r._problems.filter((p) => !p.startsWith("Missing: "));
+      r._issues = r._issues.filter((i) => i !== "Missing required field");
+      continue;
+    }
+    if (r._rejected) continue;
+    const inv = new Set(r._invalid || []);
+    const nowMissing = missingRequired(r, required).filter((f) => !inv.has(f));
+    const idx = r._problems.findIndex((p) => p.startsWith("Missing: "));
+    if (idx >= 0) {
+      if (nowMissing.length) r._problems[idx] = `Missing: ${nowMissing.map(label).join(", ")}`;
+      else {
+        r._problems.splice(idx, 1);
+        const ii = r._issues.indexOf("Missing required field");
+        if (ii >= 0) r._issues.splice(ii, 1);
+      }
+    }
+    r._excluded = [...nowMissing, ...inv].some((f) => reqSet.has(f) && !NOT_EXCLUDING.has(f));
+  }
+
   // --- Issue summary ---
   const issueTypes = ["Missing required field", "Invalid / unknown value", "Duplicate record", "Referential integrity", "PII / consent"];
   const exemplar: Record<string, string> = {
     "Missing required field": "Department blank",
-    "Invalid / unknown value": "Grade not in band list",
+    "Invalid / unknown value": "Job level not a setup band",
     "Duplicate record": "Same Employee ID twice",
     "Referential integrity": "Manager ID not found",
-    "PII / consent": "Consent flag = false",
+    "PII / consent": "Consent flag = no",
   };
   const issues: IssueSummary[] = issueTypes
     .map((type) => ({ type, n: cleaned.filter((r) => r._issues.includes(type)).length, ex: exemplar[type] }))
     .filter((x) => x.n > 0);
 
-  // --- Data Context Meter (BRD §7.2) ---
-  const total = cleaned.length || 1;
-  const reqCells = total * REQUIRED.length;
+  const meter = computeMeter(cleaned, required);
+  const problems: ProblemRow[] = cleaned
+    .filter((r) => r._problems.length > 0)
+    .map((r) => ({ row: r._row, code: s(r.employeeCode), name: s(r.fullName), problems: r._problems, rejected: r._rejected || undefined }));
+  const needReview = cleaned.filter((r) => r._problems.length > 0).length;
+  const dupes = cleaned.filter((r) => r._duplicate).length;
+  return {
+    cleaned,
+    dryRun,
+    reviews,
+    issues,
+    problems,
+    meter,
+    stats: {
+      parsed: cleaned.length,
+      clean: cleaned.length - needReview,
+      needReview,
+      duplicates: dupes,
+      rejected: cleaned.filter((r) => r._rejected).length,
+      excluded: cleaned.filter((r) => r._excluded && !r._duplicate).length,
+      autoCleaned: cleaned.length - needReview, // legacy alias of `clean`
+    },
+  };
+}
+
+/** Data Context Meter (§7.2): completeness = share of Required cells populated; validity = share of
+ *  rows passing enum / range / referential checks; duplication = share not collapsed; consent =
+ *  consented share. Score 0–100; Ready ≥ 85, Review 60–84, Not ready < 60. Computed, never fixed. */
+export function computeMeter(cleaned: CleanRow[], required: string[] = DEFAULT_REQUIRED): ContextMeter {
+  const total = cleaned.length;
+  if (!total) return { completeness: 0, validity: 0, duplication: 0, consent: 0, score: 0, band: "Not ready" };
   let filled = 0;
-  cleaned.forEach((r) => REQUIRED.forEach((f) => {
-    const v = f === "consent" ? String(r.consent) : s(r[f]);
-    if (v && v !== "undefined" && v !== "false") filled++;
-    else if (f === "consent" && r.consent === false) filled++; // consent present (even if false)
+  cleaned.forEach((r) => required.forEach((f) => {
+    if (f === "consent" ? r.consent !== undefined : s(r[f])) filled++;
   }));
-  const completeness = Math.round((filled / reqCells) * 100);
+  const completeness = Math.round((filled / (total * (required.length || 1))) * 100);
   const validRows = cleaned.filter((r) => !r._issues.some((x) => x === "Invalid / unknown value" || x === "Referential integrity")).length;
   const validity = Math.round((validRows / total) * 100);
   const dupes = cleaned.filter((r) => r._duplicate).length;
   const duplication = Math.round((1 - dupes / total) * 100);
-  const consentCount = cleaned.filter((r) => r.consent === true).length;
-  const consent = Math.round((consentCount / total) * 100);
+  const consent = Math.round((cleaned.filter((r) => r.consent === true).length / total) * 100);
   const score = Math.round(completeness * 0.35 + validity * 0.3 + consent * 0.2 + duplication * 0.15);
   const band: ContextMeter["band"] = score >= 85 ? "Ready" : score >= 60 ? "Review" : "Not ready";
-
-  const needReview = cleaned.filter((r) => r._issues.length > 0).length;
-  return {
-    cleaned,
-    dryRun,
-    issues,
-    meter: { completeness, validity, duplication, consent, score, band },
-    stats: { parsed: cleaned.length, autoCleaned: cleaned.length - needReview, needReview, duplicates: dupes },
-  };
+  return { completeness, validity, duplication, consent, score, band };
 }

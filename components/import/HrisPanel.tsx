@@ -21,6 +21,13 @@ interface Conn {
   lastError: string | null;
 }
 
+// BRD v2.1 §6.1 connector status labels.
+type SyncLabel = "Not connected" | "Syncing" | "Synced";
+function StatusChip({ label }: { label: SyncLabel }) {
+  const color = label === "Synced" ? "var(--g-ok)" : label === "Syncing" ? "var(--brass)" : "var(--muted-2)";
+  return <span className="chip" style={{ color, borderColor: color, marginLeft: 6 }}>{label}</span>;
+}
+
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "never");
 
 // HRIS sync intake: configure the connector once, then "Sync now" pulls the active workforce and
@@ -74,7 +81,7 @@ export function HrisPanel({ inp, sheet, onPulled, onClear }: { inp: React.CSSPro
     const sameProvider = conn?.provider === provider;
     return (
       <div className="card" style={{ border: "1px solid var(--line)", marginBottom: 0 }}>
-        <div className="cardhead"><h3>Connect your HRIS</h3><span className="chip">credentials encrypted at rest</span></div>
+        <div className="cardhead"><h3>Connect your HRIS {!conn && <StatusChip label="Not connected" />}</h3><span className="chip">credentials encrypted at rest</span></div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 8, marginBottom: 12 }}>
           {PROVIDERS.map((p) => (
             <div key={p.id} className={`methodcard ${p.id === provider ? "on" : ""}`} onClick={() => { setProvider(p.id); setTestMsg(null); setErr(null); }}><div className="mt">{p.name}</div></div>
@@ -102,7 +109,7 @@ export function HrisPanel({ inp, sheet, onPulled, onClear }: { inp: React.CSSPro
             <span>Record consent as <b>given</b> for synced employees when the HRIS has no consent field <span style={{ color: "var(--muted-2)" }}>— only tick if the organisation has a documented lawful basis (DPDP / GDPR) covering this processing. Otherwise synced employees are excluded from individual analysis until consent is captured.</span></span>
           </label>
         </div>
-        {testMsg && <div className="upl" style={{ borderColor: "#cfe0d6", background: "var(--pine-050)", marginTop: 12 }}><span className="ok">✓</span><div style={{ flex: 1, fontSize: 12.5 }}>{testMsg}</div></div>}
+        {testMsg && <div className="upl" style={{ borderColor: "var(--pine-200)", background: "var(--pine-050)", marginTop: 12 }}><span className="ok">✓</span><div style={{ flex: 1, fontSize: 12.5 }}>{testMsg}</div></div>}
         {err && <div className="login-error" style={{ marginTop: 12 }}>{err}</div>}
         <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
           {conn && <button className="btn ghost" onClick={() => { setEditing(false); setErr(null); }}>Cancel</button>}
@@ -115,16 +122,18 @@ export function HrisPanel({ inp, sheet, onPulled, onClear }: { inp: React.CSSPro
 
   const name = providerMeta(conn!.provider)?.name || conn!.provider;
   const st = conn!.lastSyncStats;
+  const label: SyncLabel = busy === "sync" ? "Syncing" : sheet || conn!.lastSyncAt ? "Synced" : "Not connected";
+  const lastAt = sheet ? "just now" : when(conn!.lastSyncAt);
+  const records = sheet ? sheet.data.length : st?.pulled;
   return (
     <div style={{ display: "grid", gap: 10 }}>
-      {sheet ? (
-        <div className="upl" style={{ borderColor: "#cfe0d6", background: "var(--pine-050)" }}><Icon name="layers" size={16} /><div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13 }}>{name} connector</div><div style={{ fontSize: 12, color: "var(--muted)" }}>Pulled just now · {sheet.data.length.toLocaleString()} active employees · {sheet.headers.length} fields — continue to map and review</div></div><span className="ok">✓ Pulled</span><button className="btn ghost" style={{ padding: "6px 10px" }} disabled={!!busy} onClick={sync}>{busy === "sync" ? "Syncing…" : "Re-sync"}</button></div>
-      ) : (
-        <div className="upl"><Icon name="layers" size={16} /><div style={{ flex: 1 }}>
-          <div style={{ fontWeight: 600, fontSize: 13 }}>{name} connector {conn!.status === "error" ? <span className="chip" style={{ color: "var(--g-hi)", borderColor: "var(--g-hi)", marginLeft: 4 }}>Error</span> : conn!.status === "connected" ? <span className="chip" style={{ color: "var(--g-ok)", borderColor: "var(--g-ok)", marginLeft: 4 }}>Connected</span> : null}</div>
-          <div style={{ fontSize: 12, color: "var(--muted)" }}>Last sync: {when(conn!.lastSyncAt)}{st ? ` · ${st.pulled} pulled, ${st.created} new, ${st.updated} updated${st.deactivated ? `, ${st.deactivated} deactivated` : ""}` : ""}</div>
-        </div><button className="btn" disabled={!!busy} onClick={sync}>{busy === "sync" ? "Syncing…" : conn!.lastSyncAt ? "Sync now" : "Connect & sync"}</button></div>
-      )}
+      <div className="upl" style={sheet ? { borderColor: "var(--pine-200)", background: "var(--pine-050)" } : undefined}><Icon name="layers" size={16} /><div style={{ flex: 1 }}>
+        <div style={{ fontWeight: 600, fontSize: 13 }}>{name} connector <StatusChip label={label} />{conn!.status === "error" && <span className="chip" style={{ color: "var(--g-hi)", borderColor: "var(--g-hi)", marginLeft: 4 }}>Error</span>}</div>
+        <div style={{ fontSize: 12, color: "var(--muted)" }}>
+          Last sync: {lastAt}{records != null ? ` · ${records.toLocaleString()} record${records === 1 ? "" : "s"}` : ""}
+          {sheet ? ` · ${sheet.headers.length} fields — continue to map and review` : st ? ` · ${st.created} new, ${st.updated} updated${st.deactivated ? `, ${st.deactivated} deactivated` : ""}` : ""}
+        </div>
+      </div><button className={sheet ? "btn ghost" : "btn"} disabled={!!busy} onClick={sync}>{busy === "sync" ? "Syncing…" : sheet || conn!.lastSyncAt ? "Re-sync" : "Connect & sync"}</button></div>
       {conn!.lastError && !sheet && <div className="login-error">{conn!.lastError}</div>}
       {err && <div className="login-error">{err}</div>}
       <div style={{ display: "flex", gap: 14, fontSize: 12 }}>

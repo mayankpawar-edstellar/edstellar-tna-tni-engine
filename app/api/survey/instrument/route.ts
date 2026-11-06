@@ -3,7 +3,8 @@ import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
 import { canAccessEmployee } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
-import { getRoleInstrument, getSurveyShape, skillAnswers } from "@/lib/survey/instrument";
+import { getRoleInstrument, getSurveyShape, skillAnswers, compAnswers, subjectMeta } from "@/lib/survey/instrument";
+import { currentSurvey, windowState } from "@/lib/survey/cycle";
 
 // Instrument + existing ratings for one employee & rater. Scope-guarded (manager sees only reports).
 export async function GET(req: Request) {
@@ -25,13 +26,15 @@ export async function GET(req: Request) {
     if (!employee) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
     const inst = await getRoleInstrument(org.id, employee.jobRole, await getSurveyShape(org.id));
 
-    const survey = await prisma.survey.findFirst({ where: { organisationId: org.id, status: "live" }, orderBy: { createdAt: "desc" } });
-    const existing = survey
-      ? await prisma.surveyResponse.findUnique({ where: { surveyId_employeeId_raterType: { surveyId: survey.id, employeeId, raterType } }, include: { ratings: true } })
+    const survey = await currentSurvey(org.id);
+    const active = survey && survey.status !== "draft" ? survey : null;
+    const existing = active
+      ? await prisma.surveyResponse.findUnique({ where: { surveyId_employeeId_raterType: { surveyId: active.id, employeeId, raterType } }, include: { ratings: true } })
       : null;
+    const w = active ? windowState(active) : { open: false, reason: "The survey is not live." };
 
     return NextResponse.json({
-      employee: { id: employee.id, name: employee.fullName, meta: `${employee.jobRole} · ${employee.department} · ${employee.jobLevel}` },
+      employee: { id: employee.id, name: employee.fullName, meta: await subjectMeta(employee.id) },
       instrument: {
         qPerSkill: inst.qPerSkill,
         skills: inst.skills.map((s) => ({ skillId: s.skillId, name: s.name })),
@@ -41,9 +44,10 @@ export async function GET(req: Request) {
         skillLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "skill").map((r) => [r.itemKey, r.level])),
         skillAnswers: skillAnswers(existing?.ratings || []),
         compLevels: Object.fromEntries((existing?.ratings || []).filter((r) => r.itemType === "competency").map((r) => [r.itemKey, r.level])),
+        compAnswers: compAnswers(existing?.ratings || []),
         submitted: existing?.status === "submitted",
       },
+      window: { open: w.open, reason: w.reason, closesAt: active?.closesAt?.toISOString() ?? null },
     });
   });
 }
-

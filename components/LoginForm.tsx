@@ -64,3 +64,47 @@ export function LoginForm() {
     </form>
   );
 }
+
+/** Sign-in link form: the invitee sets a password and is signed in (BRD §11, v2.1). */
+export function InviteForm({ token }: { token: string }) {
+  const router = useRouter();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (password.length < 8) { setError("Use at least 8 characters."); return; }
+    if (password !== confirm) { setError("The two passwords do not match."); return; }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/auth/invite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, password }) });
+      const data = await res.json();
+      if (!res.ok) { setError(data.error || "Activation failed."); setBusy(false); return; }
+      router.push(data.redirect || "/");
+      router.refresh();
+    } catch {
+      setError("Network error. Is the server running?");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="login-form">
+      <label className="login-field">
+        <span>New password</span>
+        <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="At least 8 characters" required />
+      </label>
+      <label className="login-field">
+        <span>Confirm password</span>
+        <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+      </label>
+      {error && <div className="login-error">{error}</div>}
+      <button className="btn" type="submit" disabled={busy} style={{ width: "100%", padding: "11px 15px" }}>
+        {busy ? "Activating…" : "Activate account & sign in"}
+      </button>
+    </form>
+  );
+}

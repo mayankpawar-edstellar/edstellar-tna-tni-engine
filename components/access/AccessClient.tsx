@@ -1,109 +1,314 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+
+type Status = "Invited" | "Active" | "Deactivated";
 
 export interface AccessData {
   canManage: boolean;
+  isHr: boolean;
+  canSeeUsers: boolean;
+  meId: string;
   roles: { id: string; label: string; scope: string; portal: string }[];
-  matrix: { action: string; label: string; codes: string[] }[];
-  users: { id: string; name: string; email: string; role: string; active: boolean; employeeId: string | null; employeeName: string | null; lastLoginAt: string | null }[];
+  roleViews: { id: string; label: string; users: number; scopeText: string; appears: string; groups: { level: string; items: { label: string; code: string; scope: string | null }[] }[] }[];
+  matrix: { action: string; label: string; cells: { role: string; def: string; eff: string; locked: string | null; pending: { code: string; by: string } | null }[] }[];
+  users: { id: string; name: string; email: string; role: string; status: Status; previousRole: string | null; employeeId: string | null; employeeName: string | null; lastLoginAt: string | null; inviteExpires: string | null }[];
   employees: { id: string; name: string }[];
+  settings: { managerRatingVisible: boolean; employeeIdpStatus: "readonly" | "propose" };
+  signIn: { ssoEnabled: boolean; mfaAdmin: true; mfaOthers: "optional" | "required" };
+  hasOrg: boolean;
 }
+
+// Plain-language data scope per role scope kind (BRD §11.2).
+const SCOPE_SHORT: Record<string, string> = { org: "Whole organisation", department: "Own department", team: "Own team (direct reports)", own: "Own record only", sessions: "Facilitated sessions only" };
 
 const CODE_STYLE: Record<string, React.CSSProperties> = {
   F: { background: "var(--pine-050)", color: "var(--pine)" },
   A: { background: "#f7e4de", color: "var(--g-hi)" },
-  E: { background: "var(--brass-050)", color: "#795618" },
+  E: { background: "var(--brass-050)", color: "var(--brass-700)" },
   V: { background: "#eef1ee", color: "var(--muted)" },
 };
-function codeCell(code: string) {
-  if (!code || code === "-") return <span style={{ color: "var(--muted-2)" }}>—</span>;
+function codeChip(code: string, extra?: React.CSSProperties) {
+  if (!code || code === "-") return <span style={{ color: "var(--muted-2)", ...extra }}>—</span>;
   const [lvl] = code.split("/");
-  return <span style={{ ...CODE_STYLE[lvl], fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 5 }}>{code}</span>;
+  return <span style={{ ...CODE_STYLE[lvl], fontSize: 10.5, fontWeight: 700, padding: "2px 6px", borderRadius: 5, ...extra }}>{code}</span>;
+}
+const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—");
+
+async function post(url: string, body: Record<string, unknown>, method = "POST") {
+  const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return res.json().catch(() => ({ error: "Request failed" }));
 }
 
-async function users(body: Record<string, unknown>) {
-  const res = await fetch("/api/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  return res.json();
-}
+type Tab = "users" | "roles" | "permissions" | "settings";
 
 export function AccessClient({ data }: { data: AccessData }) {
   const router = useRouter();
-  const [tab, setTab] = useState<"users" | "matrix">("users");
+  const [tab, setTab] = useState<Tab>(data.canSeeUsers ? "users" : "roles");
   const [err, setErr] = useState<string | null>(null);
+  const [link, setLink] = useState<{ name: string; url: string; expires: string } | null>(null);
 
-  async function act(body: Record<string, unknown>) {
+  // Deep link from the notification bell: access?tab=permissions
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "users" || t === "roles" || t === "permissions" || t === "settings") setTab(t);
+  }, []);
+
+  async function act(url: string, body: Record<string, unknown>, method = "POST") {
     setErr(null);
-    const d = await users(body);
-    if (d.error) { setErr(d.error); return; }
+    const d = await post(url, body, method);
+    if (d.error) { setErr(d.error); return null; }
     router.refresh();
+    return d;
   }
+  const userAct = async (body: Record<string, unknown>, name?: string) => {
+    const d = await act("/api/users", body);
+    if (d?.link) setLink({ name: name ?? "", url: d.link, expires: d.expires });
+  };
 
-  const sel: React.CSSProperties = { fontFamily: "inherit", fontSize: 12, padding: "5px 8px", border: "1px solid var(--line)", borderRadius: 6, background: "#fff", cursor: "pointer" };
+  const tabs: [Tab, string][] = [
+    ...(data.canSeeUsers ? ([["users", `Users (${data.users.length})`]] as [Tab, string][]) : []),
+    ["roles", "Roles & scope"],
+    ["permissions", "Permissions"],
+    ...(data.canManage || data.isHr ? ([["settings", "Sign-in & privacy"]] as [Tab, string][]) : []),
+  ];
 
   return (
     <>
       <div className="tabs">
-        <button className={tab === "users" ? "on" : ""} onClick={() => setTab("users")}>Users ({data.users.length})</button>
-        <button className={tab === "matrix" ? "on" : ""} onClick={() => setTab("matrix")}>Permission matrix</button>
+        {tabs.map(([id, l]) => <button key={id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>{l}</button>)}
       </div>
       {err && <div className="login-error" style={{ marginBottom: 12 }}>{err}</div>}
-
-      {tab === "users" ? (
-        <>
-          <div className="card pad0">
-            <table>
-              <thead><tr><th>User</th><th>Role</th><th>Employee record</th><th>Status</th><th>Last login</th></tr></thead>
-              <tbody>
-                {data.users.map((u) => (
-                  <tr key={u.id}>
-                    <td><div style={{ fontWeight: 600 }}>{u.name}</div><div style={{ fontSize: 11, color: "var(--muted-2)" }}>{u.email}</div></td>
-                    <td>{data.canManage ? (
-                      <select style={sel} value={u.role} onChange={(e) => act({ action: "assignRole", userId: u.id, role: e.target.value })}>{data.roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select>
-                    ) : <span className="pill">{data.roles.find((r) => r.id === u.role)?.label ?? u.role}</span>}</td>
-                    <td>{data.canManage ? (
-                      <select style={sel} value={u.employeeId ?? ""} onChange={(e) => act({ action: "linkEmployee", userId: u.id, employeeId: e.target.value })}><option value="">— not linked —</option>{data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
-                    ) : (u.employeeName ?? "—")}</td>
-                    <td><span className="pill" style={u.active ? { color: "var(--g-ok)" } : { color: "var(--muted-2)" }}>{u.active ? "Active" : "Deactivated"}</span></td>
-                    <td style={{ fontSize: 12, color: "var(--muted)" }}>{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "—"}{data.canManage && <button className="expandbtn" style={{ marginLeft: 8 }} onClick={() => act({ action: "toggleActive", userId: u.id })}>{u.active ? "Deactivate" : "Reactivate"}</button>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {link && (
+        <div className="card" style={{ marginBottom: 14, borderColor: "var(--brass-200)", background: "var(--brass-050)" }}>
+          <div style={{ fontWeight: 600, marginBottom: 4 }}>Sign-in link {link.name ? `for ${link.name}` : ""}</div>
+          <div style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>Recorded as an email notification for the invitee. No mail transport is configured in this build, so copy the link and send it yourself. Expires {fmtDate(link.expires)}.</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <input readOnly value={link.url} style={{ flex: 1, fontFamily: "inherit", fontSize: 12, padding: "7px 9px", border: "1px solid var(--line)", borderRadius: 6 }} onFocus={(e) => e.currentTarget.select()} />
+            <button className="btn" onClick={() => navigator.clipboard?.writeText(link.url)}>Copy link</button>
+            <button className="btn ghost" onClick={() => setLink(null)}>Dismiss</button>
           </div>
-          {data.canManage && <CreateUser roles={data.roles} onCreate={(b) => act(b)} />}
-          <p style={{ color: "var(--muted-2)", fontSize: 11.5, marginTop: 10 }}>Every human also holds an Employee record for their own self-assessment. Row-level data scope is enforced at the data layer, so a role never receives out-of-scope records even through the API.</p>
-        </>
-      ) : (
-        <div className="card pad0" style={{ overflowX: "auto" }}>
-          <table className="matrix">
-            <thead><tr><th style={{ textAlign: "left" }}>Action</th>{data.roles.map((r) => <th key={r.id}>{r.label}</th>)}</tr></thead>
-            <tbody>
-              {data.matrix.map((row) => (
-                <tr key={row.action}><td>{row.label}</td>{row.codes.map((c, i) => <td key={i}>{codeCell(c)}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-          <div style={{ padding: "12px 16px", fontSize: 11.5, color: "var(--muted)", borderTop: "1px solid var(--line)" }}>F full · A approve · E edit · V view · then scope O own / T team / D department · — no access. Codes are BRD §11.3, enforced in <code>lib/auth/rbac.ts</code>.</div>
         </div>
       )}
+
+      {tab === "users" && <UsersTab data={data} onAct={userAct} />}
+      {tab === "roles" && <RolesTab data={data} />}
+      {tab === "permissions" && <PermissionsTab data={data} onAct={(b) => act("/api/permissions", b)} />}
+      {tab === "settings" && <SettingsTab data={data} onAct={act} />}
     </>
   );
 }
 
-function CreateUser({ roles, onCreate }: { roles: AccessData["roles"]; onCreate: (b: Record<string, unknown>) => void }) {
-  const [f, setF] = useState({ name: "", email: "", role: "EMPLOYEE", password: "" });
-  const inp: React.CSSProperties = { fontFamily: "inherit", fontSize: 12.5, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 7, outline: 0 };
+// ---------------------------------------------------------------- Users
+function UsersTab({ data, onAct }: { data: AccessData; onAct: (b: Record<string, unknown>, name?: string) => void }) {
+  const sel: React.CSSProperties = { fontFamily: "inherit", fontSize: 12, padding: "5px 8px", border: "1px solid var(--line)", borderRadius: 6, background: "#fff", cursor: "pointer" };
+  const roleOf = (id: string) => data.roles.find((r) => r.id === id);
+  const counts = { total: data.users.length, active: data.users.filter((u) => u.status === "Active").length, invited: data.users.filter((u) => u.status === "Invited").length };
   return (
-    <div className="card" style={{ marginTop: 16 }}>
-      <h3 style={{ marginBottom: 10 }}>Add a user</h3>
-      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1.4fr 1fr 1fr auto", gap: 8, alignItems: "center" }}>
+    <>
+      <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(3,1fr)", marginBottom: 16 }}>
+        <div className="kpi"><div className="lab">Total</div><div className="val">{counts.total}</div></div>
+        <div className="kpi"><div className="lab">Active</div><div className="val">{counts.active}</div></div>
+        <div className="kpi"><div className="lab">Invited</div><div className="val">{counts.invited}</div></div>
+      </div>
+      {data.canManage && <InviteUser onInvite={(b) => onAct({ action: "invite", ...b }, b.name)} />}
+      <div className="card pad0" style={{ overflowX: "auto" }}>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Data scope</th><th>Employee record</th><th>Status</th><th>Last active</th>{data.canManage && <th></th>}</tr></thead>
+          <tbody>
+            {data.users.map((u) => {
+              const r = roleOf(u.role);
+              const self = u.id === data.meId;
+              const editable = data.canManage && !self && u.status !== "Deactivated";
+              return (
+                <tr key={u.id}>
+                  <td style={{ fontWeight: 600 }}>{u.name}{self && <span style={{ fontSize: 11, color: "var(--muted-2)", fontWeight: 500 }}> (you)</span>}</td>
+                  <td style={{ fontSize: 12, color: "var(--muted)" }}>{u.email}</td>
+                  <td>{editable ? (
+                    <select style={sel} value={u.role} onChange={(e) => onAct({ action: "assignRole", userId: u.id, role: e.target.value })}>{data.roles.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+                  ) : <span className="pill">{r?.label ?? u.role}</span>}</td>
+                  <td style={{ fontSize: 12, color: "var(--muted)" }}>{r ? SCOPE_SHORT[r.scope] ?? r.scope : "—"}</td>
+                  <td>{data.canManage && u.status !== "Deactivated" ? (
+                    <select style={{ ...sel, maxWidth: 200 }} value={u.employeeId ?? ""} onChange={(e) => onAct({ action: "linkEmployee", userId: u.id, employeeId: e.target.value })}><option value="">— not linked —</option>{data.employees.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select>
+                  ) : <span style={{ fontSize: 12 }}>{u.employeeName ?? "—"}</span>}</td>
+                  <td><span className={`ustatus ${u.status}`}>{u.status}</span>{u.status === "Invited" && u.inviteExpires && <div style={{ fontSize: 10.5, color: "var(--muted-2)", marginTop: 3 }}>link expires {fmtDate(u.inviteExpires)}</div>}</td>
+                  <td style={{ fontSize: 12, color: "var(--muted)" }}>{u.lastLoginAt ? fmtDate(u.lastLoginAt) : "Never"}</td>
+                  {data.canManage && (
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {u.status === "Invited" && <button className="expandbtn" onClick={() => onAct({ action: "resendInvite", userId: u.id }, u.name)}>New sign-in link</button>}
+                      {!self && (u.status === "Deactivated"
+                        ? <button className="expandbtn" style={{ marginLeft: 6 }} title={u.previousRole ? `Restores ${roleOf(u.previousRole)?.label ?? u.previousRole}` : undefined} onClick={() => onAct({ action: "reactivate", userId: u.id }, u.name)}>Reactivate</button>
+                        : <button className="expandbtn" style={{ marginLeft: 6 }} onClick={() => { if (confirm(`Deactivate ${u.name}? Sign-in is revoked immediately; their records and audit history are kept.`)) onAct({ action: "deactivate", userId: u.id }); }}>Deactivate</button>)}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ color: "var(--muted-2)", fontSize: 11.5, marginTop: 10 }}>Invite creates an Employee-scope account in Invited status and sends a sign-in link; assign the role and employee record afterwards. Deactivate revokes sign-in immediately but keeps records and audit history; Reactivate restores the previous role. Every change is audited in the Activity Log.</p>
+    </>
+  );
+}
+
+function InviteUser({ onInvite }: { onInvite: (b: { name: string; email: string }) => void }) {
+  const [f, setF] = useState({ name: "", email: "" });
+  const inp: React.CSSProperties = { fontFamily: "inherit", fontSize: 12.5, padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 7, outline: 0 };
+  const valid = f.name.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim());
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h3 style={{ marginBottom: 4 }}>Invite a user</h3>
+      <p style={{ color: "var(--muted)", fontSize: 12, margin: "0 0 10px" }}>The account starts as an Employee in Invited status. A sign-in link (valid 7 days) lets them set a password and activate it.</p>
+      <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr auto", gap: 8, alignItems: "center" }}>
         <input style={inp} placeholder="Full name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <input style={inp} placeholder="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <select style={{ ...inp, cursor: "pointer" }} value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</select>
-        <input style={inp} placeholder="Password (default Password123!)" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-        <button className="btn" disabled={!f.name || !f.email} onClick={() => { onCreate({ action: "createUser", ...f }); setF({ name: "", email: "", role: "EMPLOYEE", password: "" }); }}>Create</button>
+        <input style={inp} placeholder="Work email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <button className="btn" disabled={!valid} onClick={() => { onInvite({ name: f.name.trim(), email: f.email.trim() }); setF({ name: "", email: "" }); }}>Send invite</button>
       </div>
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- Roles & scope
+function RolesTab({ data }: { data: AccessData }) {
+  return (
+    <>
+      <p style={{ color: "var(--muted)", fontSize: 12.5, marginTop: 0 }}>Read-only. Generated from the Section 11.3 permission matrix (including any approved overrides), so it cannot diverge from what the system enforces.</p>
+      <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(2,1fr)", gap: 14 }}>
+        {data.roleViews.map((r) => (
+          <div className="card" key={r.id}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+              <h3 style={{ margin: 0 }}>{r.label}</h3>
+              <span className="chip" style={{ marginLeft: "auto" }}>{r.users} user{r.users !== 1 ? "s" : ""}</span>
+            </div>
+            <div style={{ fontSize: 12.5, marginTop: 8 }}><b>Data scope.</b> {r.scopeText}</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}><b>Where it appears.</b> {r.appears}</div>
+            <div style={{ marginTop: 10 }}>
+              {r.groups.length === 0 ? <div style={{ fontSize: 12, color: "var(--muted-2)" }}>No permissions.</div> : r.groups.map((g) => (
+                <div key={g.level} style={{ marginBottom: 6, fontSize: 12 }}>
+                  <span style={{ fontWeight: 600 }}>{g.level}: </span>
+                  <span style={{ color: "var(--muted)" }}>{g.items.map((i) => `${i.label}${i.scope ? ` (${i.scope})` : ""}`).join(" · ")}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- Permissions
+function PermissionsTab({ data, onAct }: { data: AccessData; onAct: (b: Record<string, unknown>) => void }) {
+  const sel: React.CSSProperties = { fontFamily: "inherit", fontSize: 10.5, fontWeight: 700, padding: "2px 3px", border: "1px solid var(--line)", borderRadius: 5, background: "#fff", cursor: "pointer" };
+  const pendingAll = data.matrix.flatMap((row) => row.cells.filter((c) => c.pending).map((c) => ({ row, c })));
+  const roleLabel = (id: string) => data.roles.find((r) => r.id === id)?.label ?? id;
+  return (
+    <>
+      {pendingAll.length > 0 && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <h3 style={{ marginBottom: 8 }}>Widening requests awaiting the HR Head ({pendingAll.length})</h3>
+          <table>
+            <thead><tr><th>Permission</th><th>Role</th><th>Default</th><th>Requested</th><th>Requested by</th><th></th></tr></thead>
+            <tbody>{pendingAll.map(({ row, c }) => (
+              <tr key={row.action + c.role}>
+                <td>{row.label}</td><td>{roleLabel(c.role)}</td><td>{codeChip(c.def)}</td><td>{codeChip(c.pending!.code)}</td><td style={{ fontSize: 12 }}>{c.pending!.by}</td>
+                <td style={{ whiteSpace: "nowrap" }}>
+                  {data.isHr && <><button className="btn" style={{ padding: "5px 10px" }} onClick={() => onAct({ op: "approve", row: row.action, role: c.role })}>Approve</button> <button className="btn ghost" style={{ padding: "5px 10px" }} onClick={() => onAct({ op: "reject", row: row.action, role: c.role })}>Reject</button></>}
+                  {data.canManage && <button className="expandbtn" onClick={() => onAct({ op: "reset", row: row.action, role: c.role })}>Withdraw</button>}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      <div className="card pad0" style={{ overflowX: "auto" }}>
+        <table className="matrix">
+          <thead><tr><th style={{ textAlign: "left" }}>Action</th>{data.roles.map((r) => <th key={r.id}>{r.label}</th>)}</tr></thead>
+          <tbody>
+            {data.matrix.map((row) => (
+              <tr key={row.action}>
+                <td>{row.label}</td>
+                {row.cells.map((c) => {
+                  const overridden = c.eff !== c.def;
+                  const title = c.locked ? `Locked: ${c.locked}` : overridden ? `Overridden — §11.3 default ${c.def}` : `§11.3 default ${c.def}`;
+                  return (
+                    <td key={c.role} title={title} style={overridden ? { outline: "2px solid var(--brass)", outlineOffset: -3 } : undefined}>
+                      {data.canManage && !c.locked ? (
+                        <select style={sel} value={c.eff.split("/")[0]} onChange={(e) => onAct({ op: "set", row: row.action, role: c.role, level: e.target.value })}>
+                          <option value="-">—</option>
+                          {["V", "E", "F"].map((l) => <option key={l} value={l}>{l}{suffix(c.def, c.role)}</option>)}
+                        </select>
+                      ) : codeChip(c.eff)}
+                      {c.locked && <div style={{ fontSize: 8.5, color: "var(--muted-2)", textTransform: "uppercase", letterSpacing: ".04em", marginTop: 2 }}>locked</div>}
+                      {c.pending && <div style={{ fontSize: 9.5, color: "#8a6f13", marginTop: 2 }}>→ {c.pending.code} pending</div>}
+                      {data.canManage && overridden && <div><button className="expandbtn" style={{ fontSize: 9.5, padding: "0 4px" }} onClick={() => onAct({ op: "reset", row: row.action, role: c.role })}>reset</button></div>}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ padding: "12px 16px", fontSize: 11.5, color: "var(--muted)", borderTop: "1px solid var(--line)", lineHeight: 1.6 }}>
+          F full · A approve · E edit · V view · then scope O own / T team / D department · — no access. Codes are BRD Section 11.3.
+          {data.canManage ? " Tightening a cell applies immediately; widening beyond the default waits for HR Head approval. Scope suffixes are kept on edit." : data.isHr ? " Approve or reject the Programme Admin's widening requests above." : ""}
+          {" "}Locked cells encode separation of duties — no prepare-and-approve on the same artifact, calibrator ≠ overseer, HR-only locks — and cannot be overridden. Every change is audited (row, role, from → to) and enforced in the screens and the API.
+        </div>
+      </div>
+    </>
+  );
+}
+
+// Suffix shown on the level options (mirrors normaliseCode in rbac.ts).
+function suffix(def: string, role: string): string {
+  const s = def.split("/")[1];
+  if (def !== "-") return s ? `/${s}` : "";
+  return role === "DEPT_HEAD" ? "/D" : role === "MANAGER" ? "/T" : role === "EMPLOYEE" ? "/O" : "";
+}
+
+// ---------------------------------------------------------------- Settings
+function SettingsTab({ data, onAct }: { data: AccessData; onAct: (url: string, b: Record<string, unknown>, method?: string) => Promise<unknown> }) {
+  const ro = !data.canManage;
+  const toggle = (on: boolean, set: (v: boolean) => void, labels: [string, string] = ["Off", "On"]) => (
+    <div className="toggle">
+      <button className={!on ? "on" : ""} disabled={ro} onClick={() => on && set(false)}>{labels[0]}</button>
+      <button className={on ? "on" : ""} disabled={ro} onClick={() => !on && set(true)}>{labels[1]}</button>
+    </div>
+  );
+  const row = (title: string, desc: React.ReactNode, ctl: React.ReactNode) => (
+    <div style={{ display: "flex", gap: 16, alignItems: "center", padding: "12px 0", borderTop: "1px solid var(--line)" }}>
+      <div style={{ flex: 1 }}><div style={{ fontWeight: 600, fontSize: 13 }}>{title}</div><div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{desc}</div></div>
+      <div>{ctl}</div>
+    </div>
+  );
+  const idpNote = <span style={{ fontSize: 11, color: "var(--muted-2)" }}>Requires identity-provider configuration</span>;
+  if (!data.hasOrg) return <div className="emptybox">Complete organisation setup first.</div>;
+  return (
+    <>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <h3 style={{ marginBottom: 2 }}>Sign-in (organisation-wide)</h3>
+        <p style={{ color: "var(--muted)", fontSize: 12, margin: "0 0 6px" }}>Programme Admin. Changes are audited.</p>
+        {row("Single sign-on (SSO)", <>Users sign in through the organisation&apos;s identity provider. {idpNote}</>,
+          toggle(data.signIn.ssoEnabled, (v) => onAct("/api/auth/settings", { ssoEnabled: v }, "PATCH")))}
+        {row("MFA for Programme Admin and HR Head", "Mandatory — cannot be switched off. Admin-portal users sign in with email and password plus MFA.",
+          <span className="chip" title="Mandatory">Mandatory</span>)}
+        {row("MFA for other roles", "Optional by default for Department Heads, Managers, Employees and Facilitators.",
+          toggle(data.signIn.mfaOthers === "required", (v) => onAct("/api/auth/settings", { mfaOthers: v ? "required" : "optional" }, "PATCH"), ["Optional", "Required"]))}
+        {row("Employee and Manager portals without SSO", "Sign in by tokenised email link (no stored password).", idpNote)}
+        <div style={{ fontSize: 11.5, color: "var(--muted-2)", marginTop: 8, lineHeight: 1.5 }}>
+          These settings record the organisation&apos;s sign-in policy. SSO, MFA enrolment and passwordless email links need an identity provider and a mail transport to be configured for this deployment; until then everyone continues to sign in with email and password, and invitees activate their account through the sign-in link.
+        </div>
+      </div>
+
+      <div className="card">
+        <h3 style={{ marginBottom: 2 }}>Employee visibility</h3>
+        <p style={{ color: "var(--muted)", fontSize: 12, margin: "0 0 6px" }}>Applies to every employee&apos;s own screens.</p>
+        {row("Manager-rating visibility", "Off by default. While off, the employee's own screens show only their self rating, the required level and the gap band — never the anchored current level or any number that reveals the manager rating.",
+          toggle(data.settings.managerRatingVisible, (v) => onAct("/api/settings", { managerRatingVisible: v }, "PATCH"), ["Hidden", "Visible"]))}
+        {row("Employee development-plan status", "Read-only: employees view their plan. Propose: employees may propose a status, which their manager confirms.",
+          toggle(data.settings.employeeIdpStatus === "propose", (v) => onAct("/api/settings", { employeeIdpStatus: v ? "propose" : "readonly" }, "PATCH"), ["Read-only", "Propose"]))}
+      </div>
+    </>
   );
 }

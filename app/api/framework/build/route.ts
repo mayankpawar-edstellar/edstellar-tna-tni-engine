@@ -1,44 +1,33 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { assertAiStep, logAiAction, AiStepManualError } from "@/lib/ai/governance";
-import { parseJobDescriptions, parseCompetencyFramework, type StrategicContext } from "@/lib/ai/framework-parser";
-import { buildFrameworkFromParse, parseStructuredWorkbooks } from "@/lib/framework/build";
-import { readWorkbook, workbookText } from "@/lib/framework/workbook";
+import { parseJobDescriptions, parseCompetencyFramework, toJdTables, type StrategicContext } from "@/lib/ai/framework-parser";
+import { buildFramework } from "@/lib/framework/build";
+import { loadSources, buildGate, sourceNote } from "@/lib/framework/sources";
+import type { CfTables } from "@/lib/framework/tables";
 import { startJob } from "@/lib/jobs/runner";
 import { logActivity } from "@/lib/activity";
 
-// Build the framework (BRD §6.2). Two paths:
-//  - Uploaded structured workbooks (JD long-format role→skill sheets, optional competency
-//    framework) → rules-based build, no AI needed. This is the default "Continue to Framework".
-//  - Free-text JDs (pasted, or an unstructured upload) → AI "JD parsing" (+ "Skill
-//    canonicalisation" for a free-text competency framework), governed by the AI & Deployment
-//    settings (BRD §10.4). When JD parsing is Manual / No-AI the builder is told to use a
-//    structured workbook or author the framework by hand.
+// Build the framework (BRD v2.1 §6.2).
+//  - From imports (default, `useUploaded`): the Programme Admin continues from the import hub with
+//    all three sources applied (employee master, JD tables, framework workbook) and the Data
+//    Context Meter Ready or an acknowledged Review. Runs once per cycle: a rebuild needs explicit
+//    confirmation (`confirmRebuild`) and discards every Draft edit; it is refused once the framework
+//    has been locked or a survey built. Creates "v1 (draft)", unlocked, with a version note naming
+//    its sources; audited.
+//  - Free text (`jdText`): AI "JD parsing" MERGES extra roles / skills into the Draft framework
+//    (never overwrites), governed by AI & Deployment (BRD §10.4).
 const schema = z.object({
+  useUploaded: z.boolean().optional(),
+  confirmRebuild: z.boolean().optional(),
+  acknowledgedReview: z.boolean().optional(),
   jdText: z.string().optional(),
   compText: z.string().optional(),
-  useUploaded: z.boolean().optional(),
 });
-
-async function readUpload(filePath: string | null, fileName: string | null) {
-  if (!filePath) return null;
-  try {
-    const buf = await fs.readFile(filePath);
-    const sheets = readWorkbook(buf, fileName || filePath);
-    if (sheets) return { sheets, text: workbookText(sheets) };
-    const text = buf.toString("utf8");
-    // crude binary guard: if lots of NULs, it's probably a PDF/binary we can't read as text
-    const nulRatio = (text.match(/\u0000/g)?.length || 0) / Math.max(1, text.length);
-    return nulRatio > 0.01 ? null : { sheets: null, text };
-  } catch {
-    return null;
-  }
-}
 
 export async function POST(req: Request) {
   return handle(async () => {
@@ -49,83 +38,86 @@ export async function POST(req: Request) {
 
     const body = schema.safeParse(await req.json().catch(() => ({})));
     const d = body.success ? body.data : {};
+    const sources = await loadSources(org.id);
 
-    let jdText = d.jdText || "";
-    let compText = d.compText || "";
-    let hasCF = !!compText.trim();
-    if (d.useUploaded) {
-      const batches = await prisma.importBatch.findMany({ where: { organisationId: org.id, source: { in: ["jd", "competencyFramework"] } } });
-      const jdBatch = batches.find((b) => b.source === "jd" && b.status === "applied");
-      const cfBatch = batches.find((b) => b.source === "competencyFramework" && b.status === "applied");
-      if (!jdBatch) return NextResponse.json({ error: "Upload the job descriptions in Data Import first (the competency framework is optional)." }, { status: 400 });
-      const jdFile = await readUpload(jdBatch.filePath, jdBatch.fileName);
-      const cfFile = cfBatch ? await readUpload(cfBatch.filePath, cfBatch.fileName) : null;
-      hasCF = !!cfFile;
-
-      // Structured workbooks → rules-based build (no AI call).
-      const structured = jdFile?.sheets ? parseStructuredWorkbooks(jdFile.sheets, cfFile?.sheets ?? null) : null;
-      if (structured) {
-        const jobId = await startJob("framework.build", { source: "uploaded-workbooks", hasCF }, async (ctx) => {
-          await ctx.setProgress(20);
-          const stats = await buildFrameworkFromParse(org.id, structured.jd, structured.comps, { hasCF, sourceNote: `${structured.jd.roles.length} uploaded job descriptions` });
-          await ctx.setProgress(100);
-          await logActivity({
-            actor: user, category: "Framework",
-            action: hasCF
-              ? `Built the framework from the uploaded sources: ${stats.skills} skills, ${stats.roles} roles, ${stats.competencies} competencies`
-              : `Built the framework from the employee master and job descriptions (no competency framework file): ${stats.skills} skills, ${stats.roles} roles, ${stats.competencies} competencies`,
-            entityType: "Organisation", entityId: org.id,
-          });
-          return stats;
+    // ---------------------------------------------------------------- free-text merge (AI)
+    if (!d.useUploaded && (d.jdText || "").trim()) {
+      const current = await prisma.frameworkVersion.findFirst({ where: { organisationId: org.id, current: true } });
+      if (current?.status === "locked") return NextResponse.json({ error: "The framework is locked. Unlock & new version before merging more job descriptions." }, { status: 409 });
+      let control: string;
+      try {
+        control = (await assertAiStep("JD parsing")).control;
+      } catch (e) {
+        if (e instanceof AiStepManualError) {
+          await logAiAction({ actor: user, step: "JD parsing", action: "Manual", detail: "framework built from the structured JD workbook / by hand" });
+          return NextResponse.json({ error: `${e.message} Upload the structured JD workbook to build without AI, or add skills and competencies by hand.`, manual: true }, { status: 409 });
+        }
+        throw e;
+      }
+      const strategic: StrategicContext = {
+        vision: org.vision, goals: org.goals, priorities: org.priorities,
+        standards: (() => { try { return JSON.parse(org.standardsJson || "[]") as string[]; } catch { return []; } })(),
+      };
+      const jdText = d.jdText!, compText = d.compText || "";
+      const jobId = await startJob("framework.build", { mode: "ai-merge" }, async (ctx) => {
+        await ctx.setProgress(10);
+        const parsed = await parseJobDescriptions(jdText, strategic);
+        await ctx.setProgress(55);
+        let cf: CfTables | null = sources.cf.tables;
+        if (compText.trim()) {
+          try {
+            const comps = await parseCompetencyFramework(compText);
+            cf = { taxonomy: cf?.taxonomy || [], dictionary: comps.map((c) => ({ competency: c.name, definition: c.definition || "", category: c.category || "", statements: c.statements.slice(0, 3), status: c.definition ? "valid" as const : "missing definition" as const })) };
+          } catch (e) { if (!(e instanceof AiStepManualError)) throw e; }
+        }
+        await ctx.setProgress(75);
+        const stats = await buildFramework(org.id, { jd: toJdTables(parsed), cf, mode: "merge", source: "ai", sourceNote: `Merged ${parsed.roles.length} AI-parsed job descriptions`, aiFlags: parsed.flags });
+        await ctx.setProgress(100);
+        await logActivity({
+          actor: user, category: "Framework",
+          action: `Merged AI-parsed job descriptions into the draft framework: ${stats.skills} new skills, ${stats.roles} roles, ${stats.competencies} new competencies, ${stats.flags} flags`,
+          entityType: "Organisation", entityId: org.id, after: stats,
         });
-        return NextResponse.json({ ok: true, jobId, mode: "rules" });
-      }
-      jdText = jdText || jdFile?.text || "";
-      compText = compText || cfFile?.text || "";
+        await logAiAction({ actor: user, step: "JD parsing", action: control as "Accept" | "Modify", detail: `${stats.skills} skills proposed for review` });
+        return stats;
+      });
+      return NextResponse.json({ ok: true, jobId, mode: "ai" });
     }
 
-    if (!jdText.trim() && !compText.trim()) {
-      return NextResponse.json({ error: "No job-description or competency text to parse. Paste JD text, or upload the structured JD workbook in Data Import." }, { status: 400 });
+    // ---------------------------------------------------------------- build from imports
+    const gate = buildGate(org.setupComplete, sources, !!d.acknowledgedReview);
+    if (gate) return NextResponse.json({ error: gate.error, needsAck: gate.needsAck }, { status: 409 });
+
+    const [versions, skillCount, survey] = await Promise.all([
+      prisma.frameworkVersion.findMany({ where: { organisationId: org.id }, select: { status: true, lockedAt: true } }),
+      prisma.skill.count({ where: { organisationId: org.id } }),
+      prisma.survey.findFirst({ where: { organisationId: org.id }, select: { id: true } }),
+    ]);
+    const built = skillCount > 0 || versions.length > 0;
+    if (built) {
+      if (versions.some((v) => v.status === "locked" || v.lockedAt)) {
+        return NextResponse.json({ error: "The framework has been locked this cycle — it can't be rebuilt from the imports. Use Unlock & new version to change it." }, { status: 409 });
+      }
+      if (survey) return NextResponse.json({ error: "A survey has been built from this framework — it can't be rebuilt this cycle." }, { status: 409 });
+      if (!d.confirmRebuild) {
+        return NextResponse.json({ error: "The framework has already been built this cycle. Rebuilding discards every Draft edit — confirm to rebuild.", needsConfirm: true }, { status: 409 });
+      }
     }
 
-    // Free text needs the AI. Gate it before queuing (409 Manual / No-AI, 503 not configured).
-    let control: string;
-    try {
-      control = (await assertAiStep("JD parsing")).control;
-    } catch (e) {
-      if (e instanceof AiStepManualError) {
-        await logAiAction({ actor: user, step: "JD parsing", action: "Manual", detail: "framework built by hand / from structured workbooks" });
-        return NextResponse.json({ error: `${e.message} Upload the structured JD workbook (role → skill rows) to build without AI, or add skills and competencies by hand.`, manual: true }, { status: 409 });
-      }
-      throw e;
-    }
-    const strategic: StrategicContext = {
-      vision: org.vision, goals: org.goals, priorities: org.priorities,
-      standards: (() => { try { return JSON.parse(org.standardsJson || "[]") as string[]; } catch { return []; } })(),
-    };
-
-    const jobId = await startJob("framework.build", { hasJD: !!jdText, hasComp: !!compText }, async (ctx) => {
-      await ctx.setProgress(10);
-      const parsedJD = jdText.trim() ? await parseJobDescriptions(jdText, strategic) : null;
-      await ctx.setProgress(55);
-      // The competency framework is optional; if its AI step is Manual, competencies come from the JDs.
-      let parsedComps = null;
-      if (compText.trim()) {
-        try { parsedComps = await parseCompetencyFramework(compText); }
-        catch (e) { if (!(e instanceof AiStepManualError)) throw e; }
-      }
-      await ctx.setProgress(75);
-      const stats = await buildFrameworkFromParse(org.id, parsedJD, parsedComps, { hasCF });
+    const note = sourceNote(sources);
+    const jdTables = sources.jd.tables!, cfTables = sources.cf.tables;
+    const jobId = await startJob("framework.build", { mode: built ? "rebuild" : "build" }, async (ctx) => {
+      await ctx.setProgress(15);
+      const stats = await buildFramework(org.id, { jd: jdTables, cf: cfTables, mode: "fresh", source: sources.jd.mode === "ai" ? "ai" : "structured", sourceNote: note, aiFlags: sources.jd.aiFlags });
       await ctx.setProgress(100);
       await logActivity({
         actor: user, category: "Framework",
-        action: `AI framework build: ${stats.skills} skills, ${stats.roles} roles, ${stats.competencies} competencies, ${stats.flags} flags`,
+        action: `${built ? "Rebuilt (Draft edits discarded)" : "Built"} framework v1 (draft) from imports: ${stats.skills} skills (${stats.uncategorised} uncategorised), ${stats.roles} roles, ${stats.competencies} competencies, ${stats.flags} flags`,
         entityType: "Organisation", entityId: org.id,
+        after: { ...stats, note, acknowledgedReview: sources.employee.meter?.band === "Review" ? true : undefined },
       });
-      await logAiAction({ actor: user, step: "JD parsing", action: control as "Accept" | "Modify", detail: `${stats.skills} skills, ${stats.roles} roles drafted for review` });
       return stats;
     });
-
-    return NextResponse.json({ ok: true, jobId, mode: "ai" });
+    return NextResponse.json({ ok: true, jobId, mode: "rules" });
   });
 }

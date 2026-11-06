@@ -1,6 +1,7 @@
 // Shared constants — roles, portals, currencies, criticality, proficiency scale, nav.
 // SQLite has no enums, so these string unions are the single source of truth, validated
 // with zod at API boundaries.
+import { can, type Action } from "@/lib/auth/rbac";
 
 // --- Roles (BRD §3 / §11.1) ---
 export const ROLE_LIST = [
@@ -82,17 +83,18 @@ export function levelLabel(n: number | null | undefined): string {
   return LEVEL_NAME[Math.round(n)] || LEVEL_NAME[1];
 }
 
-// --- Activity-log categories (BRD §8.2 Activity Log) ---
-export const ACTIVITY_CATEGORIES = [
-  "Setup", "Data Import", "Framework", "Survey", "Assessment", "Calibration", "Focus Groups",
-  "Report", "Roadmap", "Calendar", "Budget", "Access", "AI",
-] as const;
+// --- Activity-log areas (BRD §10.3 fixed list) — defined in lib/rules.ts ---
+export { ACTIVITY_AREAS as ACTIVITY_CATEGORIES } from "@/lib/rules";
 
-// --- Navigation (ported from prototype NAV / MGR_NAV / EMP_NAV) ---
-export type NavItem = { id: string; label: string; icon: string; stage?: "done" | "now" | "todo" };
+// --- Navigation (ported from prototype NAV / MGR_NAV / EMP_NAV; BRD v2.1 §11 portals & menus) ---
+export type StageState = "done" | "now" | "todo";
+export const STAGE_TEXT: Record<StageState, string> = { done: "Done", now: "In progress", todo: "To do" };
+export type NavItem = { id: string; label: string; icon: string; stage?: StageState; stageNote?: string };
 export type NavGroup = { grp: string; items: NavItem[] };
 
-// Admin portal (Programme Admin, HR Head, Facilitator)
+// Admin portal (Programme Admin, HR Head, Facilitator) — grouped Overview, Setup, Assessment,
+// Analysis, Planning, Edstellar, Settings. Each role sees only the items its RBAC row allows
+// (navForRole); the Facilitator effectively sees Focus Groups only.
 export const ADMIN_NAV: NavGroup[] = [
   { grp: "Overview", items: [
     { id: "dashboard", label: "Dashboard", icon: "dashboard" },
@@ -130,7 +132,31 @@ export const ADMIN_NAV: NavGroup[] = [
   ]},
 ];
 
-// Manager portal
+/** RBAC row (minimum view) that gates each admin menu item (BRD §11.3). */
+export const ADMIN_NAV_PERM: Record<string, Action> = {
+  dashboard: "dashboard.view",
+  analytics: "analytics.view",
+  setup: "org.setup",
+  import: "data.import",
+  framework: "framework.lock",
+  survey: "survey.configure",
+  fgd: "fgd.manage",
+  consolidation: "gaps.view",
+  gaps: "gaps.view",
+  tna: "tna.run",
+  tni: "tni.generate",
+  idp: "idp.edit",
+  paths: "paths.edit",
+  roadmap: "roadmap.create",
+  calendar: "calendar.lock",
+  services: "services.request",
+  calibration: "calibration.oversight",
+  ai: "ai.configure",
+  access: "users.manage",
+  activity: "activity.view",
+};
+
+// Manager portal — opens on Team overview.
 export const MANAGER_NAV: NavGroup[] = [
   { grp: "My team", items: [
     { id: "mgr_home", label: "Team overview", icon: "dashboard" },
@@ -141,11 +167,12 @@ export const MANAGER_NAV: NavGroup[] = [
   ]},
 ];
 
-// Department Head portal (BRD §3/§6.4b, v1.9) — department-wide oversight + rating calibration.
+// Department Head portal (BRD v2.1 §11) — opens on Department overview; adds Rating calibration,
+// with Department gaps, plans and learning paths. "dh_assess" is no longer a menu item but its
+// route stays reachable (PORTAL_EXTRA_VIEWS) for in-screen links.
 export const DEPARTMENT_NAV: NavGroup[] = [
   { grp: "My department", items: [
     { id: "dh_home", label: "Department overview", icon: "dashboard" },
-    { id: "dh_assess", label: "Team assessments", icon: "clipboard" },
     { id: "dh_calibration", label: "Rating calibration", icon: "target" },
     { id: "dh_gaps", label: "Department gaps", icon: "target" },
     { id: "dh_plans", label: "Department plans", icon: "users" },
@@ -153,7 +180,7 @@ export const DEPARTMENT_NAV: NavGroup[] = [
   ]},
 ];
 
-// Employee portal
+// Employee portal — opens on My assessment.
 export const EMPLOYEE_NAV: NavGroup[] = [
   { grp: "My development", items: [
     { id: "me_survey", label: "My assessment", icon: "clipboard" },
@@ -163,6 +190,11 @@ export const EMPLOYEE_NAV: NavGroup[] = [
   ]},
 ];
 
+/** Routes a portal may open that are not menu items (reached from in-screen links only). */
+export const PORTAL_EXTRA_VIEWS: Record<Portal, string[]> = {
+  admin: [], manager: [], employee: [], department: ["dh_assess"],
+};
+
 export function navForPortal(portal: Portal): NavGroup[] {
   if (portal === "employee") return EMPLOYEE_NAV;
   if (portal === "manager") return MANAGER_NAV;
@@ -170,14 +202,43 @@ export function navForPortal(portal: Portal): NavGroup[] {
   return ADMIN_NAV;
 }
 
-export function homeForPortal(portal: Portal): string {
+/** The menu a role actually sees: its portal menu, with admin items filtered by RBAC row. */
+export function navForRole(role: Role): NavGroup[] {
+  const portal = ROLE_META[role].portal;
+  const nav = navForPortal(portal);
+  if (portal !== "admin") return nav;
+  return nav
+    .map((g) => ({ ...g, items: g.items.filter((i) => { const a = ADMIN_NAV_PERM[i.id]; return !a || can(role, a, "V"); }) }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** Every view id a role may open (menu items + non-menu extras). */
+export function viewsForRole(role: Role): Set<string> {
+  const ids = navForRole(role).flatMap((g) => g.items.map((i) => i.id));
+  return new Set([...ids, ...PORTAL_EXTRA_VIEWS[ROLE_META[role].portal]]);
+}
+
+/** Landing screen. Pass the role to land on the first screen the role can actually open. */
+export function homeForPortal(portal: Portal, role?: Role): string {
   if (portal === "employee") return "me_survey";
   if (portal === "manager") return "mgr_home";
   if (portal === "department") return "dh_home";
+  if (role) {
+    // e.g. the Facilitator has no dashboard row → lands on Focus Groups.
+    const nav = navForRole(role);
+    if (!nav.some((g) => g.items.some((i) => i.id === "dashboard"))) return nav[0]?.items[0]?.id ?? "dashboard";
+  }
   return "dashboard";
 }
 
+export function homeForRole(role: Role): string {
+  return homeForPortal(ROLE_META[role].portal, role);
+}
+
 // Flat label lookup for breadcrumbs.
-export const NAV_LABELS: Record<string, string> = Object.fromEntries(
-  [...ADMIN_NAV, ...MANAGER_NAV, ...DEPARTMENT_NAV, ...EMPLOYEE_NAV].flatMap((g) => g.items.map((i) => [i.id, i.label]))
-);
+export const NAV_LABELS: Record<string, string> = {
+  ...Object.fromEntries(
+    [...ADMIN_NAV, ...MANAGER_NAV, ...DEPARTMENT_NAV, ...EMPLOYEE_NAV].flatMap((g) => g.items.map((i) => [i.id, i.label]))
+  ),
+  dh_assess: "Team assessments",
+};

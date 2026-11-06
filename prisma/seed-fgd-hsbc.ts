@@ -8,12 +8,12 @@ const prisma = new PrismaClient();
 // Observations tied to real HSBC skills/competencies. Root cause drives the eventual triangulation:
 // Skill/knowledge → corroborate; Tooling/Process → contradict; net-new → extend.
 const OBS: { item: string; direction: string; rootCause: string; severity: string; note: string }[] = [
-  { item: "Application Security & Secure Coding", direction: "Gap", rootCause: "Skill / knowledge", severity: "High", note: "Threat modelling is skipped under release pressure and few engineers hold secure-coding certification." },
-  { item: "Application Security & Secure Coding", direction: "Gap", rootCause: "Skill / knowledge", severity: "High", note: "Security findings recur across releases because teams learn secure patterns on the job, unsystematically." },
-  { item: "Kubernetes & Containerisation", direction: "Gap", rootCause: "Skill / knowledge", severity: "High", note: "Only a handful of engineers can debug cluster issues, so rollouts queue behind them." },
-  { item: "Basel III / IV Capital Reporting", direction: "Gap", rootCause: "Skill / knowledge", severity: "Medium", note: "New analysts lack depth on capital calculations; the team leans on two SMEs." },
-  { item: "Payments & ISO 20022 Standards", direction: "Gap", rootCause: "Skill / knowledge", severity: "High", note: "The ISO 20022 migration exposed thin working knowledge of the new message standards." },
-  { item: "KYC & Client Due Diligence", direction: "Gap", rootCause: "Skill / knowledge", severity: "Medium", note: "Enhanced due-diligence cases take too long because analysts are unsure of the escalation criteria." },
+  { item: "Application Security & Secure Coding", direction: "Gap", rootCause: "Skill or knowledge", severity: "High", note: "Threat modelling is skipped under release pressure and few engineers hold secure-coding certification." },
+  { item: "Application Security & Secure Coding", direction: "Gap", rootCause: "Skill or knowledge", severity: "High", note: "Security findings recur across releases because teams learn secure patterns on the job, unsystematically." },
+  { item: "Kubernetes & Containerisation", direction: "Gap", rootCause: "Skill or knowledge", severity: "High", note: "Only a handful of engineers can debug cluster issues, so rollouts queue behind them." },
+  { item: "Basel III / IV Capital Reporting", direction: "Gap", rootCause: "Skill or knowledge", severity: "Medium", note: "New analysts lack depth on capital calculations; the team leans on two SMEs." },
+  { item: "Payments & ISO 20022 Standards", direction: "Gap", rootCause: "Skill or knowledge", severity: "High", note: "The ISO 20022 migration exposed thin working knowledge of the new message standards." },
+  { item: "KYC & Client Due Diligence", direction: "Gap", rootCause: "Skill or knowledge", severity: "Medium", note: "Enhanced due-diligence cases take too long because analysts are unsure of the escalation criteria." },
   // Contradicts — tooling
   { item: "Site Reliability Engineering", direction: "Gap", rootCause: "Tooling", severity: "Medium", note: "Observability data can't be extracted from the legacy monitoring stack — a tooling limitation, not a skills gap." },
   { item: "CI/CD Pipeline Engineering", direction: "Gap", rootCause: "Tooling", severity: "Medium", note: "Pipeline failures trace back to the ageing CI server, not to engineer capability." },
@@ -21,10 +21,10 @@ const OBS: { item: string; direction: string; rootCause: string; severity: strin
   { item: "Communication & Influencing", direction: "Gap", rootCause: "Process", severity: "Medium", note: "What reads as a communication gap is really unclear escalation paths and no standard handover — a process issue." },
   { item: "Operational Risk & Controls Testing", direction: "Gap", rootCause: "Process", severity: "Medium", note: "Controls-testing delays are approval bottlenecks, not a shortfall in tester skill." },
   // Extends — net-new
-  { item: "net-new", direction: "Emerging need", rootCause: "Skill / knowledge", severity: "Medium", note: "Regulatory AI-model governance and prompt-safety review are now expected on projects but sit in no current role." },
-  { item: "net-new", direction: "Emerging need", rootCause: "Skill / knowledge", severity: "Medium", note: "Quantum-safe cryptography readiness is being asked of security teams with no training pathway yet." },
+  { item: "net-new", direction: "Emerging need", rootCause: "Skill or knowledge", severity: "Medium", note: "Regulatory AI-model governance and prompt-safety review are now expected on projects but sit in no current role." },
+  { item: "net-new", direction: "Emerging need", rootCause: "Skill or knowledge", severity: "Medium", note: "Quantum-safe cryptography readiness is being asked of security teams with no training pathway yet." },
   // Strengths / corroborate a couple more
-  { item: "Threat Detection & SIEM Operations", direction: "Gap", rootCause: "Skill / knowledge", severity: "High", note: "Alert triage relies on a few senior analysts; juniors need structured SIEM upskilling." },
+  { item: "Threat Detection & SIEM Operations", direction: "Gap", rootCause: "Skill or knowledge", severity: "High", note: "Alert triage relies on a few senior analysts; juniors need structured SIEM upskilling." },
   { item: "Adaptability & Resilience", direction: "Gap", rootCause: "Leadership or culture", severity: "Medium", note: "Constant re-prioritisation is wearing teams down; resilience support and clearer sequencing needed." },
 ];
 
@@ -53,13 +53,13 @@ async function main() {
   for (let i = 0; i < 6; i++) {
     // Scheduled (date + time + location) and invited, then run — the v2.0 group lifecycle.
     const date = new Date(Date.UTC(2027, 0, 12 + Math.floor(i / 2)));
-    groups.push(await prisma.focusGroup.create({ data: { organisationId: org.id, name: `Group ${i + 1}`, facilitatorName: facils[i % facils.length], coFacilitatorName: i % 2 ? facils[(i + 1) % facils.length] : null, location: `Site ${String.fromCharCode(65 + (i % 3))} · Meeting Room ${i + 1}`, scheduledAt: date, scheduledTime: i % 2 ? "14:00" : "10:00", invitedAt: new Date(), status: "done" } }));
+    groups.push(await prisma.focusGroup.create({ data: { organisationId: org.id, name: `Group ${i + 1}`, facilitatorName: facils[i % facils.length], coFacilitatorName: i % 2 ? facils[(i + 1) % facils.length] : null, location: `Site ${String.fromCharCode(65 + (i % 3))} · Meeting Room ${i + 1}`, scheduledAt: date, scheduledTime: i % 2 ? "14:00" : "10:00", invitedAt: new Date(), status: "Done" } }));
   }
 
   // Client-selected ~10% sample, spread across departments, round-robin into groups.
   const employees = await prisma.employee.findMany({ where: { organisationId: org.id, active: true }, select: { id: true, fullName: true, department: true, jobRole: true, jobLevel: true } });
   const byDept = new Map<string, typeof employees>();
-  employees.forEach((e) => { const a = byDept.get(e.department) || []; a.push(e); byDept.set(e.department, a); });
+  employees.forEach((e) => { const d = e.department ?? "—"; const a = byDept.get(d) || []; a.push(e); byDept.set(d, a); });
   const sampleSize = Math.max(8, Math.round(employees.length * 0.1));
   const sample: typeof employees = [];
   let more = true;

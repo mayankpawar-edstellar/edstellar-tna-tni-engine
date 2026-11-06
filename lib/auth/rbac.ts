@@ -48,6 +48,8 @@ export const ACTIONS = [
   "users.manage",
   "activity.view",
   "ai.configure",
+  "dashboard.view",
+  "analytics.view",
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -74,7 +76,8 @@ const MATRIX: Record<Action, [string, string, string, string, string, string]> =
   // Read-only calibration oversight ("watch the watcher") — HR and Programme Admin.
   "calibration.oversight":["V", "V", "-", "-", "-", "-"],
   "surveyAnalysis.view":  ["V", "V", "V/D", "V/T", "-", "-"],
-  "fgd.manage":           ["V", "V", "-", "-", "-", "F"],
+  // Programme Admin may also run focus-group setup (participants, groups, assignment).
+  "fgd.manage":           ["F", "V", "-", "-", "-", "F"],
   "skillsMatrix.view":    ["V", "V", "V/D", "V/T", "V/O", "-"],
   "gaps.view":            ["V", "V", "V/D", "V/T", "V/O", "-"],
   "tna.run":              ["F", "A", "-", "-", "-", "-"],
@@ -93,6 +96,9 @@ const MATRIX: Record<Action, [string, string, string, string, string, string]> =
   "activity.view":        ["V", "V", "-", "-", "-", "-"],
   // AI governance (BRD §10.4, v2.0): deployment mode + per-step control.
   "ai.configure":         ["F", "V", "-", "-", "-", "-"],
+  // v2.1 rows: cycle dashboard and illustrative analytics are PA/HR views.
+  "dashboard.view":       ["V", "V", "-", "-", "-", "-"],
+  "analytics.view":       ["V", "V", "-", "-", "-", "-"],
 };
 
 function parseCode(code: string): Perm {
@@ -101,12 +107,48 @@ function parseCode(code: string): Perm {
   return { level: (lvl as PermLevel) ?? null, scope: (sc as PermScope) ?? null };
 }
 
-/** The permission cell for a role+action (level + record scope). */
-export function permission(role: Role, action: Action): Perm {
-  const row = MATRIX[action];
+// --- Permission overrides (BRD §11.6 permission screen, v2.1) -----------------
+// The Programme Admin may tighten a cell (active immediately); widening beyond the §11.3 default
+// is stored as "pending" until the HR Head approves it. Only ACTIVE overrides are enforced.
+// `can()`/`permission()` stay synchronous: the active overrides live in an in-memory cache that
+// lib/auth/overrides.ts (server-only) loads from the database on first use per process, refreshes
+// after every override change, and re-checks on a short TTL (so multi-process deploys converge).
+// The cache sits on globalThis so every route/RSC bundle in the process sees the same map.
+const overrideStore = globalThis as unknown as { __permOverrides?: Map<string, string>; __permOverridesAt?: number };
+
+/** Replace the active-override cache (called by the server-side loader). Key: `${action}|${role}`. */
+export function setPermissionOverrides(rows: { action: string; role: string; code: string }[]) {
+  const m = new Map<string, string>();
+  for (const r of rows) {
+    if (!(ACTIONS as readonly string[]).includes(r.action) || !COLS.includes(r.role as Role)) continue;
+    if (isLockedCell(r.action as Action, r.role as Role)) continue; // separation-of-duty cells never change
+    m.set(`${r.action}|${r.role}`, r.code);
+  }
+  overrideStore.__permOverrides = m;
+  overrideStore.__permOverridesAt = Date.now();
+}
+
+/** When the cache was last loaded (ms epoch) — 0 if never. */
+export function permissionOverridesLoadedAt(): number {
+  return overrideStore.__permOverridesAt ?? 0;
+}
+
+/** The §11.3 DEFAULT code for a role+action (ignores overrides). */
+export function permissionCode(role: Role, action: Action): string {
   const idx = COLS.indexOf(role);
-  if (!row || idx < 0) return { level: null, scope: null };
-  return parseCode(row[idx]);
+  const row = MATRIX[action];
+  return row && idx >= 0 ? row[idx] : "-";
+}
+
+/** The EFFECTIVE code for a role+action: an active override where one exists, else the §11.3 default. */
+export function effectiveCode(role: Role, action: Action): string {
+  return overrideStore.__permOverrides?.get(`${action}|${role}`) ?? permissionCode(role, action);
+}
+
+/** The permission cell for a role+action (level + record scope), honouring active overrides. */
+export function permission(role: Role, action: Action): Perm {
+  if (!MATRIX[action] || COLS.indexOf(role) < 0) return { level: null, scope: null };
+  return parseCode(effectiveCode(role, action));
 }
 
 const RANK: Record<Exclude<PermLevel, null>, number> = { V: 1, E: 2, A: 3, F: 4 };
@@ -131,18 +173,89 @@ export const ACTION_LABELS: Record<Action, string> = {
   "org.setup": "Organisation setup", "data.import": "Data import & sanitisation", "framework.import": "JD & framework import",
   "framework.build": "Trigger framework build", "framework.authoring": "Framework authoring & taxonomy", "framework.edit": "Framework edit & validate",
   "framework.lock": "Framework lock & publish", "survey.configure": "Configure survey", "survey.lock": "Validate & lock survey instrument", "survey.self": "Complete self-assessment",
-  "survey.manager": "Complete manager ratings", "rating.calibrate": "Calibrate manager ratings", "calibration.oversight": "Calibration oversight (view)",
+  "survey.manager": "Complete manager ratings", "rating.calibrate": "Calibrate / send back manager ratings", "calibration.oversight": "Calibration oversight (view)",
   "surveyAnalysis.view": "Survey analysis (view)", "fgd.manage": "Focus group setup & notes",
   "skillsMatrix.view": "View Skills Matrix", "gaps.view": "View gap analysis", "tna.run": "Run & generate TNA", "tna.approve": "Approve TNA report",
   "tni.generate": "Generate TNI / non-training", "idp.edit": "View & edit IDPs", "paths.edit": "View & edit learning paths",
   "roadmap.create": "Roadmap create & sequence", "budget.edit": "Budgeting", "calendar.modify": "Calendar draft, modify & status",
   "calendar.lock": "Calendar approve & lock", "services.request": "Edstellar Services request", "reports.view": "View & export reports",
-  "notify.configure": "Configure notifications", "users.manage": "User management", "activity.view": "Activity log / audit", "ai.configure": "AI deployment & per-step control",
+  "notify.configure": "Configure notifications", "users.manage": "User management", "activity.view": "Activity log / audit", "ai.configure": "AI deployment and step settings",
+  "dashboard.view": "Cycle dashboard (view)", "analytics.view": "Analytics (illustrative, view)",
 };
 
-/** The raw §11.3 code for a role+action (for the matrix display). */
-export function permissionCode(role: Role, action: Action): string {
-  const idx = COLS.indexOf(role);
-  const row = MATRIX[action];
-  return row && idx >= 0 ? row[idx] : "-";
+// --- Separation of duties (cannot be overridden) ---------------------------------
+// Whole rows that encode a separation rule: calibrator ≠ overseer, and the HR-only locks.
+const LOCKED_ROWS: Partial<Record<Action, string>> = {
+  "rating.calibrate": "Calibrator ≠ overseer — calibration stays with the Department Head",
+  "calibration.oversight": "Calibrator ≠ overseer — oversight stays with HR and the Programme Admin",
+  "framework.lock": "HR-only lock — no prepare-and-approve on the same artifact",
+  "survey.lock": "HR-only lock — no prepare-and-approve on the same artifact",
+  "tna.approve": "HR-only approval — no prepare-and-approve on the same artifact",
+  "calendar.lock": "HR-only lock — no prepare-and-approve on the same artifact",
+  "users.manage": "Lock-out protection — user management cannot be removed from the Programme Admin or granted elsewhere",
+};
+
+/** Why a cell is locked (separation of duties), or null when it may be edited. */
+export function lockedReason(action: Action, role: Role): string | null {
+  if (LOCKED_ROWS[action]) return LOCKED_ROWS[action]!;
+  // Any default approve cell (roadmap / budget / TNA run / TNI / framework edit approvals) is an
+  // approval in a prepare-and-approve pair, so it cannot be tightened away or re-assigned.
+  if (permissionCode(role, action).startsWith("A")) return "Approval cell — no prepare-and-approve on the same artifact";
+  return null;
+}
+export function isLockedCell(action: Action, role: Role): boolean {
+  return lockedReason(action, role) !== null;
+}
+
+/** Scope suffix a widened cell takes when its default is "-" (the role's natural record scope). */
+const ROLE_SUFFIX: Record<Role, PermScope> = { PROGRAM_ADMIN: null, HR_HEAD: null, DEPT_HEAD: "D", MANAGER: "T", EMPLOYEE: "O", FACILITATOR: null };
+
+/** Rank of a code's level (0 = no access). */
+export function codeRank(code: string): number {
+  const lvl = parseCode(code).level;
+  return lvl ? RANK[lvl] : 0;
+}
+
+/**
+ * Normalise a requested level for a cell, preserving the scope suffix (/D, /T, /O) of the §11.3
+ * default (or the role's natural scope when the default is "-"). Returns null for an invalid level.
+ */
+export function normaliseCode(action: Action, role: Role, level: string): string | null {
+  if (level === "-" || level === "") return "-";
+  const lvl = level.split("/")[0] as PermLevel;
+  if (!lvl || !(lvl in RANK)) return null;
+  const def = parseCode(permissionCode(role, action));
+  const scope = def.level ? def.scope : ROLE_SUFFIX[role];
+  return scope ? `${lvl}/${scope}` : lvl;
+}
+
+// --- Roles & scope (generated from the matrix so it cannot diverge) ---------------
+const SCOPE_TEXT: Record<string, string> = {
+  org: "Organisation-wide: every department, team and employee record.",
+  department: "Their own department only: every team and employee in it, nobody outside it.",
+  team: "Their direct reports only, plus their own record.",
+  own: "Their own record only.",
+  sessions: "Focus-group sessions they facilitate; no individual employee or survey records.",
+};
+const LEVEL_TEXT: Record<Exclude<PermLevel, null>, string> = { F: "Full", A: "Approve", E: "Edit / contribute", V: "View" };
+const SUFFIX_TEXT: Record<Exclude<PermScope, null>, string> = { O: "own record", T: "own team", D: "own department" };
+
+export interface RoleSummary {
+  role: Role;
+  scopeText: string;
+  /** Matrix rows the role can reach, grouped by level, each with the scope note. */
+  groups: { level: string; items: { action: Action; label: string; code: string; scope: string | null }[] }[];
+}
+
+/** Plain-language summary of one role, built from the EFFECTIVE matrix. */
+export function roleSummary(role: Role, scopeKind: string): RoleSummary {
+  const groups: RoleSummary["groups"] = [];
+  for (const lvl of ["F", "A", "E", "V"] as const) {
+    const items = (ACTIONS as readonly Action[])
+      .map((a) => ({ a, code: effectiveCode(role, a) }))
+      .filter((x) => parseCode(x.code).level === lvl)
+      .map((x) => { const sc = parseCode(x.code).scope; return { action: x.a, label: ACTION_LABELS[x.a], code: x.code, scope: sc ? SUFFIX_TEXT[sc] : null }; });
+    if (items.length) groups.push({ level: LEVEL_TEXT[lvl], items });
+  }
+  return { role, scopeText: SCOPE_TEXT[scopeKind] ?? scopeKind, groups };
 }

@@ -1,33 +1,48 @@
-import { requireUser, portalFor } from "@/lib/auth/session";
+import { requireUser } from "@/lib/auth/session";
 import { getActiveOrg } from "@/lib/org";
-import { navForPortal, ROLE_META } from "@/lib/constants";
+import { navForRole, ROLE_META, STAGE_TEXT } from "@/lib/constants";
 import { Sidebar } from "@/components/Sidebar";
 import { Topbar } from "@/components/Topbar";
-import { getReadiness } from "@/lib/readiness";
+import { GuidePanel, StepBar } from "@/components/GuidePanel";
+import type { GuideStage } from "@/lib/guide";
+import { getReadiness, pipelineStages, viewGate } from "@/lib/readiness";
 
-// Authenticated app shell (sidebar + topbar + scroll area), shared by all portals.
+// Authenticated app shell — guided workspace: icon rail + topbar/step bar/content + guide panel.
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
-  const portal = portalFor(user);
   const org = await getActiveOrg();
   const r = await getReadiness();
-  // Live pipeline stage dots (prototype v2.0: Setup is "now" on an empty system, the rest "todo").
-  const stage = (done: boolean, ready: boolean) => (done ? "done" : ready ? "now" : "todo") as "done" | "now" | "todo";
-  const stages: Record<string, "done" | "now" | "todo"> = {
-    setup: stage(r.setupDone, true),
-    import: stage(r.importDone, r.setupDone),
-    framework: stage(r.frameworkLocked, r.importDone),
-    survey: stage(r.surveyStatus === "closed", r.frameworkLocked),
-    fgd: stage(false, r.surveyStatus === "closed"),
-  };
-  const nav = navForPortal(portal).map((g) => ({ ...g, items: g.items.map((i) => (stages[i.id] ? { ...i, stage: stages[i.id] } : i)) }));
+  // Pipeline stage status (BRD v2.1 §10.3): Done / In progress / To do per golden-path menu item,
+  // from each stage's artifact state; "Unlocked — under revision" when a locked artifact reopened.
+  const all = pipelineStages(r);
+  const stages = new Map(all.map((s) => [s.id, s]));
+  const nav = navForRole(user.role).map((g) => ({
+    ...g,
+    items: g.items.map((i) => {
+      const s = stages.get(i.id);
+      if (!s) return i;
+      const g = viewGate(i.id, all);
+      const note = s.revision ? "Unlocked — under revision"
+        : g.revision ? `${STAGE_TEXT[s.state]} · ${g.revision.label} unlocked — under revision`
+        : g.blockedBy ? `${STAGE_TEXT[s.state]} · read-only until ${g.blockedBy.label} passes its gate`
+        : STAGE_TEXT[s.state];
+      return { ...i, stage: s.state, stageNote: note };
+    }),
+  }));
+
+  // Guided workspace: the stages this user can open drive the step bar and checklist
+  // (admin pipeline only — portal users get their own menu in the panel instead).
+  const views = new Set(nav.flatMap((g) => g.items.map((i) => i.id)));
+  const guide: GuideStage[] = all
+    .filter((s) => views.has(s.id === "survey_analysis" ? "survey" : s.id))
+    .map((s) => ({ id: s.id, label: s.label, state: s.state, revision: !!s.revision }));
 
   const orgInfo = org
     ? { name: org.name, cycle: org.cycleName ?? "—", fw: org.frameworkVersion, status: org.status }
     : null;
 
   return (
-    <div className="app">
+    <div className="app gw">
       <Sidebar
         nav={nav}
         brandName="Edstellar"
@@ -35,11 +50,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         portalLabel={ROLE_META[user.role].short}
       />
       <div className="main">
-        <Topbar user={{ name: user.name, role: user.role, roleLabel: ROLE_META[user.role].label }} org={orgInfo} />
+        <Topbar user={{ name: user.name, role: user.role, roleLabel: ROLE_META[user.role].label }} org={orgInfo} nav={nav} />
         <div className="scroll" id="scroll">
+          <StepBar stages={guide} cycle={orgInfo?.cycle ?? null} />
           {children}
         </div>
       </div>
+      <GuidePanel stages={guide} nav={nav} user={{ roleLabel: ROLE_META[user.role].label }} />
     </div>
   );
 }

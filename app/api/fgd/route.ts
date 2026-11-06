@@ -7,11 +7,15 @@ import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { logAiAction } from "@/lib/ai/governance";
 import { notify } from "@/lib/notify";
+import { getOrgSettings, updateOrgSettings } from "@/lib/settings";
+import { cohortLoader } from "@/lib/fgd/cohort";
+import {
+  DEFAULT_PARTICIPANT_ROLE, DEFAULT_TARGET_SIZE, DIRECTIONS, SEVERITIES, VERDICTS, isEmail, mergeInvite, namesIn, normRootCause, sameItem,
+} from "@/lib/fgd/rules";
 
-// Focus-group management (BRD §6.6, prototype v2.0): size + create groups from the uploaded
-// participant list, adjust and save them for scheduling, schedule + invite each group, capture
-// structured observations, and confirm / triangulate themes. fgd.manage is Facilitator-only for
-// mutations (BRD §11.3).
+// Focus-group management (BRD v2.1 §6.6): participant intake (manual entry here; bulk upload in
+// ./participants), group assignment + Auto-fill, groups & schedule, invites, observation capture and
+// theme triangulation / Reclassify. fgd.manage mutations: Facilitator and Programme Admin.
 const schema = z.object({ action: z.string() }).passthrough();
 
 async function resolveItem(organisationId: string, name: string): Promise<{ type: string; key: string | null }> {
@@ -23,16 +27,13 @@ async function resolveItem(organisationId: string, name: string): Promise<{ type
   return { type: "net-new", key: null };
 }
 
-/** A group is scheduled once date, time and location are set (facilitators are optional). */
-function scheduledStatus(g: { scheduledAt: Date | null; scheduledTime: string | null; location: string | null; status: string }) {
-  if (g.status === "invited" || g.status === "done") return g.status;
-  return g.scheduledAt && g.scheduledTime && g.location ? "scheduled" : "draft";
-}
+const pickOf = <T extends string>(v: unknown, allowed: readonly T[], d: T): T => (allowed as readonly string[]).includes(v as string) ? (v as T) : d;
+const list = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.map((x) => String(x).trim()).filter(Boolean))] : [];
 
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireApiUser();
-    assertCan(user, "fgd.manage", "E"); // Facilitator
+    assertCan(user, "fgd.manage", "E"); // Facilitator or Programme Admin
     const org = await getActiveOrg();
     if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
 
@@ -41,60 +42,131 @@ export async function POST(req: Request) {
     const p = parsed.data as Record<string, unknown>;
     const S = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
     const rosterWhere = { OR: [{ organisationId: org.id }, { focusGroup: { organisationId: org.id } }] };
-    const unsave = () => prisma.organisation.update({ where: { id: org.id }, data: { fgdGroupsSavedAt: null } });
+    const groupOf = (id: string) => prisma.focusGroup.findFirst({ where: { id, organisationId: org.id } });
+    const rosterNames = async () => (await prisma.fGParticipant.findMany({ where: rosterWhere, select: { name: true } })).map((r) => r.name);
+    /** Observations are editable / deletable until synthesis: once a theme covers their item they are locked. */
+    const lockedBy = async (o: { linkedItemName: string; linkedItemType: string }) =>
+      (await prisma.theme.findMany({ where: { organisationId: org.id }, select: { name: true, linkedItemName: true, linkedItemType: true } })).find((t) => sameItem(o, t));
+    const noNames = async (note: string) => {
+      const hits = namesIn(note, await rosterNames());
+      return hits.length ? `Evidence notes must not contain personal names (found: ${hits.join(", ")}).` : null;
+    };
 
     switch (p.action) {
-      // ---------------------------------------------------------------- groups
-      case "createGroups": {
-        // Deal everyone in the uploaded list into N groups: ordered by department, then
-        // round-robin, so every group is evenly sized and cross-functional.
-        const roster = await prisma.fGParticipant.findMany({ where: rosterWhere, orderBy: { name: "asc" } });
-        if (!roster.length) return NextResponse.json({ error: "Upload the focus-group participant list first." }, { status: 400 });
-        const n = Math.max(1, Math.min(roster.length, Math.round(Number(p.count) || 1)));
-        const oldIds = (await prisma.focusGroup.findMany({ where: { organisationId: org.id }, select: { id: true } })).map((g) => g.id);
-        const obs = oldIds.length ? await prisma.observation.count({ where: { focusGroupId: { in: oldIds } } }) : 0;
-        if (obs > 0 && p.confirm !== true) return NextResponse.json({ error: `Recreating the groups removes their ${obs} captured observation${obs > 1 ? "s" : ""}.`, needsConfirm: true }, { status: 409 });
-
-        // Detach participants first so the cascade on the old groups doesn't delete them.
-        await prisma.fGParticipant.updateMany({ where: rosterWhere, data: { focusGroupId: null, organisationId: org.id } });
-        await prisma.focusGroup.deleteMany({ where: { organisationId: org.id } });
-        const groups: { id: string }[] = [];
-        for (let i = 0; i < n; i++) groups.push(await prisma.focusGroup.create({ data: { organisationId: org.id, name: `Group ${i + 1}`, status: "draft" } }));
-        const order = [...roster].sort((a, b) => (a.department ?? "").localeCompare(b.department ?? ""));
-        const buckets = new Map<string, string[]>();
-        order.forEach((r, k) => { const gid = groups[k % n].id; buckets.set(gid, [...(buckets.get(gid) ?? []), r.id]); });
-        for (const [gid, ids] of buckets) await prisma.fGParticipant.updateMany({ where: { id: { in: ids } }, data: { focusGroupId: gid } });
-        await unsave();
-        await logActivity({ actor: user, category: "Focus Groups", action: `Created ${n} groups from ${roster.length} uploaded participants`, entityType: "Organisation", entityId: org.id });
-        return NextResponse.json({ ok: true, groups: n });
+      // ---------------------------------------------------------------- participants
+      case "addParticipant": {
+        // Manual entry: Name mandatory (rejected without), Department from the org pick-list, Role
+        // optional (defaults to "Participant"), Email mandatory for invitation. Starts unassigned.
+        const name = S("name").trim(), email = S("email").trim();
+        if (!name) return NextResponse.json({ error: "Name is required — a participant without a name can't be added." }, { status: 400 });
+        if (!email) return NextResponse.json({ error: "Email is required so the participant can be invited." }, { status: 400 });
+        if (!isEmail(email)) return NextResponse.json({ error: `"${email}" is not a valid email address.` }, { status: 400 });
+        const dup = await prisma.fGParticipant.findFirst({ where: { AND: [rosterWhere, { email: { equals: email, mode: "insensitive" } }] } });
+        if (dup) return NextResponse.json({ error: `${dup.name} is already listed with ${email}.` }, { status: 409 });
+        const emp = await prisma.employee.findFirst({ where: { organisationId: org.id, OR: [{ workEmail: { equals: email, mode: "insensitive" } }, { fullName: { equals: name, mode: "insensitive" } }] }, select: { id: true, jobLevel: true, department: true } });
+        const row = await prisma.fGParticipant.create({
+          data: { organisationId: org.id, focusGroupId: null, employeeId: emp?.id ?? null, name, email, department: S("department").trim() || emp?.department || null, role: S("role").trim() || DEFAULT_PARTICIPANT_ROLE, jobLevel: emp?.jobLevel ?? null },
+        });
+        await logActivity({ actor: user, category: "Focus Groups", action: `Added focus-group participant ${name} (manual entry)`, entityType: "FGParticipant", entityId: row.id });
+        return NextResponse.json({ ok: true, id: row.id });
+      }
+      case "addEmployees": {
+        // Pick from the employee list: each selected employee is added once (already-listed people,
+        // matched by employee link or email, are skipped). Starts unassigned, like the other intake paths.
+        const ids = list(p.employeeIds);
+        if (!ids.length) return NextResponse.json({ error: "Select at least one employee." }, { status: 400 });
+        const emps = await prisma.employee.findMany({ where: { organisationId: org.id, active: true, id: { in: ids } }, select: { id: true, fullName: true, workEmail: true, department: true, jobLevel: true, jobRole: true } });
+        const existing = await prisma.fGParticipant.findMany({ where: rosterWhere, select: { employeeId: true, email: true } });
+        const seenEmp = new Set(existing.map((e) => e.employeeId).filter(Boolean));
+        const seenEmail = new Set(existing.map((e) => (e.email ?? "").toLowerCase()).filter(Boolean));
+        const fresh = emps.filter((e) => !seenEmp.has(e.id) && !(e.workEmail && seenEmail.has(e.workEmail.toLowerCase())));
+        if (!fresh.length) return NextResponse.json({ error: "Every selected employee is already listed." }, { status: 409 });
+        await prisma.fGParticipant.createMany({
+          data: fresh.map((e) => ({
+            organisationId: org.id, focusGroupId: null, employeeId: e.id, name: e.fullName, email: e.workEmail && isEmail(e.workEmail) ? e.workEmail : null,
+            department: e.department, jobLevel: e.jobLevel, role: e.jobRole || DEFAULT_PARTICIPANT_ROLE,
+          })),
+        });
+        await logActivity({ actor: user, category: "Focus Groups", action: `Added ${fresh.length} focus-group participant${fresh.length > 1 ? "s" : ""} from the employee list`, entityType: "Organisation", entityId: org.id });
+        return NextResponse.json({ ok: true, added: fresh.length, skipped: ids.length - fresh.length });
       }
       case "assignParticipant": {
         const gid = S("focusGroupId");
-        if (gid) {
-          const g = await prisma.focusGroup.findFirst({ where: { id: gid, organisationId: org.id } });
-          if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
-        }
-        await prisma.fGParticipant.update({ where: { id: S("participantId") }, data: { focusGroupId: gid || null, organisationId: org.id } });
-        await unsave();
+        if (gid && !(await groupOf(gid))) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        const row = await prisma.fGParticipant.findFirst({ where: { AND: [rosterWhere, { id: S("participantId") }] } });
+        if (!row) return NextResponse.json({ error: "Unknown participant." }, { status: 404 });
+        await prisma.fGParticipant.update({ where: { id: row.id }, data: { focusGroupId: gid || null, organisationId: org.id } });
         return NextResponse.json({ ok: true });
       }
       case "removeParticipant": {
-        await prisma.fGParticipant.delete({ where: { id: S("participantId") } });
-        await unsave();
+        await prisma.fGParticipant.deleteMany({ where: { AND: [rosterWhere, { id: S("participantId") }] } });
         return NextResponse.json({ ok: true });
       }
-      case "saveGroups": {
-        const count = await prisma.focusGroup.count({ where: { organisationId: org.id } });
-        if (!count) return NextResponse.json({ error: "Create the groups first." }, { status: 400 });
-        const people = await prisma.fGParticipant.count({ where: { focusGroup: { organisationId: org.id } } });
-        await prisma.organisation.update({ where: { id: org.id }, data: { fgdGroupsSavedAt: new Date() } });
-        await logActivity({ actor: user, category: "Focus Groups", action: `Saved ${count} groups (${people} participants) for scheduling`, entityType: "Organisation", entityId: org.id });
-        return NextResponse.json({ ok: true });
+      case "autoFill": {
+        // "Auto-fill N remaining (mixed)": deal ONLY the unassigned participants across the existing
+        // groups — each goes to the smallest group, preferring one without their department yet — so
+        // groups stay balanced and cross-functional. Manual assignments are never touched.
+        const groups = await prisma.focusGroup.findMany({ where: { organisationId: org.id }, select: { id: true } });
+        if (!groups.length) return NextResponse.json({ error: "Add a group first." }, { status: 400 });
+        const roster = await prisma.fGParticipant.findMany({ where: rosterWhere, select: { id: true, department: true, focusGroupId: true } });
+        const todo = roster.filter((r) => !r.focusGroupId).sort((a, b) => (a.department ?? "").localeCompare(b.department ?? ""));
+        if (!todo.length) return NextResponse.json({ ok: true, assigned: 0 });
+        const size = new Map(groups.map((g) => [g.id, 0]));
+        const depts = new Map(groups.map((g) => [g.id, new Map<string, number>()]));
+        for (const r of roster) if (r.focusGroupId && size.has(r.focusGroupId)) {
+          size.set(r.focusGroupId, size.get(r.focusGroupId)! + 1);
+          const d = depts.get(r.focusGroupId)!; d.set(r.department ?? "", (d.get(r.department ?? "") ?? 0) + 1);
+        }
+        const buckets = new Map<string, string[]>();
+        let rr = 0;
+        for (const r of todo) {
+          const dep = r.department ?? "";
+          const ranked = groups.map((g, i) => ({ id: g.id, i, n: size.get(g.id)!, same: depts.get(g.id)!.get(dep) ?? 0 }))
+            .sort((a, b) => a.n - b.n || a.same - b.same || ((a.i - rr + groups.length) % groups.length) - ((b.i - rr + groups.length) % groups.length));
+          const gid = ranked[0].id;
+          rr = (ranked[0].i + 1) % groups.length;
+          size.set(gid, size.get(gid)! + 1);
+          depts.get(gid)!.set(dep, (depts.get(gid)!.get(dep) ?? 0) + 1);
+          buckets.set(gid, [...(buckets.get(gid) ?? []), r.id]);
+        }
+        for (const [gid, ids] of buckets) await prisma.fGParticipant.updateMany({ where: { id: { in: ids }, focusGroupId: null }, data: { focusGroupId: gid, organisationId: org.id } });
+        await logActivity({ actor: user, category: "Focus Groups", action: `Auto-filled ${todo.length} unassigned participants across ${groups.length} groups (mixed)`, entityType: "Organisation", entityId: org.id });
+        return NextResponse.json({ ok: true, assigned: todo.length });
+      }
+      case "setTargetSize": {
+        const n = Math.max(2, Math.min(50, Math.round(Number(p.targetSize) || DEFAULT_TARGET_SIZE)));
+        const s = await getOrgSettings(org.id);
+        await updateOrgSettings(org.id, { fgd: { ...s.fgd, targetSize: n } as typeof s.fgd }, user);
+        return NextResponse.json({ ok: true, targetSize: n });
       }
 
-      // ---------------------------------------------------------------- schedule & invite
+      // ---------------------------------------------------------------- groups & schedule
+      case "addGroup":
+      case "createGroups": {
+        // "+ Add group" (one), or createGroups {count}: add groups up to the count. Additive — existing
+        // groups, members and observations are never removed.
+        const existing = await prisma.focusGroup.findMany({ where: { organisationId: org.id }, select: { name: true } });
+        const used = new Set(existing.map((g) => +(g.name.match(/\d+/)?.[0] ?? 0)));
+        const want = p.action === "addGroup" ? 1 : Math.max(0, Math.min(50, Math.round(Number(p.count) || 0)) - existing.length);
+        const made: string[] = [];
+        for (let k = 1; made.length < want; k++) {
+          if (used.has(k)) continue;
+          const g = await prisma.focusGroup.create({ data: { organisationId: org.id, name: `Group ${k}`, status: "Scheduled" } });
+          made.push(g.id); used.add(k);
+        }
+        if (made.length) await logActivity({ actor: user, category: "Focus Groups", action: `Added ${made.length} focus group${made.length > 1 ? "s" : ""}`, entityType: "Organisation", entityId: org.id });
+        return NextResponse.json({ ok: true, ids: made, id: made[0] });
+      }
+      case "deleteGroup": {
+        const g = await prisma.focusGroup.findFirst({ where: { id: S("focusGroupId"), organisationId: org.id }, include: { _count: { select: { participants: true, observations: true } } } });
+        if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        if (g._count.participants || g._count.observations) return NextResponse.json({ error: "Only an empty group (no members, no observations) can be removed." }, { status: 400 });
+        await prisma.focusGroup.delete({ where: { id: g.id } });
+        await logActivity({ actor: user, category: "Focus Groups", action: `Removed empty ${g.name}`, entityType: "FocusGroup", entityId: g.id });
+        return NextResponse.json({ ok: true });
+      }
       case "scheduleGroup": {
-        const g = await prisma.focusGroup.findFirst({ where: { id: S("focusGroupId"), organisationId: org.id } });
+        const g = await groupOf(S("focusGroupId"));
         if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
         const data: Record<string, unknown> = {};
         if (p.date !== undefined) data.scheduledAt = S("date") ? new Date(S("date") + "T00:00:00Z") : null;
@@ -102,104 +174,199 @@ export async function POST(req: Request) {
         if (p.location !== undefined) data.location = S("location").trim() || null;
         if (p.facilitatorName !== undefined) data.facilitatorName = S("facilitatorName").trim() || null;
         if (p.coFacilitatorName !== undefined) data.coFacilitatorName = S("coFacilitatorName").trim() || null;
-        const next = { ...g, ...data } as typeof g;
-        data.status = scheduledStatus(next);
         await prisma.focusGroup.update({ where: { id: g.id }, data });
-        return NextResponse.json({ ok: true, status: data.status });
+        return NextResponse.json({ ok: true });
+      }
+      case "markDone": {
+        const g = await groupOf(S("focusGroupId"));
+        if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        const status = p.done === false ? (g.invitedAt ? "Invited" : "Scheduled") : "Done";
+        await prisma.focusGroup.update({ where: { id: g.id }, data: { status } });
+        await logActivity({ actor: user, category: "Focus Groups", action: `${g.name} marked ${status}`, entityType: "FocusGroup", entityId: g.id, before: g.status, after: status });
+        return NextResponse.json({ ok: true, status });
+      }
+      case "saveInviteTemplate": {
+        // "Edit template": stored in OrgSettings.fgd (audited by updateOrgSettings, actor = facilitator).
+        const template = S("template");
+        if (template.trim().length < 20) return NextResponse.json({ error: "The invite template is too short." }, { status: 400 });
+        const s = await getOrgSettings(org.id);
+        const duration = p.durationMinutes !== undefined ? Math.max(15, Math.min(480, Math.round(Number(p.durationMinutes) || s.fgd.durationMinutes))) : s.fgd.durationMinutes;
+        await updateOrgSettings(org.id, { fgd: { ...s.fgd, inviteTemplate: template, durationMinutes: duration } }, user);
+        return NextResponse.json({ ok: true });
       }
       case "inviteGroup":
+      case "sendInvites":
       case "inviteAll": {
-        const where = p.action === "inviteGroup" ? { id: S("focusGroupId"), organisationId: org.id } : { organisationId: org.id };
-        const groups = await prisma.focusGroup.findMany({ where, include: { participants: true } });
-        const ready = groups.filter((g) => g.scheduledAt && g.scheduledTime && g.location);
-        if (!ready.length) return NextResponse.json({ error: "Set the date, time and location before sending invites." }, { status: 400 });
-        let total = 0;
+        // Send / Resend invites: one email per member, merging the session details into the template.
+        // Members without an email can't be invited — they're listed back. Linked users are notified
+        // through NotifyEngine; participants without an account get an email delivery record.
+        const where = p.action === "inviteAll" ? { organisationId: org.id, status: { not: "Done" } } : { id: S("focusGroupId"), organisationId: org.id };
+        const groups = await prisma.focusGroup.findMany({ where, include: { participants: { orderBy: { name: "asc" } } } });
+        if (!groups.length) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        const ready = groups.filter((g) => g.scheduledAt && g.scheduledTime && g.location && g.participants.length);
+        if (!ready.length) return NextResponse.json({ error: "Set the date, time and location (and assign members) before sending invites." }, { status: 400 });
+        const settings = await getOrgSettings(org.id);
+        const cycle = org.cycleName ?? "skills";
+        let sent = 0;
+        const noEmail: string[] = [];
         for (const g of ready) {
-          const empIds = g.participants.map((x) => x.employeeId).filter((x): x is string => !!x);
-          const users = empIds.length ? await prisma.user.findMany({ where: { employeeId: { in: empIds } }, select: { id: true } }) : [];
-          const when = `${g.scheduledAt!.toISOString().slice(0, 10)} · ${g.scheduledTime}`;
-          await notify({
-            event: "fgd.invite", channel: "email",
-            title: `You're invited to a focus group — ${g.name}`,
-            body: `You've been selected for a 60-minute focus group as part of the ${org.cycleName ?? "skills"} review. When: ${when}. Where: ${g.location} (in person). Facilitator: ${[g.facilitatorName, g.coFacilitatorName].filter(Boolean).join(" & ") || "TBC"}. No preparation needed.`,
-            recipientIds: users.map((u) => u.id), recipientRoles: ["FACILITATOR"],
-            payload: { focusGroupId: g.id, participants: g.participants.map((x) => x.name) },
-          });
-          await prisma.focusGroup.update({ where: { id: g.id }, data: { status: "invited", invitedAt: new Date() } });
-          total += g.participants.length;
+          const people = g.participants;
+          const withEmail = people.filter((x) => x.email && isEmail(x.email));
+          people.filter((x) => !(x.email && isEmail(x.email))).forEach((x) => noEmail.push(x.name));
+          const empIds = withEmail.map((x) => x.employeeId).filter((x): x is string => !!x);
+          const emails = withEmail.map((x) => x.email!.toLowerCase());
+          const users = await prisma.user.findMany({ where: { status: { not: "Deactivated" }, OR: [{ employeeId: { in: empIds } }, { email: { in: emails, mode: "insensitive" } }] }, select: { id: true, employeeId: true, email: true } });
+          const date = g.scheduledAt!.toISOString().slice(0, 10);
+          const facilitator = [g.facilitatorName, g.coFacilitatorName].filter(Boolean).join(" & ");
+          const title = `You're invited to a focus group — ${g.name}`;
+          for (const m of withEmail) {
+            const body = mergeInvite(settings.fgd.inviteTemplate, { name: m.name, cycle, duration: settings.fgd.durationMinutes, date, time: g.scheduledTime ?? "", location: g.location ?? "", facilitator });
+            const u = users.find((x) => (m.employeeId && x.employeeId === m.employeeId) || x.email.toLowerCase() === m.email!.toLowerCase());
+            const payload = { focusGroupId: g.id, participantId: m.id, to: m.email, name: m.name, resend: !!g.invitedAt };
+            if (u) {
+              await notify({ event: "fgd.invite", channel: "email", title, body, recipientIds: [u.id], payload, link: "fgd" });
+            } else {
+              // No platform account: record the email delivery addressed to the participant.
+              await prisma.notification.create({ data: { event: "fgd.invite", channel: "email", title, body, payloadJson: JSON.stringify(payload) } });
+            }
+            sent++;
+          }
+          if (withEmail.length) await prisma.focusGroup.update({ where: { id: g.id }, data: { status: "Invited", invitedAt: new Date() } });
+          await logActivity({ actor: user, category: "Focus Groups", action: `${g.invitedAt ? "Resent" : "Sent"} invites to ${withEmail.length} of ${people.length} members of ${g.name}`, entityType: "FocusGroup", entityId: g.id });
         }
-        await logActivity({ actor: user, category: "Focus Groups", action: p.action === "inviteGroup" ? `Sent invite emails to ${total} members of ${ready[0].name}` : `Sent invite emails to ${total} participants across ${ready.length} scheduled groups`, entityType: "Organisation", entityId: org.id });
-        return NextResponse.json({ ok: true, invited: total, groups: ready.length, skipped: groups.length - ready.length });
+        return NextResponse.json({ ok: true, invited: sent, groups: ready.length, skipped: groups.length - ready.length, noEmail });
       }
 
       // ---------------------------------------------------------------- observations
       case "addObservation": {
         const name = S("linkedItemName");
-        if (!name || !S("note").trim()) return NextResponse.json({ error: "Item and note are required." }, { status: 400 });
+        const note = S("note").trim();
+        if (!name || !note) return NextResponse.json({ error: "Skill / competency and evidence note are required." }, { status: 400 });
+        const g = await groupOf(S("focusGroupId"));
+        if (!g) return NextResponse.json({ error: "Observations are captured per group — choose a group." }, { status: 400 });
+        const bad = await noNames(note);
+        if (bad) return NextResponse.json({ error: bad }, { status: 400 });
         const { type, key } = await resolveItem(org.id, name);
         const fromAi = p.fromAi === true;
-        await prisma.observation.create({ data: { organisationId: org.id, focusGroupId: S("focusGroupId") || null, linkedItemName: name, linkedItemType: type, linkedItemKey: key, direction: S("direction") || "Gap", rootCause: S("rootCause") || "Skill / knowledge", severity: S("severity") || "Medium", note: S("note").trim(), source: fromAi ? "ai" : "manual" } });
+        await prisma.observation.create({ data: { organisationId: org.id, focusGroupId: g.id, linkedItemName: name, linkedItemType: type, linkedItemKey: key, direction: pickOf(p.direction, DIRECTIONS, "Gap"), rootCause: normRootCause(S("rootCause")), severity: pickOf(p.severity, SEVERITIES, "Medium"), note, source: fromAi ? "ai" : "manual" } });
         // AI audit (BRD §10.4): an accepted AI draft is Accept, an edited one Modify; a hand-logged one Manual.
-        if (fromAi) await logAiAction({ actor: user, step: "Focus-group synthesis", action: p.modified === true ? "Modify" : "Accept", detail: `observation "${name}"` });
+        if (fromAi) await logAiAction({ actor: user, step: "Focus-group note extraction", action: p.modified === true ? "Modify" : "Accept", detail: `observation "${name}" (${g.name})` });
         return NextResponse.json({ ok: true });
       }
       case "acceptObservations": {
-        // Accept-all for AI-extracted drafts: one audit entry for the batch.
-        const items = Array.isArray(p.items) ? (p.items as Record<string, string>[]) : [];
+        // "Accept all" for the remaining AI drafts: one audit entry for the batch.
+        const g = await groupOf(S("focusGroupId"));
+        if (!g) return NextResponse.json({ error: "Observations are captured per group — choose a group." }, { status: 400 });
+        const items = (Array.isArray(p.items) ? (p.items as Record<string, unknown>[]) : []).filter((o) => typeof o.linkedItemName === "string" && typeof o.note === "string" && (o.note as string).trim());
+        const names = await rosterNames();
+        const named = items.map((o) => namesIn(o.note as string, names)).flat();
+        if (named.length) return NextResponse.json({ error: `Evidence notes must not contain personal names (found: ${[...new Set(named)].join(", ")}). Modify those drafts first.` }, { status: 400 });
         for (const o of items) {
-          if (!o.linkedItemName || !o.note) continue;
-          const { type, key } = await resolveItem(org.id, o.linkedItemName);
-          await prisma.observation.create({ data: { organisationId: org.id, focusGroupId: S("focusGroupId") || null, linkedItemName: o.linkedItemName, linkedItemType: type, linkedItemKey: key, direction: o.direction || "Gap", rootCause: o.rootCause || "Skill / knowledge", severity: o.severity || "Medium", note: o.note, source: "ai" } });
+          const { type, key } = await resolveItem(org.id, o.linkedItemName as string);
+          await prisma.observation.create({ data: { organisationId: org.id, focusGroupId: g.id, linkedItemName: o.linkedItemName as string, linkedItemType: type, linkedItemKey: key, direction: pickOf(o.direction, DIRECTIONS, "Gap"), rootCause: normRootCause(o.rootCause as string), severity: pickOf(o.severity, SEVERITIES, "Medium"), note: (o.note as string).trim(), source: "ai" } });
         }
-        await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Accept", detail: `accepted ${items.length} extracted observations` });
+        await logAiAction({ actor: user, step: "Focus-group note extraction", action: "Accept", detail: `accepted ${items.length} extracted observations (${g.name})` });
         return NextResponse.json({ ok: true, created: items.length });
       }
       case "updateObservation": {
         const o = await prisma.observation.findFirst({ where: { id: S("observationId"), organisationId: org.id } });
         if (!o) return NextResponse.json({ error: "Unknown observation." }, { status: 404 });
+        const lock = await lockedBy(o);
+        if (lock) return NextResponse.json({ error: `This observation has been synthesised into the theme "${lock.name}" and can no longer be edited.` }, { status: 409 });
         const data: Record<string, unknown> = {};
-        for (const f of ["direction", "rootCause", "severity", "note"]) if (typeof p[f] === "string") data[f] = p[f];
+        if (typeof p.direction === "string") data.direction = pickOf(p.direction, DIRECTIONS, o.direction as (typeof DIRECTIONS)[number]);
+        if (typeof p.severity === "string") data.severity = pickOf(p.severity, SEVERITIES, o.severity as (typeof SEVERITIES)[number]);
+        if (typeof p.rootCause === "string") data.rootCause = normRootCause(S("rootCause"));
+        if (typeof p.note === "string") {
+          if (!S("note").trim()) return NextResponse.json({ error: "The evidence note can't be empty." }, { status: 400 });
+          const bad = await noNames(S("note"));
+          if (bad) return NextResponse.json({ error: bad }, { status: 400 });
+          data.note = S("note").trim();
+        }
         if (S("linkedItemName")) {
           const { type, key } = await resolveItem(org.id, S("linkedItemName"));
           Object.assign(data, { linkedItemName: S("linkedItemName"), linkedItemType: type, linkedItemKey: key });
         }
         await prisma.observation.update({ where: { id: o.id }, data });
-        if (o.source === "ai") await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Modify", detail: `edited AI observation "${o.linkedItemName}"` });
+        if (o.source === "ai") await logAiAction({ actor: user, step: "Focus-group note extraction", action: "Modify", detail: `edited AI observation "${o.linkedItemName}"` });
         return NextResponse.json({ ok: true });
       }
       case "deleteObservation": {
-        await prisma.observation.deleteMany({ where: { id: S("observationId"), organisationId: org.id } });
+        const o = await prisma.observation.findFirst({ where: { id: S("observationId"), organisationId: org.id } });
+        if (!o) return NextResponse.json({ ok: true });
+        const lock = await lockedBy(o);
+        if (lock) return NextResponse.json({ error: `This observation has been synthesised into the theme "${lock.name}" and can no longer be deleted.` }, { status: 409 });
+        await prisma.observation.delete({ where: { id: o.id } });
         return NextResponse.json({ ok: true });
       }
 
       // ---------------------------------------------------------------- themes
       case "addTheme": {
-        // Manual theme (the No-AI / Manual path for synthesis).
+        // Manual theme (the No-AI / Manual path for synthesis). Cohort derived like AI synthesis.
         const name = S("name").trim();
         if (!name) return NextResponse.json({ error: "Theme name is required." }, { status: 400 });
         const item = S("linkedItemName") || "net-new";
         const { type, key } = await resolveItem(org.id, item);
-        const t = await prisma.theme.create({ data: { organisationId: org.id, name, linkedItemType: type, linkedItemKey: key, linkedItemName: item, direction: S("direction") || "Gap", severity: S("severity") || "Medium", rootCause: S("rootCause") || "Skill / knowledge", surveyRelation: S("surveyRelation") || (type === "net-new" ? "Extends" : null), surveyFinding: S("surveyFinding") || null, evidenceJson: S("evidence") ? JSON.stringify([S("evidence")]) : null, status: "draft" } });
+        const cohort = (await cohortLoader(org.id))({ linkedItemName: item, linkedItemType: type });
+        const evidence = S("evidence").trim();
+        if (evidence) { const bad = await noNames(evidence); if (bad) return NextResponse.json({ error: bad }, { status: 400 }); }
+        const t = await prisma.theme.create({
+          data: {
+            organisationId: org.id, name, linkedItemType: type, linkedItemKey: key, linkedItemName: type === "net-new" ? "net-new" : item,
+            direction: pickOf(p.direction, DIRECTIONS, "Gap"), severity: pickOf(p.severity, SEVERITIES, "Medium"), rootCause: normRootCause(S("rootCause")),
+            surveyRelation: (VERDICTS as readonly string[]).includes(S("surveyRelation")) ? S("surveyRelation") : type === "net-new" ? "Extends" : null,
+            surveyFinding: S("surveyFinding") || null, focusGroupFinding: S("focusGroupFinding").trim() || null,
+            evidenceJson: evidence ? JSON.stringify([evidence]) : null, status: "draft",
+            affectedDepartmentsJson: JSON.stringify(cohort.departments), affectedRolesJson: JSON.stringify(cohort.roles), affectedLevelsJson: JSON.stringify(cohort.levels),
+          },
+        });
         await logActivity({ actor: user, category: "Focus Groups", action: `Added theme "${t.name}" manually`, entityType: "Theme", entityId: t.id });
         await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Manual", detail: `theme "${t.name}"`, entityType: "Theme", entityId: t.id });
         return NextResponse.json({ ok: true, id: t.id });
       }
       case "updateTheme": {
+        const theme = await prisma.theme.findFirst({ where: { id: S("themeId"), organisationId: org.id } });
+        if (!theme) return NextResponse.json({ error: "Unknown theme." }, { status: 404 });
         const data: Record<string, unknown> = {};
-        for (const f of ["direction", "severity", "rootCause", "surveyRelation", "surveyFinding", "linkedItemName", "affected", "status"]) if (p[f] !== undefined) data[f] = p[f];
-        const theme = await prisma.theme.update({ where: { id: S("themeId") }, data });
-        await logActivity({ actor: user, category: "Focus Groups", action: `Updated theme "${theme.name}"${data.surveyRelation ? ` → ${data.surveyRelation}` : ""}`, entityType: "Theme", entityId: theme.id });
-        await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Modify", detail: `theme "${theme.name}"`, entityType: "Theme", entityId: theme.id });
-        return NextResponse.json({ ok: true });
+        // Reclassify: verdict, root cause, severity → reclassified flag + before/after audit.
+        const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
+        const re = (field: "surveyRelation" | "rootCause" | "severity", value: string | null) => {
+          if ((theme[field] ?? null) === value) return;
+          data[field] = value; before[field] = theme[field]; after[field] = value;
+        };
+        if (p.surveyRelation !== undefined) re("surveyRelation", (VERDICTS as readonly string[]).includes(S("surveyRelation")) ? S("surveyRelation") : null);
+        if (p.rootCause !== undefined) re("rootCause", normRootCause(S("rootCause")));
+        if (p.severity !== undefined) re("severity", pickOf(p.severity, SEVERITIES, theme.severity as (typeof SEVERITIES)[number]));
+        const reclassify = Object.keys(after).length > 0;
+        if (reclassify) data.reclassified = true;
+        // Other facilitator edits (not a reclassification).
+        if (p.surveyFinding !== undefined) data.surveyFinding = S("surveyFinding") || null;
+        if (p.focusGroupFinding !== undefined) data.focusGroupFinding = S("focusGroupFinding").trim() || null;
+        if (p.affectedDepartments !== undefined) data.affectedDepartmentsJson = JSON.stringify(list(p.affectedDepartments));
+        if (p.affectedRoles !== undefined) data.affectedRolesJson = JSON.stringify(list(p.affectedRoles));
+        if (p.affectedLevels !== undefined) data.affectedLevelsJson = JSON.stringify(list(p.affectedLevels));
+        if (!Object.keys(data).length) return NextResponse.json({ ok: true });
+        await prisma.theme.update({ where: { id: theme.id }, data });
+        const label: Record<string, string> = { surveyRelation: "verdict", rootCause: "root cause", severity: "severity" };
+        if (reclassify) {
+          const change = Object.keys(after).map((k) => `${label[k]} ${before[k] ?? "—"} → ${after[k] ?? "—"}`).join("; ");
+          await logActivity({ actor: user, category: "Focus Groups", action: `Reclassified theme "${theme.name}": ${change}`, entityType: "Theme", entityId: theme.id, before, after });
+          await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Modify", detail: `reclassified theme "${theme.name}"`, entityType: "Theme", entityId: theme.id });
+        } else {
+          await logActivity({ actor: user, category: "Focus Groups", action: `Updated theme "${theme.name}" (${Object.keys(data).map((k) => k.replace(/Json$/, "")).join(", ")})`, entityType: "Theme", entityId: theme.id });
+        }
+        return NextResponse.json({ ok: true, reclassified: reclassify });
       }
       case "confirmTheme": {
-        const theme = await prisma.theme.update({ where: { id: S("themeId") }, data: { status: "confirmed" } });
+        const t = await prisma.theme.findFirst({ where: { id: S("themeId"), organisationId: org.id } });
+        if (!t) return NextResponse.json({ error: "Unknown theme." }, { status: 404 });
+        const theme = await prisma.theme.update({ where: { id: t.id }, data: { status: "confirmed" } });
         await logActivity({ actor: user, category: "Focus Groups", action: `Confirmed theme "${theme.name}"`, entityType: "Theme", entityId: theme.id });
         await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Accept", detail: `confirmed theme "${theme.name}"`, entityType: "Theme", entityId: theme.id });
         return NextResponse.json({ ok: true });
       }
       case "deleteTheme": {
-        await prisma.theme.delete({ where: { id: S("themeId") } });
+        await prisma.theme.deleteMany({ where: { id: S("themeId"), organisationId: org.id } });
         return NextResponse.json({ ok: true });
       }
       default:

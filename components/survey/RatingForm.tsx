@@ -1,7 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { PROF7 } from "@/lib/constants";
+import { PROF7, snapHalf, levelLabel } from "@/lib/constants";
+import { ScaleLegend, scaleHover, scaleLabel } from "@/components/survey/Scale";
+import { skillQuestion } from "@/lib/survey/questions";
 
 const AGREE = ["Rarely", "Sometimes", "Often", "Consistently"];
 
@@ -13,14 +15,26 @@ export interface FormInstrument {
 export interface RatingInitial {
   skillLevels: Record<string, number>; // skillId → level
   skillAnswers?: Record<string, number[]>; // skillId → individual answers (when asked more than once)
-  compLevels: Record<string, number>; // competencyId → level (avg)
+  compLevels: Record<string, number>; // competencyId → level (snapped mean of the statements)
+  compAnswers?: Record<string, number[]>; // competencyId → statement scores (1..4)
+  devRequest?: { what: string; why: string; format: string } | null;
   submitted: boolean;
 }
+export interface RatingWindow { open: boolean; reason: string | null }
 
-// Shared self/manager rating form (BRD §6.4). One instrument, two raters. Skills = qPerSkill
-// proficiency ratings (averaged); competencies = behavioural statements averaged into a level. Required level is never shown to the rater.
+export const DEV_FORMATS = ["Classroom", "On-the-job", "Self-paced", "Coaching"] as const;
+
+/** Statement seeds for a legacy rating without stored answers: whole/half split whose mean snaps back to the level. */
+function seedStatements(level: number, n: number): number[] {
+  const lo = Math.floor(level), k = Math.round((level - lo) * n);
+  return Array.from({ length: n }, (_, j) => Math.min(4, j < k ? lo + 1 : lo));
+}
+
+// Shared self/manager rating form (BRD §6.4, v2.1). One instrument, two raters. Skills are rated on
+// the seven-point scale; a competency's level is the mean of its statement scores (Rarely 1 …
+// Consistently 4) rounded to the nearest half-step, ties up. Required level is never shown to the rater.
 export function RatingForm({
-  instrument, employeeId, raterType, subjectName, subjectMeta, initial, showDevRequests,
+  instrument, employeeId, raterType, subjectName, subjectMeta, initial, showDevRequests, window: win,
 }: {
   instrument: FormInstrument;
   employeeId: string;
@@ -29,6 +43,7 @@ export function RatingForm({
   subjectMeta: string;
   initial: RatingInitial;
   showDevRequests?: boolean;
+  window?: RatingWindow;
 }) {
   const router = useRouter();
   const qPerSkill = Math.max(1, instrument.qPerSkill ?? 1);
@@ -46,17 +61,21 @@ export function RatingForm({
     });
     return seed;
   });
-  // Competency statement answers: `${compId}_${idx}` → level (1..4).
-  // On resume, seed each competency's statements from its stored averaged level.
+  // Competency statement answers: `${compId}_${idx}` → score (1..4).
+  // On resume, seed from the stored statement scores (or, for older ratings, from the level).
   const [stmtAns, setStmtAns] = useState<Record<string, number>>(() => {
     const seed: Record<string, number> = {};
     instrument.competencies.forEach((c) => {
+      const ans = initial.compAnswers?.[c.competencyId];
       const lvl = initial.compLevels[c.competencyId];
-      if (lvl) c.statements.forEach((_, j) => { seed[`${c.competencyId}_${j}`] = lvl; });
+      const vals = ans && ans.length === c.statements.length ? ans : lvl ? seedStatements(lvl, c.statements.length) : null;
+      if (vals) vals.forEach((v, j) => { seed[`${c.competencyId}_${j}`] = v; });
     });
     return seed;
   });
-  const [dev, setDev] = useState({ what: "", why: "", format: "" });
+  const [dev, setDev] = useState({ what: initial.devRequest?.what ?? "", why: initial.devRequest?.why ?? "", format: initial.devRequest?.format ?? "" });
+  const [saved, setSaved] = useState<string | null>(null);
+  const closed = win ? !win.open : false;
   const [busy, setBusy] = useState(false);
   const [submitted, setSubmitted] = useState(initial.submitted);
   const [err, setErr] = useState<string | null>(null);
@@ -68,32 +87,37 @@ export function RatingForm({
   instrument.competencies.forEach((c) => c.statements.forEach((_, j) => { if (stmtAns[`${c.competencyId}_${j}`]) got++; }));
   const pct = needed ? Math.round((got / needed) * 100) : 0;
 
-  // Rolled-up competency level = average of the behavioural-statement responses (BRD §6.4a).
-  // A statement average is a legitimate fraction (kept to one decimal), on the 1–4 scale.
+  // Competency level (BRD §6.4, v2.1) = mean of the statement scores, rounded to the nearest
+  // half-step, ties up (Often, Often, Consistently → 3.33 → 3.5). The server recomputes it.
   function compLevel(compId: string, statements: string[]): number | null {
     const vals = statements.map((_, j) => stmtAns[`${compId}_${j}`]).filter(Boolean) as number[];
-    if (vals.length < statements.length) return null;
-    const a = vals.reduce((x, y) => x + y, 0) / vals.length;
-    return Math.max(1, Math.min(4, Math.round(a * 10) / 10));
+    if (vals.length < statements.length || vals.length === 0) return null;
+    return Math.max(1, Math.min(4, snapHalf(vals.reduce((x, y) => x + y, 0) / vals.length)));
   }
 
   async function submit(finalize: boolean) {
-    setBusy(true); setErr(null);
+    setBusy(true); setErr(null); setSaved(null);
     const ratings: { itemType: "skill" | "competency"; itemKey: string; level: number; answers?: number[] }[] = [];
     instrument.skills.forEach((s) => {
       const ans = Array.from({ length: qPerSkill }, (_, k) => skillAns[`${s.skillId}_${k}`]);
       if (ans.some((v) => !v)) return; // only fully-answered skills are saved
-      const level = Math.round((ans.reduce((a, b) => a + b, 0) / ans.length) * 100) / 100;
+      const level = snapHalf(ans.reduce((a, b) => a + b, 0) / ans.length);
       ratings.push({ itemType: "skill", itemKey: s.skillId, level, ...(qPerSkill > 1 ? { answers: ans } : {}) });
     });
-    instrument.competencies.forEach((c) => { const lvl = compLevel(c.competencyId, c.statements); if (lvl) ratings.push({ itemType: "competency", itemKey: c.competencyId, level: lvl }); });
+    instrument.competencies.forEach((c) => {
+      const lvl = compLevel(c.competencyId, c.statements);
+      if (lvl) ratings.push({ itemType: "competency", itemKey: c.competencyId, level: lvl, answers: c.statements.map((_, j) => stmtAns[`${c.competencyId}_${j}`]) });
+    });
     const body: Record<string, unknown> = { employeeId, raterType, ratings, submit: finalize };
-    if (showDevRequests && dev.what.trim()) body.devRequest = dev;
-    const res = await fetch("/api/survey/respond", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    const d = await res.json();
-    setBusy(false);
-    if (!res.ok) { setErr(d.error || "Save failed"); return; }
-    if (finalize) { setSubmitted(true); router.refresh(); }
+    if (showDevRequests) body.devRequest = { what: dev.what, why: dev.why, format: dev.format };
+    try {
+      const res = await fetch("/api/survey/respond", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setErr(d.error || "Save failed"); return; }
+      if (finalize) { setSaved(submitted ? "Your update has been saved." : "Submitted — thank you."); setSubmitted(true); router.refresh(); }
+      else setSaved("Draft saved.");
+    } catch { setErr("Network error — please try again."); }
+    finally { setBusy(false); }
   }
 
   const initials = subjectName.split(/\s+/).map((w) => w[0]).join("").replace(".", "").slice(0, 2).toUpperCase();
@@ -105,10 +129,12 @@ export function RatingForm({
         <div className="ava" style={{ width: 44, height: 44, fontSize: 15 }}>{initials}</div>
         <div><div style={{ fontWeight: 600 }}>{subjectName}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>{subjectMeta}</div></div>
         <div style={{ marginLeft: "auto", minWidth: 220 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--muted)", fontWeight: 600, marginBottom: 5 }}><span>{submitted ? "Submitted" : "In progress"}</span><span>{pct}%</span></div>
-          <div className="compbar"><i style={{ width: `${submitted ? 100 : pct}%` }} /></div>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "var(--muted)", fontWeight: 600, marginBottom: 5 }}><span>{submitted ? "Submitted" : "In progress"}</span><span>{got} of {needed} answered</span></div>
+          <div className="compbar"><i style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
+      {closed && <div className="anchornote" style={{ borderColor: "var(--brass)", background: "var(--brass-050)" }}><div><b>Read-only.</b> {win?.reason}</div></div>}
+      <div className="card" style={{ marginBottom: 16, padding: "12px 16px" }}><ScaleLegend /></div>
 
       <div className="card pad0" style={{ marginBottom: 16 }}>
         <div style={{ padding: "16px 20px 4px" }}><h3>Skills ({instrument.skills.length})</h3><p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 0" }}>How proficient {raterType === "self" ? "are you" : `is ${subjectName.split(" ")[0]}`} in each? The required level isn&apos;t shown.</p></div>
@@ -117,11 +143,11 @@ export function RatingForm({
             <div className="sk">{s.name}</div>
             {Array.from({ length: qPerSkill }, (_, k) => {
               const key = `${s.skillId}_${k}`;
-              const label = raterType === "self" ? "Your current proficiency" : "Observed proficiency";
+              const q = skillQuestion(s.name, k, { self: raterType === "self", firstName: subjectName.split(" ")[0] });
               return (
-                <div className="pv-rate" key={k}><div className="rl">{qPerSkill > 1 ? `${label} — rating ${k + 1}` : label}</div>
+                <div className="pv-rate" key={k}><div className="pv-stmt">{qPerSkill > 1 ? `${k + 1}. ` : ""}{q}</div>
                   <div className="pv-scale">{PROF7.map((o) => (
-                    <div key={o.value} className={`pv-opt ${skillAns[key] === o.value ? "req" : ""}`} style={{ cursor: "pointer" }} title={o.hint || undefined} onClick={() => setSkillAns((a) => ({ ...a, [key]: o.value }))}>{Number.isInteger(o.value) ? o.name : o.value}</div>
+                    <div key={o.value} className={`pv-opt ${skillAns[key] === o.value ? "req" : ""}`} style={{ cursor: closed ? "default" : "pointer" }} title={scaleHover(o.value)} onClick={() => { if (!closed) setSkillAns((a) => ({ ...a, [key]: o.value })); }}>{scaleLabel(o.value)}</div>
                   ))}</div>
                 </div>
               );
@@ -135,14 +161,14 @@ export function RatingForm({
           <div style={{ padding: "16px 20px 4px" }}><h3>Competencies ({instrument.competencies.length})</h3><p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 0" }}>How often does each statement describe {who === "your" ? "you" : subjectName.split(" ")[0]}?</p></div>
           {instrument.competencies.map((c) => (
             <div className="pv-item" key={c.competencyId} style={{ margin: "8px 16px" }}>
-              <div className="sk">{c.name}</div>
+              <div className="sk" style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>{c.name}{(() => { const l = compLevel(c.competencyId, c.statements); return l ? <span className="chip" title={scaleHover(l)}>Level {l} · {levelLabel(l)}</span> : null; })()}</div>
               {c.statements.map((st, j) => {
                 const key = `${c.competencyId}_${j}`;
                 return (
                   <div key={j}>
                     <div className="pv-stmt">{j + 1}. {st}</div>
                     <div className="pv-scale">{AGREE.map((o, i) => (
-                      <div key={o} className={`pv-opt ${stmtAns[key] === i + 1 ? "req" : ""}`} style={{ cursor: "pointer" }} onClick={() => setStmtAns((a) => ({ ...a, [key]: i + 1 }))}>{o}</div>
+                      <div key={o} className={`pv-opt ${stmtAns[key] === i + 1 ? "req" : ""}`} style={{ cursor: closed ? "default" : "pointer" }} onClick={() => { if (!closed) setStmtAns((a) => ({ ...a, [key]: i + 1 })); }}>{o}</div>
                     ))}</div>
                   </div>
                 );
@@ -155,22 +181,26 @@ export function RatingForm({
       {showDevRequests && (
         <div className="card" style={{ marginBottom: 16 }}>
           <div className="cardhead"><h3>Development requests</h3><span className="chip brass">optional</span></div>
-          <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 10px" }}>Training you&apos;d like that isn&apos;t covered above. Consolidated with everyone else&apos;s requests.</p>
+          <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "-6px 0 10px" }}>Training you&apos;d like that isn&apos;t covered above. Your manager can see this; it is consolidated with everyone else&apos;s requests. One request per survey — saving again updates it.</p>
           <div style={{ display: "grid", gap: 8 }}>
-            <input value={dev.what} onChange={(e) => setDev({ ...dev, what: e.target.value })} placeholder="Training or skill you'd like to develop" style={inp} />
-            <input value={dev.why} onChange={(e) => setDev({ ...dev, why: e.target.value })} placeholder="Why (optional): career move, new tool, aspiration" style={inp} />
-            <div style={{ display: "flex", gap: 6 }}>{["Classroom", "On-the-job", "Self-paced", "Coaching"].map((o) => <span key={o} className={`pv-opt ${dev.format === o ? "req" : ""}`} style={{ cursor: "pointer" }} onClick={() => setDev({ ...dev, format: o })}>{o}</span>)}</div>
+            <input value={dev.what} disabled={closed} onChange={(e) => setDev({ ...dev, what: e.target.value })} placeholder="What: training or skill you'd like to develop" style={inp} />
+            <input value={dev.why} disabled={closed} onChange={(e) => setDev({ ...dev, why: e.target.value })} placeholder="Why (optional): career move, new tool, aspiration" style={inp} />
+            <div style={{ fontSize: 11.5, color: "var(--muted)", fontWeight: 600 }}>Preferred format</div>
+            <div style={{ display: "flex", gap: 6 }}>{DEV_FORMATS.map((o) => <span key={o} className={`pv-opt ${dev.format === o ? "req" : ""}`} style={{ cursor: closed ? "default" : "pointer" }} onClick={() => { if (!closed) setDev({ ...dev, format: dev.format === o ? "" : o }); }}>{o}</span>)}</div>
           </div>
         </div>
       )}
 
       {err && <div className="login-error" style={{ marginBottom: 12 }}>{err}</div>}
+      {saved && !err && <div className="anchornote" style={{ marginBottom: 12 }}><div>{saved}</div></div>}
       <div className="card" style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <div><div style={{ fontWeight: 600 }}>{submitted ? "Submitted" : pct === 100 ? "All answered" : "Answer every item to submit"}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>{got} of {needed} answered{submitted ? " · you can still update until the window closes" : ""}</div></div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
-          <button className="btn ghost" disabled={busy} onClick={() => submit(false)}>Save draft</button>
-          <button className="btn" disabled={busy || (pct < 100 && !submitted)} onClick={() => submit(true)}>{submitted ? "Update" : "Submit"}</button>
-        </div>
+        <div><div style={{ fontWeight: 600 }}>{submitted ? "Submitted" : pct === 100 ? "All answered" : "Answer every item to submit"}</div><div style={{ fontSize: 12.5, color: "var(--muted)" }}>{got} of {needed} answered{closed ? " · the survey window has closed" : submitted ? " · you can still update until the window closes" : ""}</div></div>
+        {!closed && (
+          <div style={{ marginLeft: "auto", display: "flex", gap: 8 }}>
+            {!submitted && <button className="btn ghost" disabled={busy} onClick={() => submit(false)}>Save draft</button>}
+            <button className="btn" disabled={busy || pct < 100} title={pct < 100 ? "Answer every item to submit" : undefined} onClick={() => submit(true)}>{busy ? "Saving…" : submitted ? "Update" : "Submit"}</button>
+          </div>
+        )}
       </div>
     </>
   );

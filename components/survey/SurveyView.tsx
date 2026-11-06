@@ -5,7 +5,8 @@ import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { getAllRoleInstruments, DEFAULT_SHAPE } from "@/lib/survey/instrument";
 import { computeSurveyAnalysis } from "@/lib/analysis/survey-analysis";
-import { PROFICIENCY_SCALE } from "@/lib/constants";
+import { currentSurvey, daysRemaining, fmtDate, inScopeEmployees } from "@/lib/survey/cycle";
+import { maybeRunScheduledReminders } from "@/lib/jobs/reminders";
 import { PageHeader } from "@/components/PageHeader";
 import { Icon } from "@/components/Icon";
 import { SurveyClient, type SurveyData } from "@/components/survey/SurveyClient";
@@ -37,14 +38,18 @@ export async function SurveyView() {
     );
   }
 
-  const survey = await prisma.survey.findFirst({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } });
+  // Reading the survey applies the auto-close and runs a scheduled reminder pass when one is due.
+  const synced = await currentSurvey(org.id);
+  if (synced) await maybeRunScheduledReminders(synced);
+  const survey = synced ? await prisma.survey.findUnique({ where: { id: synced.id } }) : null;
   const shape = survey ? { qPerSkill: survey.qPerSkill, qPerComp: survey.qPerComp } : DEFAULT_SHAPE;
-  const [instruments, empCount, consented, managerRows] = await Promise.all([
+  const [instruments, empCount, inScope] = await Promise.all([
     getAllRoleInstruments(org.id, shape),
     prisma.employee.count({ where: { organisationId: org.id, active: true } }),
-    prisma.employee.count({ where: { organisationId: org.id, active: true, consent: true } }),
-    prisma.employee.findMany({ where: { organisationId: org.id, active: true, managerId: { not: null } }, select: { managerId: true }, distinct: ["managerId"] }),
+    inScopeEmployees(org.id),
   ]);
+  const managerCount = new Set(inScope.map((e) => e.managerId).filter(Boolean)).size;
+  const ymd = (d: Date | null | undefined) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null);
 
   // First-cut findings (only meaningful once the survey is live and has responses).
   const analysis = survey && survey.status !== "draft" ? await computeSurveyAnalysis(org.id) : null;
@@ -55,16 +60,23 @@ export async function SurveyView() {
     status: (survey?.status as SurveyData["status"]) ?? "none",
     canConfigure: can(user.role, "survey.configure", "F"),
     canLock: can(user.role, "survey.lock", "A"),
+    canAgenda: can(user.role, "survey.configure", "E"),
     qPerSkill: shape.qPerSkill,
     qPerComp: shape.qPerComp,
     generated: !!survey?.generatedAt,
     instrumentLocked: !!survey?.instrumentLocked,
     lockedByName: survey?.lockedByName ?? null,
     lockedAt: survey?.lockedAt ? survey.lockedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null,
-    opensAt: survey?.opensAt ? survey.opensAt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : null,
-    closesAt: survey?.closesAt ? survey.closesAt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : null,
-    empCount, consented, managerCount: managerRows.length,
-    scale: PROFICIENCY_SCALE,
+    opensAt: survey?.opensAt ? fmtDate(survey.opensAt) : null,
+    closesAt: survey?.closesAt ? fmtDate(survey.closesAt) : null,
+    opensAtIso: ymd(survey?.opensAt),
+    closesAtIso: ymd(survey?.closesAt),
+    daysRemaining: daysRemaining(survey?.closesAt ?? null),
+    selfEnabled: survey?.selfEnabled ?? true,
+    managerEnabled: survey?.managerEnabled ?? true,
+    reminderEveryDays: survey?.reminderEveryDays ?? 3,
+    lastReminderAt: survey?.lastReminderAt?.toISOString() ?? null,
+    empCount, consented: inScope.length, managerCount,
     roles: instruments.map((inst) => ({
       title: inst.roleTitle,
       type: inst.roleType,

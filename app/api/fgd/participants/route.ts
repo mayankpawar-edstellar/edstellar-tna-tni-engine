@@ -5,11 +5,13 @@ import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { readSheet, pick } from "@/lib/fgd/sheet";
+import { DEFAULT_PARTICIPANT_ROLE, isEmail } from "@/lib/fgd/rules";
 
-// Focus-group participant upload (prototype v2.0): the client uploads ONLY the employees selected
-// for the focus groups — a selective sample, not the workforce. Columns: Name, Department, Job
-// level, Role (fuzzy header match). Replaces the previous roster and groups (participants land
-// unassigned, ready to be dealt into groups).
+// Focus-group participant Bulk upload (BRD v2.1 §6.6). The client uploads ONLY the employees selected
+// for the focus groups — a selective sample, not the workforce. Columns: name, department, role,
+// email (fuzzy header match; job level is read when present). Two steps: the first call validates the
+// file and returns "N rows detected"; the second (confirm=true) loads them. Loading APPENDS to the
+// roster — existing participants, groups and assignments are never removed. New people start unassigned.
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireApiUser();
@@ -28,43 +30,58 @@ export async function POST(req: Request) {
     } catch (e) {
       return NextResponse.json({ error: e instanceof Error ? e.message : "Could not read that file." }, { status: 400 });
     }
-    const people = rows
-      .map((r) => ({
-        name: pick(r, ["fullname", "employeename", "name", "employee"]),
-        department: pick(r, ["department", "dept", "function", "businessunit"]),
-        jobLevel: pick(r, ["joblevel", "level", "band", "grade"]),
-        role: pick(r, ["jobrole", "role", "title", "designation"]),
-      }))
-      .filter((p) => p.name);
-    if (!people.length) return NextResponse.json({ error: "No participant names found in that file. Expected columns: Name, Department, Job level, Role." }, { status: 400 });
+    const parsed = rows.map((r) => ({
+      name: pick(r, ["fullname", "employeename", "name", "employee"]),
+      department: pick(r, ["department", "dept", "function", "businessunit"]),
+      role: pick(r, ["jobrole", "role", "title", "designation"]),
+      email: pick(r, ["workemail", "emailaddress", "email", "mail"]),
+      jobLevel: pick(r, ["joblevel", "level", "band", "grade"]),
+    }));
+    const people = parsed.filter((p) => p.name);
+    if (!people.length) return NextResponse.json({ error: "No participant names found in that file. Expected columns: name, department, role, email." }, { status: 400 });
 
-    // Replacing the roster recreates the groups — guard captured notes against silent loss.
-    const groupIds = (await prisma.focusGroup.findMany({ where: { organisationId: org.id }, select: { id: true } })).map((g) => g.id);
-    const obsCount = groupIds.length ? await prisma.observation.count({ where: { focusGroupId: { in: groupIds } } }) : 0;
-    if (obsCount > 0 && !confirm) {
-      return NextResponse.json({ error: `Replacing the participant list removes the existing groups and their ${obsCount} captured observation${obsCount > 1 ? "s" : ""}.`, needsConfirm: true }, { status: 409 });
+    // Validation summary (step 1): rows without a name are skipped; rows without a valid email load
+    // but cannot be invited; rows already on the roster (same email, or same name + department) are skipped.
+    const existing = await prisma.fGParticipant.findMany({ where: { OR: [{ organisationId: org.id }, { focusGroup: { organisationId: org.id } }] }, select: { name: true, department: true, email: true } });
+    const seenEmail = new Set(existing.map((e) => (e.email ?? "").toLowerCase()).filter(Boolean));
+    const seenName = new Set(existing.map((e) => `${e.name.toLowerCase()}|${(e.department ?? "").toLowerCase()}`));
+    const fresh: typeof people = [];
+    let duplicates = 0;
+    for (const p of people) {
+      const em = p.email.toLowerCase(), nk = `${p.name.toLowerCase()}|${p.department.toLowerCase()}`;
+      if ((em && seenEmail.has(em)) || seenName.has(nk)) { duplicates++; continue; }
+      if (em) seenEmail.add(em);
+      seenName.add(nk);
+      fresh.push(p);
     }
+    const noName = parsed.length - people.length;
+    const noEmail = fresh.filter((p) => !isEmail(p.email)).map((p) => p.name);
+    const summary = { rows: parsed.length, valid: fresh.length, noName, duplicates, noEmail, fileName: file.name };
 
-    // Link to employee records by name where possible (roster convenience only, BRD §6.6).
-    const emps = await prisma.employee.findMany({ where: { organisationId: org.id }, select: { id: true, fullName: true, department: true, jobLevel: true, jobRole: true } });
+    if (!confirm) return NextResponse.json({ ok: true, preview: true, ...summary });
+    if (!fresh.length) return NextResponse.json({ error: "Every row in that file is already on the roster.", ...summary }, { status: 400 });
+
+    // Link to employee records by email, then by name (roster convenience only, BRD §6.6).
+    const emps = await prisma.employee.findMany({ where: { organisationId: org.id }, select: { id: true, fullName: true, workEmail: true, department: true, jobLevel: true, jobRole: true } });
+    const byEmail = new Map(emps.filter((e) => e.workEmail).map((e) => [e.workEmail!.toLowerCase(), e]));
     const byName = new Map(emps.map((e) => [e.fullName.trim().toLowerCase(), e]));
-
+    let linked = 0;
     await prisma.$transaction([
-      prisma.fGParticipant.deleteMany({ where: { OR: [{ organisationId: org.id }, { focusGroupId: { in: groupIds } }] } }),
-      prisma.focusGroup.deleteMany({ where: { organisationId: org.id } }),
       prisma.fGParticipant.createMany({
-        data: people.map((p) => {
-          const e = byName.get(p.name.toLowerCase());
+        data: fresh.map((p) => {
+          const e = byEmail.get(p.email.toLowerCase()) ?? byName.get(p.name.toLowerCase());
+          if (e) linked++;
           return {
             organisationId: org.id, focusGroupId: null, employeeId: e?.id ?? null, name: p.name,
-            department: p.department || e?.department || null, jobLevel: p.jobLevel || e?.jobLevel || null, role: p.role || e?.jobRole || null,
+            department: p.department || e?.department || null, jobLevel: p.jobLevel || e?.jobLevel || null,
+            role: p.role || e?.jobRole || DEFAULT_PARTICIPANT_ROLE, email: isEmail(p.email) ? p.email.trim() : e?.workEmail ?? null,
           };
         }),
       }),
-      prisma.organisation.update({ where: { id: org.id }, data: { fgdParticipantFile: file.name, fgdGroupsSavedAt: null } }),
+      prisma.organisation.update({ where: { id: org.id }, data: { fgdParticipantFile: file.name } }),
     ]);
 
-    await logActivity({ actor: user, category: "Focus Groups", action: `Uploaded ${people.length} focus-group participants from ${file.name}`, entityType: "Organisation", entityId: org.id });
-    return NextResponse.json({ ok: true, participants: people.length, linked: people.filter((p) => byName.has(p.name.toLowerCase())).length });
+    await logActivity({ actor: user, category: "Focus Groups", action: `Bulk-uploaded ${fresh.length} focus-group participants from ${file.name}${duplicates ? ` (${duplicates} duplicates skipped)` : ""}`, entityType: "Organisation", entityId: org.id });
+    return NextResponse.json({ ok: true, participants: fresh.length, linked, ...summary });
   });
 }
