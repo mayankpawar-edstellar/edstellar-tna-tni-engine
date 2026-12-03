@@ -8,6 +8,7 @@
 //    Dictionary (Competency, Definition, plus category and descriptors where supplied).
 // A missing or invalid Required Level is kept as null (flagged at build, never defaulted —
 // decision 9).
+import { tx } from "@/lib/i18n/config";
 
 export interface Sheet { name: string; rows: string[][] }
 
@@ -159,14 +160,14 @@ export function editDistance(a: string, b: string): number {
 
 // Flag types and their resolutions (BRD v2.1 §6.3).
 export const FLAG_OPTIONS: Record<string, string[]> = {
-  new: ["Add as new", "Map to existing", "Ignore"],
-  alias: ["Merge into existing", "Keep separate"],
-  level: ["Set L1", "Set L2", "Set L3", "Set L4"],
-  vs: ["Keep as skill", "Fold into competency"],
-  definition: ["Add definition"],
+  new: [tx("Add as new"), tx("Map to existing"), tx("Ignore")],
+  alias: [tx("Merge into existing"), tx("Keep separate")],
+  level: [tx("Set L1"), tx("Set L2"), tx("Set L3"), tx("Set L4")],
+  vs: [tx("Keep as skill"), tx("Fold into competency")],
+  definition: [tx("Add definition")],
 };
 export const FLAG_KIND_LABEL: Record<string, string> = {
-  new: "New skill", alias: "Probable alias", level: "Missing required level", vs: "Skill-vs-competency overlap", definition: "Missing definition",
+  new: tx("New skill"), alias: tx("Probable alias"), level: tx("Missing required level"), vs: tx("Skill-vs-competency overlap"), definition: tx("Missing definition"),
 };
 
 export const UNCATEGORISED = "Uncategorised";

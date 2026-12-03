@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
+import { assertFullPlan } from "@/lib/plan";
 import { assertCan, ForbiddenError } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { assertAiStep, logAiAction } from "@/lib/ai/governance";
@@ -12,6 +13,11 @@ import { notify } from "@/lib/notify";
 import { ROLE_META } from "@/lib/constants";
 import { MANDATORY_SECTIONS, REPORT_SECTIONS, parseExcluded } from "@/components/tna/sections";
 import { isHrAuthority } from "@/lib/auth/rbac";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // TNA Report actions (BRD v2.1 §8.1): generate AI narrative, save one narrative block in place,
 // choose sections to include, approve & lock (HR Head), unlock & revise (HR Head, with a reason).
@@ -28,17 +34,19 @@ const str = z.string().max(6000);
 const list = z.array(z.string().max(1000));
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
+    await assertFullPlan(); // Free trial stops after Consolidation
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
     const body = schema.parse(await req.json());
     const report = await prisma.tnaReport.findUnique({ where: { organisationId: org.id } });
     const locked = report?.status === "locked";
     const saved = (): Partial<TnaNarrative> => { try { return report?.narrativeJson ? JSON.parse(report.narrativeJson) : {}; } catch { return {}; } };
     const upsert = (data: { narrativeJson?: string; excludedSectionsJson?: string }) =>
       prisma.tnaReport.upsert({ where: { organisationId: org.id }, update: data, create: { organisationId: org.id, ...data } });
-    const lockedErr = () => NextResponse.json({ error: "The report is approved and locked. Unlock & revise to edit." }, { status: 409 });
+    const lockedErr = () => NextResponse.json({ error: t("The report is approved and locked. Unlock & revise to edit.") }, { status: 409 });
 
     if (body.action === "generate") {
       assertCan(user, "tna.run", "F");
@@ -69,13 +77,13 @@ export async function POST(req: Request) {
         case "executiveOverview": case "context": case "conclusion": n[body.block] = str.parse(v); break;
         case "topFindings": case "topRecommendations": {
           const arr = list.parse(v).map((s) => s.trim()).filter(Boolean);
-          if (arr.length > 5) return NextResponse.json({ error: "Up to five items." }, { status: 400 });
+          if (arr.length > 5) return NextResponse.json({ error: t("Up to five items.") }, { status: 400 });
           n[body.block] = arr; break;
         }
         case "assumptions": n.assumptions = list.parse(v).map((s) => s.trim()).filter(Boolean); break;
         case "plan30_60_90": n.plan30_60_90 = z.object({ d30: str, d60: str, d90: str }).parse(v); break;
         case "oneLiner": {
-          if (!body.section || !REPORT_SECTIONS.some((s) => s.id === body.section)) return NextResponse.json({ error: "Unknown section." }, { status: 400 });
+          if (!body.section || !REPORT_SECTIONS.some((s) => s.id === body.section)) return NextResponse.json({ error: t("Unknown section.") }, { status: 400 });
           n.oneLiners = { ...(n.oneLiners ?? {}), [body.section]: z.string().max(400).parse(v) }; break;
         }
       }
@@ -89,7 +97,7 @@ export async function POST(req: Request) {
       assertCan(user, "tna.run", "E");
       if (locked) return lockedErr();
       const tried = body.excluded.filter((id) => MANDATORY_SECTIONS.has(id));
-      if (tried.length) return NextResponse.json({ error: "Mandatory sections cannot be excluded." }, { status: 400 });
+      if (tried.length) return NextResponse.json({ error: t("Mandatory sections cannot be excluded.") }, { status: 400 });
       const before = parseExcluded(report?.excludedSectionsJson);
       const next = parseExcluded(JSON.stringify(body.excluded));
       await upsert({ excludedSectionsJson: JSON.stringify(next) });
@@ -98,10 +106,10 @@ export async function POST(req: Request) {
     }
 
     // Approve & lock / Unlock & revise — HR Head only (decision 7).
-    if (!isHrAuthority(user.role)) throw new ForbiddenError(body.action === "lock" ? "Only the HR Head can approve & lock the report." : "Only the HR Head can unlock the report.");
+    if (!isHrAuthority(user.role)) throw new ForbiddenError(body.action === "lock" ? tx("Only the HR Head can approve & lock the report.") : tx("Only the HR Head can unlock the report."));
 
     if (body.action === "lock") {
-      if (locked) return NextResponse.json({ error: "Report is already locked." }, { status: 409 });
+      if (locked) return NextResponse.json({ error: t("Report is already locked.") }, { status: 409 });
       // Freeze the narrative exactly as shown (defaults + saved blocks) and the section selection.
       const m = await computeReportModel(org.id);
       const reapproval = !!report?.approvedAt; // approved before → re-approval after an unlock
@@ -118,8 +126,8 @@ export async function POST(req: Request) {
 
     // unlock
     const reason = body.reason.trim();
-    if (reason.length < 3) return NextResponse.json({ error: "A reason is required to unlock the report." }, { status: 400 });
-    if (!locked) return NextResponse.json({ error: "The report is not locked." }, { status: 409 });
+    if (reason.length < 3) return NextResponse.json({ error: t("A reason is required to unlock the report.") }, { status: 400 });
+    if (!locked) return NextResponse.json({ error: t("The report is not locked.") }, { status: 409 });
     await prisma.tnaReport.update({ where: { organisationId: org.id }, data: { status: "draft", unlockReason: reason } });
     await logActivity({ actor: user, category: "Report", action: `Unlocked the TNA report ${report!.version} for revision`, entityType: "TnaReport", entityId: org.id, reason, before: { status: "locked" }, after: { status: "draft" } });
     await notify({ event: "tna.unlocked", title: `TNA report ${report!.version} unlocked for revision`, body: reason, recipientRoles: ["PROGRAM_ADMIN"], link: "tna" });

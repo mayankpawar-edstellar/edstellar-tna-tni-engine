@@ -1,5 +1,6 @@
 // Provider catalogue — shared by the server connectors and the browser config form.
 // Pure data (no server-only imports) so the client can render provider-specific fields.
+import { tx } from "@/lib/i18n/config";
 
 export type HrisProvider = "workday" | "successfactors" | "bamboohr" | "rest";
 
@@ -26,11 +27,11 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "workday",
     name: "Workday",
-    blurb: "Pulls a Workday custom report via Report-as-a-Service (RaaS) as JSON, using an Integration System User.",
+    blurb: tx("Pulls a Workday custom report via Report-as-a-Service (RaaS) as JSON, using an Integration System User."),
     fields: [
-      { key: "reportUrl", label: "RaaS report URL", placeholder: "https://wd2-impl-services1.workday.com/ccx/service/customreport2/<tenant>/<owner>/<report>?format=json", help: "The report's JSON web-service URL. Include only active workers in the report's filter." },
-      { key: "username", label: "Integration user", placeholder: "ISU_TNA@tenant" },
-      { key: "password", label: "Password", secret: true },
+      { key: "reportUrl", label: tx("RaaS report URL"), placeholder: "https://wd2-impl-services1.workday.com/ccx/service/customreport2/<tenant>/<owner>/<report>?format=json", help: tx("The report's JSON web-service URL. Include only active workers in the report's filter.") },
+      { key: "username", label: tx("Integration user"), placeholder: "ISU_TNA@tenant" },
+      { key: "password", label: tx("Password"), secret: true },
     ],
     defaultMap: {
       Employee_ID: "employeeCode", Worker_ID: "employeeCode", Worker: "fullName", Legal_Name: "fullName", Preferred_Name: "fullName",
@@ -45,12 +46,12 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "successfactors",
     name: "SAP SuccessFactors",
-    blurb: "Reads active users from the SuccessFactors OData v2 User entity (with manager expanded), paging automatically.",
+    blurb: tx("Reads active users from the SuccessFactors OData v2 User entity (with manager expanded), paging automatically."),
     fields: [
-      { key: "apiServer", label: "API server", placeholder: "https://api4.successfactors.com", help: "Your data-centre API host (see SAP note 2215682)." },
-      { key: "companyId", label: "Company ID", placeholder: "ACMECORP" },
-      { key: "username", label: "API user", placeholder: "sfapi_tna" },
-      { key: "password", label: "Password", secret: true },
+      { key: "apiServer", label: tx("API server"), placeholder: "https://api4.successfactors.com", help: tx("Your data-centre API host (see SAP note 2215682).") },
+      { key: "companyId", label: tx("Company ID"), placeholder: "ACMECORP" },
+      { key: "username", label: tx("API user"), placeholder: "sfapi_tna" },
+      { key: "password", label: tx("Password"), secret: true },
     ],
     defaultMap: {
       userId: "employeeCode", _fullName: "fullName", email: "workEmail", department: "department", division: "businessUnit",
@@ -60,11 +61,11 @@ export const PROVIDERS: ProviderMeta[] = [
   {
     id: "bamboohr",
     name: "BambooHR",
-    blurb: "Runs a BambooHR custom report of current employees through the REST API with an API key.",
+    blurb: tx("Runs a BambooHR custom report of current employees through the REST API with an API key."),
     fields: [
-      { key: "subdomain", label: "Company subdomain", placeholder: "acme", help: "The part before .bamboohr.com" },
-      { key: "apiKey", label: "API key", secret: true },
-      { key: "extraFields", label: "Extra fields (optional)", placeholder: "customGrade, customTeam", optional: true, help: "Comma-separated BambooHR field names to add to the report, e.g. a custom grade field." },
+      { key: "subdomain", label: tx("Company subdomain"), placeholder: "acme", help: tx("The part before .bamboohr.com") },
+      { key: "apiKey", label: tx("API key"), secret: true },
+      { key: "extraFields", label: tx("Extra fields (optional)"), placeholder: "customGrade, customTeam", optional: true, help: tx("Comma-separated BambooHR field names to add to the report, e.g. a custom grade field.") },
     ],
     defaultMap: {
       employeeNumber: "employeeCode", displayName: "fullName", workEmail: "workEmail", department: "department", division: "businessUnit",
@@ -73,17 +74,17 @@ export const PROVIDERS: ProviderMeta[] = [
   },
   {
     id: "rest",
-    name: "Other HRIS (REST / JSON)",
-    blurb: "Any HTTPS endpoint returning a JSON list of employees — e.g. an internal HR API or an iPaaS (Boomi, MuleSoft) feed.",
+    name: tx("Other HRIS (REST / JSON)"),
+    blurb: tx("Any HTTPS endpoint returning a JSON list of employees — e.g. an internal HR API or an iPaaS (Boomi, MuleSoft) feed."),
     fields: [
-      { key: "url", label: "Endpoint URL", placeholder: "https://hr.example.com/api/employees?status=active" },
-      { key: "authType", label: "Authentication", options: [{ value: "bearer", label: "Bearer token" }, { value: "basic", label: "Basic (user + password)" }, { value: "header", label: "Custom header" }, { value: "none", label: "None" }] },
-      { key: "username", label: "Username / header name", optional: true, help: "Basic auth username, or the header name (e.g. X-API-Key) for custom-header auth." },
-      { key: "token", label: "Token / password / header value", secret: true, optional: true },
-      { key: "dataPath", label: "Records path (optional)", placeholder: "data.employees", optional: true, help: "Dot-path to the array in the response. Leave blank if the response is the array itself (or has a single array property)." },
-      { key: "nextPath", label: "Next-page path (optional)", placeholder: "links.next", optional: true, help: "Dot-path to the next page URL, for paginated APIs." },
-      { key: "statusField", label: "Status field (optional)", placeholder: "employment.status", optional: true, help: "If the feed also lists leavers: the dot-path of the field holding employment status. Only matching records are imported." },
-      { key: "activeValues", label: "Active value(s) (optional)", placeholder: "Active, On leave", optional: true, help: "Comma-separated status values that count as active (case-insensitive). Defaults to \"active\"." },
+      { key: "url", label: tx("Endpoint URL"), placeholder: "https://hr.example.com/api/employees?status=active" },
+      { key: "authType", label: tx("Authentication"), options: [{ value: "bearer", label: tx("Bearer token") }, { value: "basic", label: tx("Basic (user + password)") }, { value: "header", label: tx("Custom header") }, { value: "none", label: tx("None") }] },
+      { key: "username", label: tx("Username / header name"), optional: true, help: tx("Basic auth username, or the header name (e.g. X-API-Key) for custom-header auth.") },
+      { key: "token", label: tx("Token / password / header value"), secret: true, optional: true },
+      { key: "dataPath", label: tx("Records path (optional)"), placeholder: "data.employees", optional: true, help: tx("Dot-path to the array in the response. Leave blank if the response is the array itself (or has a single array property).") },
+      { key: "nextPath", label: tx("Next-page path (optional)"), placeholder: "links.next", optional: true, help: tx("Dot-path to the next page URL, for paginated APIs.") },
+      { key: "statusField", label: tx("Status field (optional)"), placeholder: "employment.status", optional: true, help: tx("If the feed also lists leavers: the dot-path of the field holding employment status. Only matching records are imported.") },
+      { key: "activeValues", label: tx("Active value(s) (optional)"), placeholder: "Active, On leave", optional: true, help: tx("Comma-separated status values that count as active (case-insensitive). Defaults to \"active\".") },
     ],
     defaultMap: {},
   },

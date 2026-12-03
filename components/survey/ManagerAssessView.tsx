@@ -5,6 +5,8 @@ import { employeeScopeWhere } from "@/lib/auth/scope";
 import { currentSurvey, windowState } from "@/lib/survey/cycle";
 import { PageHeader } from "@/components/PageHeader";
 import { ManagerAssessClient, type TeamRow } from "@/components/survey/ManagerAssessClient";
+import { isFullAccess } from "@/lib/auth/rbac";
+import { getT } from "@/lib/i18n/server";
 
 // Team Assessments roster (BRD §6.4, v2.1): counts to rate / submitted / outstanding; per report the
 // self status, the manager's own status (Not started / Submitted), Rate or Review, the report's
@@ -12,10 +14,11 @@ import { ManagerAssessClient, type TeamRow } from "@/components/survey/ManagerAs
 export async function ManagerAssessView() {
   const user = await requireUser();
   const org = await getActiveOrg();
-  if (!org) return <div className="emptybox">No cycle.</div>;
+  const t = await getT();
+  if (!org) return <div className="emptybox">{t("No cycle.")}</div>;
 
   const scope = await employeeScopeWhere(user);
-  const team = await prisma.employee.findMany({ where: { AND: [{ organisationId: org.id, active: true }, scope] }, orderBy: { fullName: "asc" } });
+  const team = await prisma.employee.findMany({ where: { AND: [{ organisationId: org.id, active: true }, scope, ...(user.employeeId ? [{ id: { not: user.employeeId } }] : [])] }, orderBy: { fullName: "asc" } });
   const latest = await currentSurvey(org.id);
   const survey = latest && latest.status !== "draft" ? latest : null;
   const ids = team.map((e) => e.id);
@@ -47,24 +50,26 @@ export async function ManagerAssessView() {
 
   return (
     <>
-      <PageHeader title="Team assessments" subtitle="Rate each of your reports on the skills and competencies their role requires. Your ratings anchor their gap analysis; the self-vs-manager difference is the perception gap." />
+      {isFullAccess(user.role)
+        ? <PageHeader title={t("Manager ratings")} subtitle={t("Rate any employee on their manager's behalf — for people without a manager, or whose manager hasn't rated them. These count as the manager rating, anchor the gap analysis and are logged under your name.")} />
+        : <PageHeader title={t("Team assessments")} subtitle={t("Rate each of your reports on the skills and competencies their role requires. Your ratings anchor their gap analysis; the self-vs-manager difference is the perception gap.")} />}
       {cals.length > 0 && (
         <div className="card pad0" style={{ marginBottom: 16, borderLeft: "3px solid var(--brass)" }}>
           <div style={{ padding: "14px 20px 4px" }}>
-            <h3>Calibration from your department head</h3>
-            <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 10px" }}>Your original ratings are preserved. A send-back stays open until you update that rating; speak with {cals[0].byName} to discuss.</p>
+            <h3>{t("Calibration from your department head")}</h3>
+            <p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 10px" }}>{t("Your original ratings are preserved. A send-back stays open until you update that rating; speak with {name} to discuss.", { name: cals[0].byName })}</p>
           </div>
           <table>
-            <thead><tr><th>Employee</th><th>Item</th><th>Action</th><th>Original → calibrated</th><th>Reason / comment</th><th>By</th></tr></thead>
+            <thead><tr><th>{t("Employee")}</th><th>{t("Item")}</th><th>{t("Action")}</th><th>{t("Original → calibrated")}</th><th>{t("Reason / comment")}</th><th>{t("By")}</th></tr></thead>
             <tbody>
               {cals.map((c) => (
                 <tr key={c.id}>
                   <td style={{ fontWeight: 600 }}>{c.employeeName}</td>
-                  <td>{c.itemName} <span className={`kindtag ${c.itemType}`}>{c.itemType}</span></td>
+                  <td>{c.itemName} <span className={`kindtag ${c.itemType}`}>{t(c.itemType)}</span></td>
                   <td>{c.action === "calibrate"
-                    ? <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)" }}>Calibrated</span>
-                    : <span className="crit" style={{ background: "#eef1ee", color: "var(--muted)", borderColor: "#dde3de" }}>Sent back — revise</span>}</td>
-                  <td>{c.action === "calibrate" ? `${c.originalLevel} → ${c.calibratedLevel}` : `${c.originalLevel} (yours, unchanged)`}</td>
+                    ? <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)" }}>{t("Calibrated")}</span>
+                    : <span className="crit" style={{ background: "#eef1ee", color: "var(--muted)", borderColor: "#dde3de" }}>{t("Sent back — revise")}</span>}</td>
+                  <td>{c.action === "calibrate" ? `${c.originalLevel} → ${c.calibratedLevel}` : t("{level} (yours, unchanged)", { level: c.originalLevel })}</td>
                   <td style={{ color: "var(--muted)", fontSize: 12 }}>&ldquo;{c.reason}&rdquo;</td>
                   <td style={{ color: "var(--muted)", whiteSpace: "nowrap" }}>{c.byName}</td>
                 </tr>
@@ -74,13 +79,13 @@ export async function ManagerAssessView() {
         </div>
       )}
       {!survey ? (
-        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>The survey isn&apos;t open yet</div></div>
+        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("The survey isn't open yet")}</div></div>
       ) : !survey.managerEnabled ? (
-        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No manager ratings this cycle</div><div>This cycle&apos;s survey collects self-assessments only.</div></div>
+        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No manager ratings this cycle")}</div><div>{t("This cycle's survey collects self-assessments only.")}</div></div>
       ) : rows.length === 0 ? (
-        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No direct reports</div><div>No employees report to you in this cycle&apos;s data.</div></div>
+        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No direct reports")}</div><div>{t("No employees report to you in this cycle's data.")}</div></div>
       ) : (
-        <ManagerAssessClient rows={rows} window={{ open: w.open, reason: w.reason }} />
+        <ManagerAssessClient rows={rows} window={{ open: w.open, reason: w.reason ? t(w.reason) : w.reason }} />
       )}
     </>
   );

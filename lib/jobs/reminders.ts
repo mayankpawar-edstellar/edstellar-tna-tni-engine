@@ -9,6 +9,7 @@ import { notify } from "@/lib/notify";
 import { logActivity } from "@/lib/activity";
 import type { SessionUser } from "@/lib/auth/session";
 import { DAY_MS, inScopeEmployees, userIdsForEmployees, windowState } from "@/lib/survey/cycle";
+import { tx } from "@/lib/i18n/config";
 
 export interface ReminderResult { sent: boolean; employees: number; managers: number; reason?: string }
 
@@ -27,7 +28,7 @@ export async function maybeRunScheduledReminders(s: Survey): Promise<ReminderRes
 /** On-demand reminder (Programme Admin). */
 export async function sendReminderNow(s: Survey, actor: SessionUser): Promise<ReminderResult> {
   const w = windowState(s);
-  if (!w.open) return { sent: false, employees: 0, managers: 0, reason: w.reason ?? "The survey is not open." };
+  if (!w.open) return { sent: false, employees: 0, managers: 0, reason: w.reason ?? tx("The survey is not open.") };
   await prisma.survey.update({ where: { id: s.id }, data: { lastReminderAt: new Date() } });
   return sendReminders(s, actor, "on-demand");
 }
@@ -55,14 +56,14 @@ async function sendReminders(s: Survey, actor: SessionUser | null, kind: "schedu
   const closes = s.closesAt ? ` The window closes on ${s.closesAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}.` : "";
   const empIds = selfPending.map((e) => users.get(e.id)).filter((x): x is string => !!x);
   if (empIds.length) {
-    await notify({ event: "survey.reminder.self", title: "Reminder: your self-assessment is waiting", body: `Please complete your self-assessment.${closes}`, recipientIds: empIds, link: "me_survey" });
+    await notify({ event: "survey.reminder.self", title: tx("Reminder: your self-assessment is waiting"), body: `Please complete your self-assessment.${closes}`, recipientIds: empIds, link: "me_survey" });
   }
   let mgrCount = 0;
   for (const [managerId, c] of mgrPendingFor) {
     const uid = users.get(managerId);
     if (!uid) continue;
     const parts = [c.own ? `${c.own} rating${c.own === 1 ? "" : "s"} still to submit` : "", c.team ? `${c.team} report${c.team === 1 ? "" : "s"} yet to self-assess` : ""].filter(Boolean);
-    await notify({ event: "survey.reminder.manager", title: "Reminder: team assessments outstanding", body: `You have ${parts.join(" and ")}.${closes}`, recipientIds: [uid], link: "mgr_assess" });
+    await notify({ event: "survey.reminder.manager", title: tx("Reminder: team assessments outstanding"), body: `You have ${parts.join(" and ")}.${closes}`, recipientIds: [uid], link: "mgr_assess" });
     mgrCount++;
   }
   await logActivity({

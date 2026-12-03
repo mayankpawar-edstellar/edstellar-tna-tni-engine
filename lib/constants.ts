@@ -2,6 +2,7 @@
 // SQLite has no enums, so these string unions are the single source of truth, validated
 // with zod at API boundaries.
 import { can, isFullAccess, type Action } from "@/lib/auth/rbac";
+import { tx } from "@/lib/i18n/config";
 
 // --- Roles (BRD §3 / §11.1) ---
 export const ROLE_LIST = [
@@ -21,16 +22,16 @@ export type ScopeKind = "org" | "department" | "team" | "own" | "sessions";
 
 export const ROLE_META: Record<Role, { label: string; portal: Portal; scope: ScopeKind; short: string }> = {
   // Organisation owners (onboarding): full access to every module, no HR-only approval gates.
-  SUPER_ADMIN: { label: "Super Admin", portal: "admin", scope: "org", short: "Super Admin" },
-  ADMIN: { label: "Admin", portal: "admin", scope: "org", short: "Admin" },
-  PROGRAM_ADMIN: { label: "Programme Admin", portal: "admin", scope: "org", short: "Admin" },
-  HR_HEAD: { label: "HR Head", portal: "admin", scope: "org", short: "HR Head" },
+  SUPER_ADMIN: { label: tx("Super Admin"), portal: "admin", scope: "org", short: tx("Super Admin") },
+  ADMIN: { label: tx("Admin"), portal: "admin", scope: "org", short: tx("Admin") },
+  PROGRAM_ADMIN: { label: tx("Programme Admin"), portal: "admin", scope: "org", short: tx("Admin") },
+  HR_HEAD: { label: tx("HR Head"), portal: "admin", scope: "org", short: tx("HR Head") },
   // Department Head is a first-class login (BRD §3, v1.9): department-wide, manager-style
   // access plus calibration authority over the managers' ratings.
-  DEPT_HEAD: { label: "Department Head", portal: "department", scope: "department", short: "Dept Head" },
-  MANAGER: { label: "Manager", portal: "manager", scope: "team", short: "Manager" },
-  EMPLOYEE: { label: "Employee", portal: "employee", scope: "own", short: "Employee" },
-  FACILITATOR: { label: "Focus Group Facilitator", portal: "admin", scope: "sessions", short: "Facilitator" },
+  DEPT_HEAD: { label: tx("Department Head"), portal: "department", scope: "department", short: tx("Dept Head") },
+  MANAGER: { label: tx("Manager"), portal: "manager", scope: "team", short: tx("Manager") },
+  EMPLOYEE: { label: tx("Employee"), portal: "employee", scope: "own", short: tx("Employee") },
+  FACILITATOR: { label: tx("Focus Group Facilitator"), portal: "admin", scope: "sessions", short: tx("Facilitator") },
 };
 
 export function isRole(v: unknown): v is Role {
@@ -57,23 +58,23 @@ export const CRIT_WEIGHT: Record<Criticality, number> = { C1: 4, C2: 3, C3: 2, C
 // proficiency level; competency behavioural statements and required levels stay whole numbers.
 // A single rating is always whole or half; any other fraction is the result of averaging.
 export const PROFICIENCY_SCALE: { level: number; name: string; descriptor: string }[] = [
-  { level: 1, name: "Awareness", descriptor: "Aware of the concept; needs guidance" },
-  { level: 2, name: "Working", descriptor: "Applies with support in routine cases" },
-  { level: 3, name: "Practitioner", descriptor: "Works independently across most cases" },
-  { level: 4, name: "Expert", descriptor: "Leads and coaches others; handles novel cases" },
+  { level: 1, name: tx("Awareness"), descriptor: tx("Aware of the concept; needs guidance") },
+  { level: 2, name: tx("Working"), descriptor: tx("Applies with support in routine cases") },
+  { level: 3, name: tx("Practitioner"), descriptor: tx("Works independently across most cases") },
+  { level: 4, name: tx("Expert"), descriptor: tx("Leads and coaches others; handles novel cases") },
 ];
-export const LEVEL_NAME = ["", "Awareness", "Working", "Practitioner", "Expert"];
+export const LEVEL_NAME = ["", tx("Awareness"), tx("Working"), tx("Practitioner"), tx("Expert")];
 export const MAX_LEVEL = 4;
 
 // The seven-point half-step scale for the rating controls. [value, label, hint].
 export const PROF7: { value: number; name: string; hint: string }[] = [
-  { value: 1, name: "Awareness", hint: "" },
-  { value: 1.5, name: "1.5", hint: "Between Awareness and Working" },
-  { value: 2, name: "Working", hint: "" },
-  { value: 2.5, name: "2.5", hint: "Between Working and Practitioner" },
-  { value: 3, name: "Practitioner", hint: "" },
-  { value: 3.5, name: "3.5", hint: "Between Practitioner and Expert" },
-  { value: 4, name: "Expert", hint: "" },
+  { value: 1, name: tx("Awareness"), hint: "" },
+  { value: 1.5, name: "1.5", hint: tx("Between Awareness and Working") },
+  { value: 2, name: tx("Working"), hint: "" },
+  { value: 2.5, name: "2.5", hint: tx("Between Working and Practitioner") },
+  { value: 3, name: tx("Practitioner"), hint: "" },
+  { value: 3.5, name: "3.5", hint: tx("Between Practitioner and Expert") },
+  { value: 4, name: tx("Expert"), hint: "" },
 ];
 
 /** Snap a value to the nearest half-step (a legitimate individual rating). */
@@ -93,50 +94,59 @@ export { ACTIVITY_AREAS as ACTIVITY_CATEGORIES } from "@/lib/rules";
 
 // --- Navigation (ported from prototype NAV / MGR_NAV / EMP_NAV; BRD v2.1 §11 portals & menus) ---
 export type StageState = "done" | "now" | "todo";
-export const STAGE_TEXT: Record<StageState, string> = { done: "Done", now: "In progress", todo: "To do" };
-export type NavItem = { id: string; label: string; icon: string; stage?: StageState; stageNote?: string };
+export const STAGE_TEXT: Record<StageState, string> = { done: tx("Done"), now: tx("In progress"), todo: tx("To do") };
+export type NavItem = { id: string; label: string; icon: string; stage?: StageState; stageNote?: string; /** Free trial: part of the Enterprise full report */ locked?: boolean };
 export type NavGroup = { grp: string; items: NavItem[] };
 
 // Admin portal (Programme Admin, HR Head, Facilitator) — grouped Overview, Setup, Assessment,
 // Analysis, Planning, Edstellar, Settings. Each role sees only the items its RBAC row allows
 // (navForRole); the Facilitator effectively sees Focus Groups only.
 export const ADMIN_NAV: NavGroup[] = [
-  { grp: "Overview", items: [
-    { id: "getting_started", label: "Getting started", icon: "check" },
-    { id: "dashboard", label: "Dashboard", icon: "dashboard" },
-    { id: "analytics", label: "Analytics", icon: "target" },
+  { grp: tx("Overview"), items: [
+    { id: "getting_started", label: tx("Getting started"), icon: "check" },
+    { id: "dashboard", label: tx("Dashboard"), icon: "dashboard" },
+    { id: "analytics", label: tx("Analytics"), icon: "target" },
   ]},
-  { grp: "Setup", items: [
-    { id: "setup", label: "Organisation Setup", icon: "building" },
-    { id: "import", label: "Data Import", icon: "upload" },
-    { id: "framework", label: "Framework", icon: "layers" },
+  { grp: tx("Setup"), items: [
+    { id: "setup", label: tx("Organisation Setup"), icon: "building" },
+    { id: "import", label: tx("Data Import"), icon: "upload" },
+    { id: "framework", label: tx("Framework"), icon: "layers" },
   ]},
-  { grp: "Assessment", items: [
-    { id: "survey", label: "Survey", icon: "clipboard" },
-    { id: "fgd", label: "Focus Groups", icon: "messages" },
+  { grp: tx("Assessment"), items: [
+    { id: "survey", label: tx("Survey"), icon: "clipboard" },
+    // Super Admin / Admin only: rate any employee on the manager's behalf (no manager dependency).
+    { id: "mgr_assess", label: tx("Manager ratings"), icon: "clipboard" },
+    // Optional stages: shown only when an owner switched them on in Organisation Setup (hiddenViews).
+    { id: "other_assessments", label: tx("Other Assessments"), icon: "clipboard" },
+    { id: "fgd", label: tx("Focus Groups"), icon: "messages" },
   ]},
-  { grp: "Analysis", items: [
-    { id: "consolidation", label: "Consolidation", icon: "list" },
-    { id: "gaps", label: "Gap Analysis", icon: "target" },
-    { id: "tna", label: "TNA Report", icon: "file" },
-    { id: "tni", label: "TNI & Programmes", icon: "list" },
+  { grp: tx("Analysis"), items: [
+    { id: "consolidation", label: tx("Consolidation"), icon: "list" },
+    { id: "gaps", label: tx("Gap Analysis"), icon: "target" },
+    { id: "tna", label: tx("TNA Report"), icon: "file" },
+    { id: "tni", label: tx("TNI & Programmes"), icon: "list" },
   ]},
-  { grp: "Planning", items: [
-    { id: "idp", label: "Development Plans", icon: "users" },
-    { id: "paths", label: "Learning Paths", icon: "grad" },
-    { id: "roadmap", label: "Roadmap", icon: "route" },
-    { id: "calendar", label: "Training Calendar", icon: "calendar" },
+  { grp: tx("Planning"), items: [
+    { id: "idp", label: tx("Development Plans"), icon: "users" },
+    { id: "paths", label: tx("Learning Paths"), icon: "grad" },
+    { id: "roadmap", label: tx("Roadmap"), icon: "route" },
+    { id: "calendar", label: tx("Training Calendar"), icon: "calendar" },
   ]},
-  { grp: "Edstellar", items: [
-    { id: "services", label: "Edstellar Services", icon: "layers" },
+  { grp: tx("Edstellar"), items: [
+    { id: "services", label: tx("Edstellar Services"), icon: "layers" },
   ]},
-  { grp: "Settings", items: [
-    { id: "calibration", label: "Rating Calibration", icon: "target" },
-    { id: "ai", label: "AI & Deployment", icon: "cpu" },
-    { id: "access", label: "Users & Access", icon: "users" },
-    { id: "activity", label: "Activity Log", icon: "list" },
+  { grp: tx("Settings"), items: [
+    { id: "calibration", label: tx("Rating Calibration"), icon: "target" },
+    // Super Admin / Admin only: calibrate / send back ratings (no Department Head dependency).
+    { id: "dh_calibration", label: tx("Calibrate ratings"), icon: "target" },
+    { id: "ai", label: tx("AI & Deployment"), icon: "cpu" },
+    { id: "access", label: tx("Users & Access"), icon: "users" },
+    { id: "activity", label: tx("Activity Log"), icon: "list" },
   ]},
 ];
+
+/** Admin-menu items only the organisation owners (Super Admin / Admin) see. */
+const OWNER_ONLY_VIEWS = new Set(["getting_started", "mgr_assess", "dh_calibration"]);
 
 /** RBAC row (minimum view) that gates each admin menu item (BRD §11.3). */
 export const ADMIN_NAV_PERM: Record<string, Action> = {
@@ -146,6 +156,7 @@ export const ADMIN_NAV_PERM: Record<string, Action> = {
   import: "data.import",
   framework: "framework.lock",
   survey: "survey.configure",
+  other_assessments: "survey.configure",
   fgd: "fgd.manage",
   consolidation: "gaps.view",
   gaps: "gaps.view",
@@ -164,12 +175,12 @@ export const ADMIN_NAV_PERM: Record<string, Action> = {
 
 // Manager portal — opens on Team overview.
 export const MANAGER_NAV: NavGroup[] = [
-  { grp: "My team", items: [
-    { id: "mgr_home", label: "Team overview", icon: "dashboard" },
-    { id: "mgr_assess", label: "Team assessments", icon: "clipboard" },
-    { id: "mgr_gaps", label: "Team gaps", icon: "target" },
-    { id: "mgr_plans", label: "Team plans", icon: "users" },
-    { id: "mgr_paths", label: "Team learning paths", icon: "grad" },
+  { grp: tx("My team"), items: [
+    { id: "mgr_home", label: tx("Team overview"), icon: "dashboard" },
+    { id: "mgr_assess", label: tx("Team assessments"), icon: "clipboard" },
+    { id: "mgr_gaps", label: tx("Team gaps"), icon: "target" },
+    { id: "mgr_plans", label: tx("Team plans"), icon: "users" },
+    { id: "mgr_paths", label: tx("Team learning paths"), icon: "grad" },
   ]},
 ];
 
@@ -177,22 +188,22 @@ export const MANAGER_NAV: NavGroup[] = [
 // with Department gaps, plans and learning paths. "dh_assess" is no longer a menu item but its
 // route stays reachable (PORTAL_EXTRA_VIEWS) for in-screen links.
 export const DEPARTMENT_NAV: NavGroup[] = [
-  { grp: "My department", items: [
-    { id: "dh_home", label: "Department overview", icon: "dashboard" },
-    { id: "dh_calibration", label: "Rating calibration", icon: "target" },
-    { id: "dh_gaps", label: "Department gaps", icon: "target" },
-    { id: "dh_plans", label: "Department plans", icon: "users" },
-    { id: "dh_paths", label: "Department learning paths", icon: "grad" },
+  { grp: tx("My department"), items: [
+    { id: "dh_home", label: tx("Department overview"), icon: "dashboard" },
+    { id: "dh_calibration", label: tx("Rating calibration"), icon: "target" },
+    { id: "dh_gaps", label: tx("Department gaps"), icon: "target" },
+    { id: "dh_plans", label: tx("Department plans"), icon: "users" },
+    { id: "dh_paths", label: tx("Department learning paths"), icon: "grad" },
   ]},
 ];
 
 // Employee portal — opens on My assessment.
 export const EMPLOYEE_NAV: NavGroup[] = [
-  { grp: "My development", items: [
-    { id: "me_survey", label: "My assessment", icon: "clipboard" },
-    { id: "me_gaps", label: "My skills & gaps", icon: "target" },
-    { id: "me_plan", label: "My development plan", icon: "users" },
-    { id: "me_path", label: "My learning path", icon: "grad" },
+  { grp: tx("My development"), items: [
+    { id: "me_survey", label: tx("My assessment"), icon: "clipboard" },
+    { id: "me_gaps", label: tx("My skills & gaps"), icon: "target" },
+    { id: "me_plan", label: tx("My development plan"), icon: "users" },
+    { id: "me_path", label: tx("My learning path"), icon: "grad" },
   ]},
 ];
 
@@ -215,9 +226,25 @@ export function navForRole(role: Role): NavGroup[] {
   if (portal !== "admin") return nav;
   return nav
     .map((g) => ({ ...g, items: g.items.filter((i) => {
-      if (i.id === "getting_started") return isFullAccess(role); // organisation owners only
+      if (OWNER_ONLY_VIEWS.has(i.id)) return isFullAccess(role); // organisation owners only
       const a = ADMIN_NAV_PERM[i.id]; return !a || can(role, a, "V");
     }) }))
+    .filter((g) => g.items.length > 0);
+}
+
+/** Views left out of this cycle's flow by the Organisation Setup cycle-design answers. */
+export function hiddenViews(flow: { focusGroups: boolean; otherAssessments: boolean }): Set<string> {
+  const h = new Set<string>();
+  if (!flow.focusGroups) h.add("fgd");
+  if (!flow.otherAssessments) h.add("other_assessments");
+  return h;
+}
+
+/** A role's menu with the stages this cycle doesn't run removed. */
+export function navForCycle(role: Role, flow: { focusGroups: boolean; otherAssessments: boolean }): NavGroup[] {
+  const hidden = hiddenViews(flow);
+  return navForRole(role)
+    .map((g) => ({ ...g, items: g.items.filter((i) => !hidden.has(i.id)) }))
     .filter((g) => g.items.length > 0);
 }
 
@@ -249,5 +276,5 @@ export const NAV_LABELS: Record<string, string> = {
   ...Object.fromEntries(
     [...ADMIN_NAV, ...MANAGER_NAV, ...DEPARTMENT_NAV, ...EMPLOYEE_NAV].flatMap((g) => g.items.map((i) => [i.id, i.label]))
   ),
-  dh_assess: "Team assessments",
+  dh_assess: tx("Team assessments"),
 };

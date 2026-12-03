@@ -16,12 +16,13 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { getIronSession } from "iron-session";
 import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external";
 import { sessionOptions, type AppSession } from "@/lib/auth/session-config";
+import { tx } from "@/lib/i18n/config";
 
 export const PLATFORM_SCHEMA = "platform";
 
 export class NoTenantError extends Error {
   status = 401;
-  constructor(message = "No organisation is selected for this request.") {
+  constructor(message: string = tx("No organisation is selected for this request.")) {
     super(message);
     this.name = "NoTenantError";
   }
@@ -32,7 +33,7 @@ export interface TenantCtx {
   schema: string;
 }
 
-interface TenantRow { schema: string; status: string; name: string; at: number }
+interface TenantRow { schema: string; status: string; name: string; plan: string; at: number }
 
 const g = globalThis as unknown as {
   __tnaClients?: Map<string, PrismaClient>;
@@ -81,9 +82,9 @@ export function platformDb(): PrismaClient {
 export async function tenantInfo(tenantId: string): Promise<TenantRow | null> {
   const hit = tenantCache.get(tenantId);
   if (hit && Date.now() - hit.at < TENANT_TTL_MS) return hit;
-  const t = await platformDb().tenant.findUnique({ where: { id: tenantId }, select: { schemaName: true, status: true, name: true } });
+  const t = await platformDb().tenant.findUnique({ where: { id: tenantId }, select: { schemaName: true, status: true, name: true, plan: true } });
   if (!t) { tenantCache.delete(tenantId); return null; }
-  const row = { schema: t.schemaName, status: t.status, name: t.name, at: Date.now() };
+  const row = { schema: t.schemaName, status: t.status, name: t.name, plan: t.plan, at: Date.now() };
   tenantCache.set(tenantId, row);
   return row;
 }
@@ -96,7 +97,7 @@ export function invalidateTenant(tenantId: string) {
 /** Run `fn` against one organisation's schema (any status — callers decide what is allowed). */
 export async function withTenant<T>(tenantId: string, fn: () => Promise<T>): Promise<T> {
   const t = await tenantInfo(tenantId);
-  if (!t) throw new NoTenantError("Unknown organisation.");
+  if (!t) throw new NoTenantError(tx("Unknown organisation."));
   return tenantStore.run({ tenantId, schema: t.schema }, fn);
 }
 
@@ -134,7 +135,7 @@ export async function currentTenant(): Promise<TenantCtx> {
     throw new NoTenantError();
   }
   const t = await tenantInfo(tenantId);
-  if (!t || t.status !== "active") throw new NoTenantError("This organisation is not active.");
+  if (!t || t.status !== "active") throw new NoTenantError(tx("This organisation is not active."));
   const ctx = { tenantId, schema: t.schema };
   const k = requestKey();
   if (k) reqTenant.set(k, ctx);
@@ -153,7 +154,36 @@ g.__tenantKeySync = () => currentTenantSync()?.tenantId;
 
 // ---------------------------------------------------------------------------- the proxy
 type AnyFn = (...args: unknown[]) => unknown;
+type Delegates = Record<string, Record<string, AnyFn>>;
 const modelProxies = new Map<string, unknown>();
+
+/**
+ * A model call routed to the current tenant. Like Prisma's own PrismaPromise it is LAZY: the query
+ * runs when awaited / then'd. `$transaction([...])` reads `model / op / args` back and rebuilds each
+ * call on the tenant's real client so the whole batch runs in one database transaction.
+ */
+class TenantCall<T = unknown> implements PromiseLike<T> {
+  private p?: Promise<T>;
+  constructor(readonly model: string, readonly op: string, readonly args: unknown[]) {}
+  bind(client: PrismaClient): unknown {
+    return (client as unknown as Delegates)[this.model][this.op](...this.args);
+  }
+  private run(): Promise<T> {
+    return (this.p ??= currentTenant().then((t) => this.bind(clientForSchema(t.schema)) as Promise<T>));
+  }
+  then<A = T, B = never>(ok?: ((v: T) => A | PromiseLike<A>) | null, err?: ((e: unknown) => B | PromiseLike<B>) | null): Promise<A | B> {
+    return this.run().then(ok, err);
+  }
+  catch<B = never>(err?: ((e: unknown) => B | PromiseLike<B>) | null): Promise<T | B> {
+    return this.run().catch(err);
+  }
+  finally(f?: (() => void) | null): Promise<T> {
+    return this.run().finally(f);
+  }
+  get [Symbol.toStringTag]() {
+    return "PrismaPromise";
+  }
+}
 
 function modelDelegate(model: string) {
   return new Proxy(
@@ -161,20 +191,30 @@ function modelDelegate(model: string) {
     {
       get(_t, op) {
         if (typeof op !== "string" || op === "then") return undefined;
-        return (...args: unknown[]) =>
-          currentTenant().then((t) => {
-            const delegate = (clientForSchema(t.schema) as unknown as Record<string, Record<string, AnyFn>>)[model];
-            return delegate[op](...args);
-          });
+        return (...args: unknown[]) => new TenantCall(model, op, args);
       },
     }
   );
+}
+
+/** `$transaction` on the tenant client: batch form rebuilds each TenantCall; callback form passes through. */
+async function tenantTransaction(arg: unknown, opts?: unknown): Promise<unknown> {
+  const client = clientForSchema((await currentTenant()).schema);
+  if (Array.isArray(arg)) {
+    const calls = arg.map((c) => {
+      if (c instanceof TenantCall) return c.bind(client);
+      throw new Error("prisma.$transaction([...]) only accepts un-awaited prisma calls.");
+    });
+    return (client.$transaction as unknown as (a: unknown[], o?: unknown) => Promise<unknown>)(calls, opts);
+  }
+  return (client.$transaction as unknown as (f: unknown, o?: unknown) => Promise<unknown>)(arg, opts);
 }
 
 /** Tenant-routed client — use exactly like a PrismaClient. */
 export const prisma: PrismaClient = new Proxy({} as PrismaClient, {
   get(_t, prop) {
     if (typeof prop !== "string" || prop === "then") return undefined;
+    if (prop === "$transaction") return tenantTransaction;
     if (prop.startsWith("$")) {
       return (...args: unknown[]) =>
         currentTenant().then((t) => (clientForSchema(t.schema) as unknown as Record<string, AnyFn>)[prop](...args));

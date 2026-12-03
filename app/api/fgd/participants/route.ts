@@ -1,3 +1,4 @@
+import { focusGroupsOff, FOCUS_GROUPS_OFF_MSG } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
@@ -6,6 +7,7 @@ import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { readSheet, pick } from "@/lib/fgd/sheet";
 import { DEFAULT_PARTICIPANT_ROLE, isEmail } from "@/lib/fgd/rules";
+import { getT } from "@/lib/i18n/server";
 
 // Focus-group participant Bulk upload (BRD v2.1 §6.6). The client uploads ONLY the employees selected
 // for the focus groups — a selective sample, not the workforce. Columns: name, department, role,
@@ -13,22 +15,24 @@ import { DEFAULT_PARTICIPANT_ROLE, isEmail } from "@/lib/fgd/rules";
 // file and returns "N rows detected"; the second (confirm=true) loads them. Loading APPENDS to the
 // roster — existing participants, groups and assignments are never removed. New people start unassigned.
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "fgd.manage", "E");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
+    if (await focusGroupsOff(org.id)) return NextResponse.json({ error: t(FOCUS_GROUPS_OFF_MSG) }, { status: 409 });
 
     const form = await req.formData().catch(() => null);
     const file = form?.get("file");
-    if (!file || typeof file === "string") return NextResponse.json({ error: "Choose a .xlsx or .csv file." }, { status: 400 });
+    if (!file || typeof file === "string") return NextResponse.json({ error: t("Choose a .xlsx or .csv file.") }, { status: 400 });
     const confirm = form?.get("confirm") === "true";
 
     let rows: Record<string, string>[];
     try {
       rows = readSheet(file.name, Buffer.from(await file.arrayBuffer()));
     } catch (e) {
-      return NextResponse.json({ error: e instanceof Error ? e.message : "Could not read that file." }, { status: 400 });
+      return NextResponse.json({ error: e instanceof Error ? t(e.message) : t("Could not read that file.") }, { status: 400 });
     }
     const parsed = rows.map((r) => ({
       name: pick(r, ["fullname", "employeename", "name", "employee"]),
@@ -38,7 +42,7 @@ export async function POST(req: Request) {
       jobLevel: pick(r, ["joblevel", "level", "band", "grade"]),
     }));
     const people = parsed.filter((p) => p.name);
-    if (!people.length) return NextResponse.json({ error: "No participant names found in that file. Expected columns: name, department, role, email." }, { status: 400 });
+    if (!people.length) return NextResponse.json({ error: t("No participant names found in that file. Expected columns: name, department, role, email.") }, { status: 400 });
 
     // Validation summary (step 1): rows without a name are skipped; rows without a valid email load
     // but cannot be invited; rows already on the roster (same email, or same name + department) are skipped.
@@ -59,7 +63,7 @@ export async function POST(req: Request) {
     const summary = { rows: parsed.length, valid: fresh.length, noName, duplicates, noEmail, fileName: file.name };
 
     if (!confirm) return NextResponse.json({ ok: true, preview: true, ...summary });
-    if (!fresh.length) return NextResponse.json({ error: "Every row in that file is already on the roster.", ...summary }, { status: 400 });
+    if (!fresh.length) return NextResponse.json({ error: t("Every row in that file is already on the roster."), ...summary }, { status: 400 });
 
     // Link to employee records by email, then by name (roster convenience only, BRD §6.6).
     const emps = await prisma.employee.findMany({ where: { organisationId: org.id }, select: { id: true, fullName: true, workEmail: true, department: true, jobLevel: true, jobRole: true } });

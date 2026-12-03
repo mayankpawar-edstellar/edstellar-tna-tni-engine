@@ -5,9 +5,15 @@ import { assertCan, ForbiddenError } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
-import { getAiGovernance, saveAiGovernance, setPendingMode, surveyDeployed } from "@/lib/ai/governance";
+import { getAiGovernance, saveAiGovernance, setPendingMode, surveyDeployed, INCIDENT_SEVERITIES, INCIDENT_TYPES } from "@/lib/ai/governance";
+import { prisma } from "@/lib/db/prisma";
 import { AI_CONTROLS, AI_MODES, AI_STEPS, AI_STEP_META, CONTROL_LABEL } from "@/lib/ai/steps";
 import { isHrAuthority } from "@/lib/auth/rbac";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // AI governance (BRD §10.4, v2.1).
 //  • Programme Admin (ai.configure F): set the deployment mode, or one step's default action / AI off.
@@ -22,20 +28,57 @@ const schema = z.object({
   cancelPending: z.boolean().optional(),
   decision: z.enum(["approve", "reject"]).optional(),
   reason: z.string().max(500).optional(),
+  // AI incident log (governance doc 07): any signed-in user may report; the AI owner resolves.
+  incident: z.object({
+    title: z.string().trim().min(3).max(160),
+    type: z.enum(INCIDENT_TYPES),
+    severity: z.enum(INCIDENT_SEVERITIES),
+    step: z.enum(AI_STEPS).nullable().optional(),
+    description: z.string().trim().min(10).max(4000),
+  }).optional(),
+  resolveIncident: z.object({ id: z.string().min(1), resolution: z.string().trim().min(5).max(2000) }).optional(),
 });
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
     const d = schema.parse(await req.json());
     const gov = await getAiGovernance();
 
+    // --- AI incident: report (anyone signed in) ---
+    if (d.incident) {
+      const i = d.incident;
+      const row = await prisma.activityLog.create({
+        data: {
+          actorId: user.id, actorName: user.name, actorRole: user.role, category: "AI",
+          action: `AI incident reported (${i.severity}): ${i.title}`, entityType: "AiIncident", entityId: org.id,
+          afterJson: JSON.stringify({ title: i.title, type: i.type, severity: i.severity, step: i.step ?? null, description: i.description, status: "Open" }),
+        },
+      });
+      if (i.severity === "High" || i.severity === "Critical") {
+        await notify({ event: "ai.incident", title: `AI incident (${i.severity}): ${i.title}`, body: i.description.slice(0, 300), recipientRoles: ["SUPER_ADMIN", "ADMIN", "PROGRAM_ADMIN", "HR_HEAD"], link: "ai" });
+      }
+      return NextResponse.json({ ok: true, id: row.id });
+    }
+
+    // --- AI incident: resolve (AI owner — Programme Admin / org owners / HR Head) ---
+    if (d.resolveIncident) {
+      if (!isHrAuthority(user.role)) assertCan(user, "ai.configure", "F");
+      const inc = await prisma.activityLog.findFirst({ where: { id: d.resolveIncident.id, category: "AI", entityType: "AiIncident" } });
+      if (!inc) return NextResponse.json({ error: t("Unknown incident.") }, { status: 404 });
+      const done = await prisma.activityLog.findFirst({ where: { entityType: "AiIncidentResolution", entityId: inc.id } });
+      if (done) return NextResponse.json({ error: t("This incident is already resolved.") }, { status: 409 });
+      await logActivity({ actor: user, category: "AI", action: `AI incident resolved: ${inc.action.replace(/^AI incident reported \([^)]*\): /, "")}`, entityType: "AiIncidentResolution", entityId: inc.id, after: { resolution: d.resolveIncident.resolution, status: "Resolved" } });
+      return NextResponse.json({ ok: true });
+    }
+
     // --- HR Head decision on a pending mode change ---
     if (d.decision) {
-      if (!isHrAuthority(user.role)) throw new ForbiddenError("Only the HR Head approves an AI mode change after the survey is deployed.");
-      if (!gov.pending) return NextResponse.json({ error: "There is no pending AI mode change." }, { status: 409 });
+      if (!isHrAuthority(user.role)) throw new ForbiddenError(tx("Only the HR Head approves an AI mode change after the survey is deployed."));
+      if (!gov.pending) return NextResponse.json({ error: t("There is no pending AI mode change.") }, { status: 409 });
       const { mode: requested, by } = gov.pending;
       if (d.decision === "approve") {
         await saveAiGovernance(org.id, requested, gov.steps, true);
@@ -46,7 +89,7 @@ export async function POST(req: Request) {
       }
       await notify({
         event: "ai.mode.decision",
-        title: `AI mode change ${d.decision === "approve" ? "approved" : "rejected"}`,
+        title: d.decision === "approve" ? tx("AI mode change approved") : tx("AI mode change rejected"),
         body: d.decision === "approve" ? `Deployment mode is now ${requested}.` : `Deployment mode stays ${gov.mode}.${d.reason ? ` Reason: ${d.reason}` : ""}`,
         recipientRoles: ["PROGRAM_ADMIN"],
         link: "ai",
@@ -72,7 +115,7 @@ export async function POST(req: Request) {
         await logActivity({ actor: user, category: "AI", action: `Requested AI deployment mode change: ${gov.mode} → ${d.mode} (awaiting HR Head approval — survey already deployed)`, entityType: "Organisation", entityId: org.id, before: { mode: gov.mode }, after: { mode: gov.mode, pending: d.mode } });
         await notify({
           event: "ai.mode.approval",
-          title: "AI mode change awaiting your approval",
+          title: tx("AI mode change awaiting your approval"),
           body: `${user.name} asked to change the AI deployment mode from ${gov.mode} to ${d.mode}. The survey is already deployed, so the change needs HR Head approval.`,
           recipientRoles: ["HR_HEAD"],
           link: "ai",
@@ -85,7 +128,7 @@ export async function POST(req: Request) {
     }
 
     if (d.step) {
-      if (gov.mode === "No-AI") return NextResponse.json({ error: "No-AI mode — every step is globally off; per-step settings are hidden." }, { status: 409 });
+      if (gov.mode === "No-AI") return NextResponse.json({ error: t("No-AI mode — every step is globally off; per-step settings are hidden.") }, { status: 409 });
       const s = gov.steps[d.step];
       const name = AI_STEP_META[d.step].label;
       const changes: { action: string; before: unknown; after: unknown }[] = [];

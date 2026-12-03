@@ -1,0 +1,2597 @@
+{
+  "competencies": [
+    {
+      "name": "Process Safety Mindset",
+      "definition": "Treats the containment of hazardous materials and energy as a non-negotiable priority, recognising weak signals before they become incidents.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Stops work when operating conditions move outside the safe operating envelope.",
+        "Reports near misses and abnormal readings on the same shift they are observed.",
+        "Challenges requests to bypass interlocks or alarms, asking for formal risk assessment first."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Management of Change Discipline",
+      "definition": "Ensures that changes to plant, process, materials or procedures are formally assessed, approved and communicated before implementation.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Raises a change request before altering equipment, settings or raw materials.",
+        "Checks that hazard reviews are completed before a temporary change goes live.",
+        "Confirms that affected procedures and training are updated before closing a change."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Permit-to-Work Discipline",
+      "definition": "Applies permit, isolation and handover controls rigorously so that non-routine and hazardous work is carried out safely.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Verifies isolations at the job site before signing a work permit.",
+        "Keeps the permit displayed at the worksite for the duration of the task.",
+        "Hands back the permit formally when work is suspended or completed."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Emergency Preparedness",
+      "definition": "Knows and rehearses the emergency response role for fires, releases and medical events so that the response is fast and coordinated.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Participates actively in scheduled emergency drills for the area.",
+        "Locates the nearest muster point, alarm and safety shower before starting work in a new area.",
+        "Reports blocked escape routes or missing emergency equipment immediately."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Environmental Stewardship",
+      "definition": "Minimises emissions, effluent and waste from daily operations and treats environmental permit limits as hard boundaries.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Segregates waste streams according to the site waste classification.",
+        "Reports leaks, spills or unusual emissions as soon as they are noticed.",
+        "Proposes practical ideas to cut energy, water or solvent use in own area."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Shift Handover Discipline",
+      "definition": "Transfers operational status, open risks and pending actions between shifts so that nothing critical is lost at changeover.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Oil, Gas & Energy",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Records equipment status and open work orders in the handover log before leaving.",
+        "Walks the incoming shift through any abnormal conditions face to face.",
+        "Reads the previous shift log before taking control of the unit."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Hazard Recognition",
+      "definition": "Spots physical, chemical, mechanical and human-factor hazards in the work environment and acts to control them.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Manufacturing",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Completes a point-of-work risk assessment before starting a non-routine task.",
+        "Flags unsafe conditions to the area owner without waiting to be asked.",
+        "Uses the correct personal protective equipment for the specific hazard present."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Chemical Hazard Awareness",
+      "definition": "Understands the toxic, flammable, reactive and environmental properties of the chemicals handled and applies the right controls.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Reads the safety data sheet before handling an unfamiliar substance.",
+        "Checks chemical compatibility before mixing, storing or transferring materials.",
+        "Labels secondary containers with the substance name and hazard pictograms."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Product Stewardship",
+      "definition": "Takes responsibility for the safe and compliant life cycle of a product, from raw material sourcing through customer use to disposal.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews regulatory status of new raw materials before they are approved for use.",
+        "Provides customers with current safe-handling guidance for supplied products.",
+        "Tracks substance restrictions that could affect existing product formulations."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Formulation Problem Solving",
+      "definition": "Diagnoses performance issues in chemical formulations and designs experiments to resolve them efficiently.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "statements": [
+        "Designs structured experiments to isolate the variable causing a formulation defect.",
+        "Documents trial results with batch references and test conditions.",
+        "Uses customer application data to set performance targets for reformulation."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Application-Led Customer Partnership",
+      "definition": "Works alongside customers to understand how products perform in their processes and translates this into technical solutions.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Visits customer sites to observe how the product is used in their process.",
+        "Translates customer complaints into clear technical problem statements for R&D.",
+        "Follows up with customers to confirm a recommended solution has worked."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Batch Process Discipline",
+      "definition": "Executes batch instructions exactly as written and records every step accurately to protect quality and safety.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Follows the batch record step by step without working from memory.",
+        "Records weights, temperatures and times at the moment each step is performed.",
+        "Escalates any departure from the batch instruction before continuing."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Chemical Regulatory Compliance",
+      "definition": "Keeps products and operations compliant with chemical control regulations such as REACH, CLP, TSCA and national equivalents.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Checks registration status of substances before quoting to a new market.",
+        "Updates product labels and safety data sheets after classification changes.",
+        "Maintains evidence files that support regulatory declarations to customers."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Patient-Centred Care",
+      "definition": "Places the needs, preferences and dignity of the patient at the centre of every clinical and non-clinical decision.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Asks patients about their preferences before planning their care.",
+        "Explains procedures in plain language and checks the patient has understood.",
+        "Protects patient privacy during examinations and bedside conversations."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Clinical Judgement",
+      "definition": "Interprets clinical information accurately to make timely, safe and evidence-based decisions about patient care.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Escalates a deteriorating patient using the early warning score protocol.",
+        "Reviews investigation results against the clinical picture before acting.",
+        "Refers to current clinical guidelines when deciding on a treatment plan."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Patient Safety Vigilance",
+      "definition": "Remains alert to risks of harm to patients and takes immediate action to prevent errors, falls, infections and adverse events.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Checks patient identity against two identifiers before every procedure.",
+        "Reports clinical incidents and near misses through the incident system.",
+        "Completes the surgical safety checklist with the whole team present."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Compassionate Engagement",
+      "definition": "Responds to patients and families with empathy, patience and respect, especially during distress or difficult news.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Acknowledges patient anxiety before moving on to clinical tasks.",
+        "Gives families regular updates on the patient’s condition.",
+        "Allows time for patients to ask questions before ending a consultation."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Clinical Governance Accountability",
+      "definition": "Takes ownership of clinical quality, audit outcomes and learning from incidents within the unit or service.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews unit incident trends with the team at regular governance meetings.",
+        "Assigns owners and deadlines for actions arising from clinical audits.",
+        "Shares learning from serious incidents with staff across shifts."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Interdisciplinary Care Coordination",
+      "definition": "Coordinates care across doctors, nurses, therapists and support services so that the patient experiences a seamless pathway.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Uses a structured format such as SBAR when handing over a patient.",
+        "Contributes patient updates during multidisciplinary ward rounds.",
+        "Confirms discharge arrangements with allied services before the patient leaves."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Ethical & Confidential Practice",
+      "definition": "Upholds informed consent, confidentiality and professional ethics in every interaction with patients and their information.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Obtains documented informed consent before a procedure begins.",
+        "Accesses patient records only when directly involved in that patient’s care.",
+        "Discusses patient details only in private settings away from public areas."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Clinical Emergency Responsiveness",
+      "definition": "Acts quickly and calmly in medical emergencies, following resuscitation and rapid response protocols.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "statements": [
+        "Activates the rapid response or code team without delay when criteria are met.",
+        "Checks the emergency trolley contents at the start of each shift.",
+        "Takes on an assigned role during resuscitation and follows the team leader."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Regulatory Integrity",
+      "definition": "Acts within the letter and spirit of banking regulation, internal policy and conduct rules, even under commercial pressure.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Declines transactions that fall outside approved policy limits.",
+        "Completes mandatory regulatory training before the due date.",
+        "Escalates suspected policy breaches to compliance through the agreed channel."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Client Risk Awareness",
+      "definition": "Recognises the financial, credit, fraud and reputational risks a client relationship brings to the institution.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Reviews a client’s risk rating before approving a new product or limit.",
+        "Questions transactions that do not match the client’s known business profile.",
+        "Updates client risk information when circumstances materially change."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Fair Customer Treatment",
+      "definition": "Puts customer interests first by recommending suitable products, disclosing costs clearly and handling complaints fairly.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Assesses product suitability against the customer’s needs before recommending it.",
+        "Discloses fees, charges and risks in plain language before the sale.",
+        "Logs customer complaints in the complaints system on the day received."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Financial Crime Vigilance",
+      "definition": "Stays alert to money laundering, fraud, bribery and sanctions risks and reports concerns promptly and confidentially.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Raises an internal suspicious activity report when red flags appear.",
+        "Screens new counterparties against sanctions lists before onboarding.",
+        "Avoids tipping off customers who are under internal investigation."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Credit Judgement",
+      "definition": "Evaluates borrower repayment capacity, security and structure to make balanced lending decisions.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Tests cash-flow projections against downside scenarios before recommending a loan.",
+        "Documents the rationale for credit decisions in the credit file.",
+        "Monitors early-warning indicators on existing exposures each review cycle."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Operational Risk Ownership",
+      "definition": "Owns the identification and control of process, system and people risks within own area of operations.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Performs control self-assessments for own processes on schedule.",
+        "Records operational loss events in the risk register promptly.",
+        "Tracks remediation actions until audit findings are formally closed."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Financial Markets Awareness",
+      "definition": "Understands how interest rates, currency moves and economic events affect clients, products and the institution’s balance sheet.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews market updates before client meetings to anticipate their concerns.",
+        "Explains the impact of rate changes on client products in practical terms.",
+        "Flags market movements that could stress large client exposures."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Client Trust Building",
+      "definition": "Builds long-term, trusted client relationships through reliability, discretion and sound financial guidance.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Follows up on client requests within the committed service time.",
+        "Keeps client financial information strictly within authorised channels.",
+        "Conducts periodic reviews to check that client portfolios still fit their goals."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Safety-First Operations",
+      "definition": "Puts personal and team safety ahead of output targets in every production decision on the shop floor.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Applies lockout-tagout before clearing jams or reaching into machinery.",
+        "Stops the line when a guard or safety device is found defective.",
+        "Leads a short safety briefing at the start of each shift."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Continuous Improvement Mindset",
+      "definition": "Looks for small, frequent improvements to safety, quality, cost and delivery and acts on them with the team.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Submits improvement ideas through the site suggestion scheme.",
+        "Measures the before-and-after impact of a process change.",
+        "Updates standard work documents once an improvement is proven."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Quality at Source",
+      "definition": "Builds quality into each operation so that defects are prevented, detected and contained at the point they occur.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Performs first-piece inspection before releasing a production run.",
+        "Quarantines suspect parts with a clear hold tag.",
+        "Records in-process measurements on the control chart at the defined frequency."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Equipment Ownership",
+      "definition": "Treats production equipment as one’s own, keeping it clean, inspected and in good condition to prevent breakdowns.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Completes daily cleaning, inspection and lubrication checks for assigned machines.",
+        "Tags abnormalities on equipment for maintenance follow-up.",
+        "Reports unusual noise, vibration or heat before it causes a stoppage."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Shop-Floor Problem Solving",
+      "definition": "Resolves production problems quickly and permanently using structured, fact-based methods at the point of work.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Goes to the point of failure to observe the problem first-hand.",
+        "Uses data from the line to confirm the cause before implementing a fix.",
+        "Verifies that a countermeasure has stopped the problem from recurring."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Production Flow Discipline",
+      "definition": "Adheres to standard work, takt and schedule so that material flows smoothly and delivery commitments are met.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Follows the standard work sequence for each operation.",
+        "Updates the hourly production board with actual versus planned output.",
+        "Escalates schedule risks to planning as soon as a delay is known."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Production Team Leadership",
+      "definition": "Leads production teams to deliver safe, high-quality output while developing operator capability on the shop floor.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Runs a daily tier meeting reviewing safety, quality and output.",
+        "Maintains a skills matrix showing which operators are trained on each station.",
+        "Coaches operators on the line when standard work is not followed."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Client Delivery Ownership",
+      "definition": "Takes end-to-end accountability for delivering client commitments on scope, quality and timelines in a services engagement.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Flags delivery risks to the client before deadlines are at risk.",
+        "Tracks agreed service-level metrics for the engagement each reporting period.",
+        "Confirms acceptance criteria with the client before work starts."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Service Reliability Mindset",
+      "definition": "Designs, operates and supports systems with availability, performance and recoverability as primary goals.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Adds monitoring and alerts before a new service goes into production.",
+        "Writes a blameless post-incident review after major outages.",
+        "Tests backup restoration on a planned schedule."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Secure-by-Design Thinking",
+      "definition": "Builds security into architecture, code and operations from the outset rather than adding it after delivery.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Performs threat modelling during the design phase of new features.",
+        "Rejects code changes that store secrets in source repositories.",
+        "Applies least-privilege access when provisioning accounts and services."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Technical Solutioning",
+      "definition": "Translates client business problems into feasible, cost-effective technology solutions and clear delivery approaches.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Documents architecture options with trade-offs before recommending one.",
+        "Validates solution assumptions with a proof of concept where risk is high.",
+        "Aligns solution estimates with the delivery team before client submission."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Engineering Quality Discipline",
+      "definition": "Follows coding standards, reviews and automated testing so that software delivered to clients is maintainable and defect-free.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "statements": [
+        "Writes automated tests alongside new code.",
+        "Requests peer review before merging changes into the main branch.",
+        "Fixes static analysis warnings before submitting code for review."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Data Privacy Stewardship",
+      "definition": "Handles personal and confidential data in line with privacy laws such as GDPR and DPDP and with client contractual obligations.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "IT Services",
+        "Banking & Financial Services",
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Masks personal data before using it in test environments.",
+        "Shares confidential files only through approved, access-controlled channels.",
+        "Reports suspected data breaches to the privacy team immediately."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Distributed Delivery Coordination",
+      "definition": "Works effectively across onshore, offshore and client teams in different time zones to keep delivery on track.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Posts written status updates before the end of own working day.",
+        "Schedules overlap meetings at times that are reasonable for all locations.",
+        "Records decisions in the shared project tool rather than private chats."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Technology Currency",
+      "definition": "Keeps technical knowledge current with evolving platforms, tools and practices relevant to client engagements.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Completes hands-on labs on new platform releases relevant to current projects.",
+        "Shares learnings from new tools with the team in knowledge sessions.",
+        "Evaluates emerging tools against project needs before proposing adoption."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "GMP Quality Mindset",
+      "definition": "Views every task through the lens of product quality and patient safety, applying Good Manufacturing Practice in daily work.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Follows the approved procedure version in force for every GMP activity.",
+        "Reports deviations to quality assurance on the day they occur.",
+        "Completes gowning and hygiene steps fully before entering classified areas."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Data Integrity Commitment",
+      "definition": "Ensures that records are attributable, legible, contemporaneous, original and accurate (ALCOA+) throughout their life cycle.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Records data at the time the activity is performed.",
+        "Corrects entries with a single line, date, signature and reason.",
+        "Uses only personal login credentials on GMP computerised systems."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Scientific Rigour",
+      "definition": "Designs, executes and interprets experiments with sound methodology, objectivity and reproducibility.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "statements": [
+        "Defines a hypothesis and acceptance criteria before starting an experiment.",
+        "Includes appropriate controls and replicates in experimental designs.",
+        "Reports unexpected or negative results alongside successful ones."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Patient Safety Focus",
+      "definition": "Recognises how own work affects patients and acts to identify and report potential safety signals from products.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Forwards adverse event information to pharmacovigilance within the required timeline.",
+        "Asks how a process change could affect the patient before approving it.",
+        "Escalates product complaints that suggest a potential safety issue."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Regulatory Strategy Thinking",
+      "definition": "Anticipates regulatory expectations across markets and shapes development and lifecycle plans to meet them.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews current agency guidance before planning a development programme.",
+        "Plans regulatory submissions with timelines for each target market.",
+        "Prepares evidence packages ahead of health authority meetings."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Ethical Healthcare Engagement",
+      "definition": "Engages with healthcare professionals and organisations in line with industry codes, anti-bribery rules and transparency requirements.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Uses only approved promotional material in discussions with healthcare professionals.",
+        "Records transfers of value to healthcare professionals in the disclosure system.",
+        "Reports off-label enquiries to medical affairs instead of answering them."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Investigation & CAPA Ownership",
+      "definition": "Leads thorough investigations into deviations and complaints and drives corrective and preventive actions to effective closure.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Gathers evidence from the floor before concluding a root cause.",
+        "Assesses the impact of a deviation on other batches.",
+        "Checks CAPA effectiveness after implementation using defined criteria."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Aseptic Behaviour",
+      "definition": "Protects sterile products by demonstrating controlled movement, technique and hygiene in cleanroom environments.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Moves slowly and deliberately within Grade A and B areas.",
+        "Sanitises gloved hands before each aseptic intervention.",
+        "Keeps hands and body outside the first-air path to critical surfaces."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Asset Integrity Ownership",
+      "definition": "Ensures that safety-critical equipment, pipelines and structures remain fit for service throughout their operating life.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews inspection findings on safety-critical equipment within the agreed timeframe.",
+        "Raises deferral requests formally when critical maintenance cannot be completed.",
+        "Tracks degradation trends against integrity operating windows."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Contractor Safety Leadership",
+      "definition": "Sets clear safety expectations for contractors and holds them to the same standards as own staff on site.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Conducts site safety inductions for contractor crews before mobilisation.",
+        "Performs field safety observations of contractor work during each shift.",
+        "Includes contractor supervisors in incident investigations affecting their crews."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Energy Transition Awareness",
+      "definition": "Understands decarbonisation trends, low-carbon technologies and their implications for the organisation’s operations and strategy.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 1,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Considers emissions impact when evaluating operational changes.",
+        "Shares developments in low-carbon technologies relevant to the business.",
+        "Identifies opportunities to reduce flaring, venting or energy use in own area."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Remote Operations Resilience",
+      "definition": "Maintains safe, disciplined performance in remote, offshore or rotational settings with fatigue and isolation risks.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Reports fatigue to the supervisor before taking on a safety-critical task.",
+        "Follows rotation rest periods between shifts.",
+        "Checks in with crew members who appear withdrawn or stressed."
+      ],
+      "source": "Edstellar original"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Process Safety Management",
+      "domain": "Health, Safety & Environment",
+      "definition": "Applying the elements of a process safety management system, such as OSHA PSM or CCPS risk-based process safety, to prevent major accidents.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "HAZOP Study Facilitation",
+      "domain": "Process Engineering",
+      "definition": "Leading structured hazard and operability studies that use guidewords to identify deviations, consequences and safeguards.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Safety Instrumented Systems",
+      "domain": "Process Engineering",
+      "definition": "Specifying, verifying and maintaining safety instrumented functions in line with IEC 61511, including SIL determination.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Root Cause Analysis",
+      "domain": "Quality & Regulatory",
+      "definition": "Using structured methods such as 5 Whys, fishbone diagrams and fault trees to find and eliminate the underlying causes of failures.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Lockout-Tagout & Machine Guarding",
+      "domain": "Health, Safety & Environment",
+      "definition": "Isolating hazardous energy and verifying guarding so that machinery can be serviced and operated without injury.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "ISO 45001 Occupational Health & Safety",
+      "domain": "Health, Safety & Environment",
+      "definition": "Implementing and auditing an occupational health and safety management system aligned to ISO 45001.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Confined Space Entry & Gas Testing",
+      "domain": "Health, Safety & Environment",
+      "definition": "Planning and executing confined space entry, including atmospheric gas testing, ventilation and standby rescue arrangements.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Specialty Chemicals",
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Hazardous Area Classification",
+      "domain": "Health, Safety & Environment",
+      "definition": "Classifying zones with explosive atmospheres and selecting certified equipment under ATEX and IECEx schemes.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Hazardous Materials Logistics",
+      "domain": "Supply & Logistics",
+      "definition": "Packaging, labelling, documenting and transporting dangerous goods in line with ADR, IMDG and IATA requirements.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Statistical Process Control",
+      "domain": "Quality & Regulatory",
+      "definition": "Using control charts and capability indices to monitor process stability and detect special-cause variation.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Corrosion Management",
+      "domain": "Operations & Maintenance",
+      "definition": "Assessing corrosion mechanisms and applying inhibitors, coatings, cathodic protection and monitoring to extend asset life.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Reliability-Centred Maintenance",
+      "domain": "Operations & Maintenance",
+      "definition": "Selecting maintenance strategies for each failure mode based on its consequences and the function of the equipment.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Manufacturing"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "GHS Classification & SDS Authoring",
+      "domain": "Quality & Regulatory",
+      "definition": "Classifying substances and mixtures under GHS and CLP and preparing compliant safety data sheets and labels.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "REACH Registration & Compliance",
+      "domain": "Quality & Regulatory",
+      "definition": "Managing substance registration, SVHC screening and supply-chain communication obligations under EU REACH and similar regimes.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Formulation Chemistry",
+      "domain": "Research & Development",
+      "definition": "Developing coatings, adhesives, surfactants or polymer formulations to meet defined performance and cost targets.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Reaction Scale-Up",
+      "domain": "Process Engineering",
+      "definition": "Transferring chemical processes from laboratory to pilot and plant scale while managing heat, mixing and reaction hazards.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Batch Reactor Operation",
+      "domain": "Operations & Maintenance",
+      "definition": "Operating batch reactors safely, including charging, temperature and pressure control, sampling and discharge.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Instrumental Analytical Techniques",
+      "domain": "Research & Development",
+      "definition": "Running and interpreting HPLC, GC, FTIR and related analyses to characterise materials and verify specifications.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Effluent Treatment Operations",
+      "domain": "Health, Safety & Environment",
+      "definition": "Operating and monitoring effluent treatment processes to keep discharges within consent limits.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Calorimetry & Reaction Hazard Assessment",
+      "domain": "Process Engineering",
+      "definition": "Using reaction and adiabatic calorimetry data to assess runaway potential and define safe operating limits.",
+      "scope": "industry",
+      "industries": [
+        "Specialty Chemicals",
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Infection Prevention & Control",
+      "domain": "Clinical Practice",
+      "definition": "Applying hand hygiene, standard precautions, isolation and sterilisation practices to prevent healthcare-associated infections.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Medication Safety",
+      "domain": "Clinical Practice",
+      "definition": "Prescribing, dispensing and administering medicines safely, including high-alert drugs and reconciliation at transitions of care.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Basic & Advanced Life Support",
+      "domain": "Clinical Practice",
+      "definition": "Performing cardiopulmonary resuscitation and advanced life support interventions in line with current resuscitation council guidelines.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Patient Assessment & Triage",
+      "domain": "Clinical Practice",
+      "definition": "Assessing patients systematically and prioritising them by clinical urgency using a recognised triage scale.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Electronic Health Record Documentation",
+      "domain": "Digital & Data",
+      "definition": "Recording accurate, timely and complete clinical notes, orders and care plans in the electronic health record.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Hospital Accreditation Readiness",
+      "domain": "Quality & Regulatory",
+      "definition": "Preparing services for accreditation against standards such as NABH and JCI, including evidence collection and mock surveys.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Biomedical Waste Management",
+      "domain": "Health, Safety & Environment",
+      "definition": "Segregating, storing and disposing of biomedical waste in line with national biomedical waste rules.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Clinical Audit",
+      "domain": "Quality & Regulatory",
+      "definition": "Measuring clinical practice against agreed standards and driving improvement through re-audit cycles.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Clinical Incident Investigation",
+      "domain": "Quality & Regulatory",
+      "definition": "Investigating patient safety incidents using systems-based root cause methods and producing actionable recommendations.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Safe Patient Handling",
+      "domain": "Health, Safety & Environment",
+      "definition": "Moving and repositioning patients safely using appropriate techniques and assistive equipment.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Medical Coding & Revenue Cycle",
+      "domain": "Healthcare Operations",
+      "definition": "Assigning ICD and procedure codes accurately and supporting billing, claims and insurance pre-authorisation processes.",
+      "scope": "industry",
+      "industries": [
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "KYC & Customer Due Diligence",
+      "domain": "Risk & Compliance",
+      "definition": "Verifying customer identity, beneficial ownership and risk profile at onboarding and during periodic reviews.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "AML Transaction Monitoring",
+      "domain": "Risk & Compliance",
+      "definition": "Reviewing alerts, investigating unusual activity and preparing suspicious transaction reports for the financial intelligence unit.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Credit Risk Assessment",
+      "domain": "Risk & Compliance",
+      "definition": "Analysing borrower financials, collateral and industry risk to grade and price credit exposures.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Basel III Capital & Liquidity",
+      "domain": "Risk & Compliance",
+      "definition": "Calculating and managing regulatory capital, leverage, LCR and NSFR requirements under the Basel III framework.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "IFRS 9 Expected Credit Loss",
+      "domain": "Risk & Compliance",
+      "definition": "Applying staging, probability of default and loss-given-default models to estimate expected credit losses under IFRS 9.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Treasury & ALM Operations",
+      "domain": "Banking Operations",
+      "definition": "Managing funding, interest-rate and liquidity positions across the balance sheet through asset-liability management.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Trade Finance Operations",
+      "domain": "Banking Operations",
+      "definition": "Processing letters of credit, guarantees and documentary collections in line with ICC rules such as UCP 600.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Payments & Reconciliation",
+      "domain": "Banking Operations",
+      "definition": "Processing domestic and cross-border payments and reconciling accounts across systems such as SWIFT and real-time payment rails.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Fraud Detection & Prevention",
+      "domain": "Risk & Compliance",
+      "definition": "Identifying fraud patterns in cards, digital channels and lending, and applying controls to prevent losses.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Regulatory Reporting",
+      "domain": "Risk & Compliance",
+      "definition": "Preparing accurate, timely prudential and statutory returns for central banks and financial regulators.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Investment & Wealth Products",
+      "domain": "Banking Operations",
+      "definition": "Explaining the features, risks and suitability of mutual funds, bonds, insurance and structured products to clients.",
+      "scope": "industry",
+      "industries": [
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Lean Manufacturing",
+      "domain": "Operations & Maintenance",
+      "definition": "Applying value stream mapping, 5S, SMED, kanban and waste elimination to improve flow and productivity.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Total Productive Maintenance",
+      "domain": "Operations & Maintenance",
+      "definition": "Raising overall equipment effectiveness through autonomous maintenance, planned maintenance and loss analysis.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Six Sigma DMAIC",
+      "domain": "Quality & Regulatory",
+      "definition": "Reducing process variation using the define, measure, analyse, improve and control cycle with statistical tools.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "ISO 9001 Quality Management",
+      "domain": "Quality & Regulatory",
+      "definition": "Operating and auditing a quality management system that meets ISO 9001 requirements.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Automotive Quality Core Tools",
+      "domain": "Quality & Regulatory",
+      "definition": "Applying APQP, PPAP, FMEA, MSA and SPC in line with IATF 16949 customer requirements.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Metrology & Measurement Systems Analysis",
+      "domain": "Quality & Regulatory",
+      "definition": "Using gauges and coordinate measuring machines correctly and validating measurement systems through gauge R&R studies.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Production Planning & Scheduling",
+      "domain": "Supply & Logistics",
+      "definition": "Balancing demand, capacity and materials to build achievable production plans using MRP and finite scheduling.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "PLC & Industrial Automation",
+      "domain": "Operations & Maintenance",
+      "definition": "Reading, troubleshooting and modifying PLC logic, drives and HMI configurations on automated equipment.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing",
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "OEE & Industrial IoT Analytics",
+      "domain": "Digital & Data",
+      "definition": "Capturing machine data through sensors and MES to analyse overall equipment effectiveness and downtime losses.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Inventory & Material Flow Control",
+      "domain": "Supply & Logistics",
+      "definition": "Controlling raw material, work-in-progress and finished goods stock through cycle counts, FIFO and line replenishment.",
+      "scope": "industry",
+      "industries": [
+        "Manufacturing"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Cloud Architecture",
+      "domain": "Cloud & Infrastructure",
+      "definition": "Designing scalable, resilient and cost-efficient solutions on public cloud platforms such as AWS, Azure and Google Cloud.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Containers & Kubernetes",
+      "domain": "Cloud & Infrastructure",
+      "definition": "Packaging applications in containers and operating them on Kubernetes clusters with appropriate scaling and security.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Infrastructure as Code",
+      "domain": "Cloud & Infrastructure",
+      "definition": "Provisioning and managing infrastructure through version-controlled templates using tools such as Terraform.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "CI/CD Pipeline Engineering",
+      "domain": "Software Engineering",
+      "definition": "Building automated build, test and deployment pipelines that enable frequent, reliable software releases.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Secure Coding Practices",
+      "domain": "Software Engineering",
+      "definition": "Writing code that resists common vulnerabilities such as those in the OWASP Top 10, including injection and broken access control.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "IT Service Management",
+      "domain": "Cloud & Infrastructure",
+      "definition": "Running incident, problem, change and request processes in line with ITIL practices and agreed service levels.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Site Reliability Engineering",
+      "domain": "Cloud & Infrastructure",
+      "definition": "Managing service reliability using service-level objectives, error budgets, observability and automation of toil.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Test Automation",
+      "domain": "Software Engineering",
+      "definition": "Designing and maintaining automated unit, integration and end-to-end test suites for client applications.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "API & Microservices Design",
+      "domain": "Software Engineering",
+      "definition": "Designing loosely coupled services and well-versioned APIs with clear contracts and resilience patterns.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Information Security Management",
+      "domain": "Risk & Compliance",
+      "definition": "Implementing and maintaining an information security management system aligned to ISO 27001 and client security requirements.",
+      "scope": "industry",
+      "industries": [
+        "IT Services",
+        "Banking & Financial Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Data Engineering Pipelines",
+      "domain": "Digital & Data",
+      "definition": "Building batch and streaming pipelines that ingest, transform and serve data reliably for analytics and applications.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Legacy Application Modernisation",
+      "domain": "Software Engineering",
+      "definition": "Assessing legacy systems and migrating them to modern architectures through rehosting, refactoring or rebuilding.",
+      "scope": "industry",
+      "industries": [
+        "IT Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "GMP Compliance",
+      "domain": "Quality & Regulatory",
+      "definition": "Applying current Good Manufacturing Practice requirements such as EU GMP, US 21 CFR 210/211 and WHO GMP to daily operations.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Good Documentation Practice",
+      "domain": "Quality & Regulatory",
+      "definition": "Creating, completing, correcting and archiving GMP records so they are complete, traceable and compliant with ALCOA+ principles.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Computer System Validation",
+      "domain": "Quality & Regulatory",
+      "definition": "Validating GxP computerised systems using a risk-based life-cycle approach consistent with GAMP 5 and 21 CFR Part 11.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Pharmacovigilance & Adverse Event Reporting",
+      "domain": "Quality & Regulatory",
+      "definition": "Collecting, assessing and reporting adverse events and safety signals within regulatory timelines.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Good Clinical Practice",
+      "domain": "Research & Development",
+      "definition": "Conducting and monitoring clinical trials in line with ICH E6 to protect participants and ensure credible data.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences",
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Regulatory Submissions & eCTD",
+      "domain": "Quality & Regulatory",
+      "definition": "Compiling and publishing marketing authorisation dossiers and variations in the electronic common technical document format.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Aseptic Processing & Cleanroom Operations",
+      "domain": "Operations & Maintenance",
+      "definition": "Performing sterile manufacturing operations, gowning and environmental monitoring in graded cleanrooms per EU GMP Annex 1.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Process Validation",
+      "domain": "Quality & Regulatory",
+      "definition": "Demonstrating that a manufacturing process consistently produces product of the required quality across design, qualification and continued verification stages.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Deviation & CAPA Management",
+      "domain": "Quality & Regulatory",
+      "definition": "Recording, classifying and investigating deviations and managing corrective and preventive actions through to effectiveness checks.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Analytical Method Validation",
+      "domain": "Research & Development",
+      "definition": "Validating analytical procedures for accuracy, precision, specificity and robustness in line with ICH Q2.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Cold Chain Management",
+      "domain": "Supply & Logistics",
+      "definition": "Storing and transporting temperature-sensitive medicines and vaccines within validated limits, including excursion handling.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences",
+        "Healthcare"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Quality Risk Management",
+      "domain": "Quality & Regulatory",
+      "definition": "Applying ICH Q9 tools such as FMEA and risk ranking to make science-based quality decisions.",
+      "scope": "industry",
+      "industries": [
+        "Pharmaceuticals & Life Sciences"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Pipeline Integrity Management",
+      "domain": "Operations & Maintenance",
+      "definition": "Assessing and managing pipeline threats through inline inspection, cathodic protection and defect assessment.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Rotating Equipment Maintenance",
+      "domain": "Operations & Maintenance",
+      "definition": "Maintaining pumps, compressors and turbines, including alignment, vibration analysis and seal replacement.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Well Operations Fundamentals",
+      "domain": "Process Engineering",
+      "definition": "Understanding drilling, completion and well intervention operations, including well barriers and well control principles.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Refinery & Gas Processing Operations",
+      "domain": "Process Engineering",
+      "definition": "Operating distillation, treating and gas processing units within design and integrity operating limits.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Reservoir Engineering Fundamentals",
+      "domain": "Research & Development",
+      "definition": "Interpreting reservoir data to estimate reserves, forecast production and support field development decisions.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Power System Operations",
+      "domain": "Operations & Maintenance",
+      "definition": "Operating generation, transmission and distribution assets to maintain grid stability, frequency and voltage.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Renewable Energy Systems",
+      "domain": "Process Engineering",
+      "definition": "Designing, operating and maintaining solar, wind and battery storage systems and integrating them with the grid.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Emissions Monitoring & Reporting",
+      "domain": "Health, Safety & Environment",
+      "definition": "Measuring, calculating and reporting greenhouse gas and air emissions in line with the GHG Protocol and permit conditions.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy",
+        "Specialty Chemicals"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "High-Voltage Electrical Safety",
+      "domain": "Health, Safety & Environment",
+      "definition": "Applying switching, isolation, earthing and arc-flash controls when working on high-voltage electrical systems.",
+      "scope": "industry",
+      "industries": [
+        "Oil, Gas & Energy"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    }
+  ]
+}

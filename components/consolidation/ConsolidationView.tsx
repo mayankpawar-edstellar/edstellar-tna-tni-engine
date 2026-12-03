@@ -7,6 +7,7 @@ import { cohortLoader } from "@/lib/fgd/cohort";
 import { parseList, themeConcerns } from "@/lib/fgd/rules";
 import { PageHeader } from "@/components/PageHeader";
 import { ConsolidationClient, type ConsolidationData, type PersonNeed } from "@/components/consolidation/ConsolidationClient";
+import { getT } from "@/lib/i18n/server";
 
 // Consolidation (BRD v2.1 §6.7): every capability signal — self, manager, focus groups (and employee
 // requests at organisation level) — reconciled into ONE deduplicated, source-traced set of needs.
@@ -16,8 +17,9 @@ import { ConsolidationClient, type ConsolidationData, type PersonNeed } from "@/
 const VERDICT_RANK: Record<string, number> = { Contradicts: 3, Corroborates: 2, Extends: 1 };
 
 export async function ConsolidationView() {
+  const t = await getT();
   const org = await getActiveOrg();
-  if (!org) return <><PageHeader title="Consolidation" subtitle="One deduplicated, source-traced set of needs." /><div className="emptybox">No cycle.</div></>;
+  if (!org) return <><PageHeader title={t("Consolidation")} subtitle={t("One deduplicated, source-traced set of needs.")} /><div className="emptybox">{t("No cycle.")}</div></>;
   const user = await requireUser();
 
   const [anchor, allGaps, scope] = await Promise.all([getGapAnchor(org.id), computeEmployeeGaps(org.id), employeeScopeWhere(user)]);
@@ -29,7 +31,7 @@ export async function ConsolidationView() {
   const scopeIds = new Set(inScope.map((e) => e.id));
   const gaps = allGaps.filter((g) => scopeIds.has(g.employeeId));
   if (inScope.length === 0 || allGaps.length === 0) {
-    return <><PageHeader title="Consolidation" subtitle="Every capability signal reconciled into one deduplicated, source-traced set of needs." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No data to consolidate yet</div><div>Consolidation runs once the survey has ratings.</div></div></>;
+    return <><PageHeader title={t("Consolidation")} subtitle={t("Every capability signal reconciled into one deduplicated, source-traced set of needs.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No data to consolidate yet")}</div><div>{t("Consolidation runs once the survey has ratings.")}</div></div></>;
   }
 
   // Confirmed themes by canonical item, with their structured cohort (fallback: departments of the

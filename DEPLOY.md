@@ -60,3 +60,37 @@ same `migrate` + `db:provision` steps.
 - `npm run db:derive` — regenerate TNI programmes and the locked calendar from current data.
 - Regenerate `prisma/data/hsbc.json` from the source workbook:
   `python3 prisma/data/xlsx2json.py "<path>/HSBC_Bank_Employee_Master.xlsx" prisma/data/hsbc.json`
+
+---
+
+# Deploying to Vercel
+
+The repo includes a [`vercel.json`](./vercel.json): it installs dev dependencies, generates the
+Prisma client, runs `prisma/migrate-all.ts` (all organisation schemas + library seed) and builds.
+Region is `bom1` (Mumbai) — keep the database in the same region.
+
+1. **Database** — create a Postgres database reachable from the build (e.g. Neon via Vercel's
+   Storage marketplace, region Mumbai / `ap-south-1`). Use the **direct** (non-pooled) connection
+   string as `DATABASE_URL` — the same URL runs `prisma migrate deploy`, which does not work through
+   a PgBouncer pooler — and set `TENANT_POOL_SIZE=1` or `2` (every function instance opens its own
+   pool per organisation). To move existing data: `pg_dump --no-owner -Fc $RENDER_URL > tna.dump` then
+   `pg_restore --no-owner -d $NEON_URL tna.dump`.
+2. **Blob store** — Vercel project → Storage → Create → **Blob**, access **Private**. This injects
+   `BLOB_READ_WRITE_TOKEN`; uploads (workbooks, JD documents, logos) go there instead of local disk.
+   Files uploaded on Render are not copied; re-upload any still needed.
+3. **Import the project** — vercel.com → Add New → Project → this GitHub repo. The build settings
+   come from `vercel.json`.
+4. **Environment variables** — `DATABASE_URL`, `SESSION_SECRET` (32+ chars), `ANTHROPIC_API_KEY`,
+   `ANTHROPIC_MODEL`, `HRIS_SECRET_KEY` (copy the Render value, or saved HRIS credentials can't be
+   decrypted), `EDSTELLAR_ADMIN_EMAIL`, `EDSTELLAR_ADMIN_PASSWORD`, `SMTP_HOST/PORT/USER/PASS`,
+   `MAIL_FROM`, `TENANT_POOL_SIZE`, `AI_ZDR_CONFIRMED`, `NODE_ENV=production`, and
+   `APP_URL=https://<your Vercel domain>` (used in emailed links).
+5. **Plan** — use **Pro**. AI and import routes declare `maxDuration = 300` (5 min); Hobby is
+   non-commercial only.
+
+Serverless notes (what changed for Vercel):
+- Background jobs (`lib/jobs/runner.ts`) and invitation emails run through Next's `after()`
+  (`lib/jobs/background.ts`), so the function stays alive until they finish (max 5 min).
+- Uploads use `lib/storage.ts`: Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, local disk otherwise.
+- New-organisation onboarding runs `prisma migrate deploy` at runtime; `next.config.mjs` bundles the
+  Prisma CLI and migrations into `/api/onboard` and `/api/platform/tenants` for that.

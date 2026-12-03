@@ -9,10 +9,11 @@ import { computeRankedNeeds, computeNonTraining, type NonTrainingItem } from "@/
 import { getProgrammes } from "@/lib/analysis/tni";
 import { computeRoadmap, loadBudgetConfig, computeBudgetFigures } from "@/lib/analysis/roadmap";
 import { cycleHeadline, type CycleHeadline } from "@/lib/analysis/dashboard";
-import { anchorFormula, ANCHOR_LABEL, critOf, PERCEPTION_HINT, perceptionClass, type GapAnchor } from "@/lib/rules";
+import { cycleFlow, parseSettings, anchorFormula, ANCHOR_LABEL, critOf, PERCEPTION_HINT, perceptionClass, type GapAnchor } from "@/lib/rules";
 import { CURRENCIES } from "@/lib/constants";
 import { parseExcluded } from "@/components/tna/sections";
 import type { TnaNarrative } from "@/lib/ai/tna-narrative";
+import { tx } from "@/lib/i18n/config";
 
 type KN = { k: string; n: number };
 const tally = (vals: (string | null | undefined)[], blank = "Unassigned"): KN[] => {
@@ -27,9 +28,9 @@ const iso = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : 
 
 /** Standard implication per triangulation verdict (§8.1). */
 export const VERDICT_IMPLICATION: Record<string, string> = {
-  Contradicts: "Held out of training, routed as a non-training intervention",
-  Extends: "Net-new, pending framework amendment",
-  Corroborates: "Confirms the training need",
+  Contradicts: tx("Held out of training, routed as a non-training intervention"),
+  Extends: tx("Net-new, pending framework amendment"),
+  Corroborates: tx("Confirms the training need"),
 };
 
 export interface ReportModel {
@@ -81,7 +82,7 @@ export async function computeReportModel(organisationId: string, opts: { gaps?: 
     prisma.survey.findFirst({ where: { organisationId }, orderBy: { createdAt: "desc" } }),
     prisma.theme.findMany({ where: { organisationId, status: "confirmed" }, orderBy: { createdAt: "asc" } }),
     prisma.focusGroup.count({ where: { organisationId } }),
-    prisma.user.findMany({ where: { role: "HR_HEAD", active: true }, select: { name: true } }),
+    prisma.user.findMany({ where: { role: { in: ["HR_HEAD", "SUPER_ADMIN", "ADMIN"] }, active: true, isPlatformStaff: false }, select: { name: true } }),
     prisma.user.findMany({ where: { role: "PROGRAM_ADMIN", active: true }, select: { name: true } }),
     prisma.activityLog.findMany({ where: { entityType: "TnaReport", entityId: organisationId, OR: [{ action: { contains: "lock" } }, { action: { contains: "Lock" } }] }, orderBy: { createdAt: "asc" } }),
     levelLabels(organisationId),
@@ -128,7 +129,7 @@ export async function computeReportModel(organisationId: string, opts: { gaps?: 
   // ---- perception: widest divergences (|Δ| ≥ 0.3, up to 8)
   const pRows = perceptionRows(gaps).filter((p) => perceptionClass(p.delta) !== "Aligned").slice(0, 8).map((p) => {
     const c = perceptionClass(p.delta)!;
-    return { name: p.name, avgSelf: p.avgSelf, avgManager: p.avgManager, delta: p.delta, direction: c === "Over-confident" ? "Self above manager (over-confident)" : "Self below manager (under-confident)", implication: PERCEPTION_HINT[c] };
+    return { name: p.name, avgSelf: p.avgSelf, avgManager: p.avgManager, delta: p.delta, direction: c === "Over-confident" ? tx("Self above manager (over-confident)") : tx("Self below manager (under-confident)"), implication: PERCEPTION_HINT[c] };
   });
 
   // ---- triangulation
@@ -163,7 +164,7 @@ export async function computeReportModel(organisationId: string, opts: { gaps?: 
       investment = {
         currency, budget: fig.programmeTotal, headcount: hc, perEmployee: hc ? Math.round(fig.programmeTotal / hc) : 0,
         funded: funded.length, programmes: fig.lines.length, c1Share: fig.programmeTotal ? Math.round((c1 / fig.programmeTotal) * 100) : 0,
-        focus: highs.length ? highs.join(", ") : "No High-band programme",
+        focus: highs.length ? highs.join(", ") : tx("No High-band programme"),
       };
     }
   } catch { investment = null; }
@@ -195,6 +196,12 @@ export async function computeReportModel(organisationId: string, opts: { gaps?: 
   const topNeed = needsRows[0];
   const topDomain = dg[0];
   const contradicted = counts.Contradicts;
+  // Focus groups can be left out of the cycle (Organisation Setup → Cycle design); with no themes the
+  // report says so rather than implying the groups ran and found nothing.
+  const fgdInCycle = cycleFlow(parseSettings(org.settingsJson)).focusGroups;
+  const fgdSentence = !fgdInCycle && !themes.length
+    ? "Focus groups were not part of this cycle, so needs rest on self and manager ratings"
+    : `Focus-group triangulation ${contradicted ? `held ${contradicted} contradicted gap${contradicted === 1 ? "" : "s"} out of training` : "did not contradict any measured gap"}`;
   const findings: string[] = [];
   if (topNeed) findings.push(`${topNeed.name} is the top-priority need — ${ppl(topNeed.headcount)}, ${topNeed.criticality}, ${topNeed.band} priority band.`);
   if (head.c1Gaps) findings.push(`${head.c1Gaps} critical (C1) item${head.c1Gaps === 1 ? "" : "s"} carry a measured gap and must be closed first.`);
@@ -211,7 +218,7 @@ export async function computeReportModel(organisationId: string, opts: { gaps?: 
 
   const defaults: Required<TnaNarrative> = {
     executiveOverview: head.assessed
-      ? `This cycle assessed ${head.assessed.toLocaleString()} of ${employees.length.toLocaleString()} employees in scope against ${skills.length} skills and ${comps.length} competencies. The average item proficiency gap is ${head.avgGap.toFixed(2)} levels, with ${head.itemsWithGap} items carrying a gap and ${head.c1Gaps} of them critical (C1). ${needsRows.length} prioritised need${needsRows.length === 1 ? "" : "s"} feed TNI, ${highCount} in the High priority band.\n\nNeeds are ranked purely by the importance of the skills gap (gap × criticality × headcount). Focus-group triangulation ${contradicted ? `held ${contradicted} contradicted gap${contradicted === 1 ? "" : "s"} out of training` : "did not contradict any measured gap"}; the perception gap is reported as a data-quality signal and does not enter the ranking.`
+      ? `This cycle assessed ${head.assessed.toLocaleString()} of ${employees.length.toLocaleString()} employees in scope against ${skills.length} skills and ${comps.length} competencies. The average item proficiency gap is ${head.avgGap.toFixed(2)} levels, with ${head.itemsWithGap} items carrying a gap and ${head.c1Gaps} of them critical (C1). ${needsRows.length} prioritised need${needsRows.length === 1 ? "" : "s"} feed TNI, ${highCount} in the High priority band.\n\nNeeds are ranked purely by the importance of the skills gap (gap × criticality × headcount). ${fgdSentence}; the perception gap is reported as a data-quality signal and does not enter the ranking.`
       : "No ratings have been submitted yet. The overview is drafted automatically once the survey has self and manager ratings.",
     topFindings: findings.slice(0, 5),
     topRecommendations: recs.slice(0, 5),
@@ -275,7 +282,7 @@ export async function computeReportModel(organisationId: string, opts: { gaps?: 
       preparedBy: `Edstellar TNA/TNI Engine${org.programmeOwner ? ` · ${org.programmeOwner} (Programme owner)` : ""}`,
       cycleName: org.cycleName, cycleStart: iso(org.cycleStart), cycleEnd: iso(org.cycleEnd),
       frameworkVersion: fwLocked?.version ?? null, employeesInScope: employees.length,
-      status: report?.status === "locked" ? "Approved" : "Draft", version: report?.version ?? "v1",
+      status: report?.status === "locked" ? tx("Approved") : tx("Draft"), version: report?.version ?? "v1",
       approvedByName: report?.approvedByName ?? null, approvedAt: iso(report?.approvedAt), unlockReason: report?.unlockReason ?? null,
       sponsor: org.sponsor, owner: org.programmeOwner, contact: org.primaryContact, currency: CURRENCIES[currency]?.label ?? currency,
       dataCutoff: iso(survey?.closesAt) ?? new Date().toISOString().slice(0, 10), validUntil: iso(org.cycleEnd),

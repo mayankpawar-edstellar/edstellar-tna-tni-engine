@@ -29,6 +29,7 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.65.0",
     "@prisma/client": "^6.16.2",
+    "@vercel/blob": "^2.9.0",
     "bcryptjs": "^3.0.2",
     "iron-session": "^8.0.4",
     "next": "^15.5.4",

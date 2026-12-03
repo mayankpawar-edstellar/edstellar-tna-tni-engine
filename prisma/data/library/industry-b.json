@@ -1,0 +1,2110 @@
+{
+  "competencies": [
+    {
+      "name": "Customer Service Excellence",
+      "definition": "Delivers a consistently helpful, knowledgeable in-store or online service experience that turns shopper visits into sales and repeat custom.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Greets customers promptly when they enter the service area.",
+        "Checks that a customer's query is fully resolved before ending the interaction.",
+        "Offers a suitable alternative product when the requested item is unavailable."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Merchandising Judgement",
+      "definition": "Decides where and how products are displayed to maximise visibility, sales and margin within the store or channel.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Adjusts product placement based on the latest weekly sales data.",
+        "Refills gaps on display shelves before peak trading hours.",
+        "Places complementary products together to encourage add-on purchases."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Shrinkage Vigilance",
+      "definition": "Stays alert to the causes of stock loss, including theft, damage, waste and administrative error, and acts to reduce them.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Reports suspicious customer behaviour to the security team promptly.",
+        "Checks delivered quantities against paperwork before signing for goods.",
+        "Records damaged or expired stock using the agreed write-off procedure."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Store Trading Leadership",
+      "definition": "Runs the store or department as a trading business, deploying people and stock to hit daily sales and service targets.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews hourly sales against target and redeploys staff to busy areas.",
+        "Briefs the team on trading priorities at the start of each shift.",
+        "Recognises individual colleagues for specific contributions to trading results."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Brand Stewardship",
+      "definition": "Protects and presents the brand consistently across products, displays and customer conversations.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Applies brand guidelines when setting up promotional displays.",
+        "Describes product benefits using the approved brand messaging.",
+        "Raises concerns when packaging or signage falls below brand standards."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Category Thinking",
+      "definition": "Manages a product category as a strategic unit, balancing shopper needs, supplier interests and profitability.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Assesses each proposed product listing against the category's margin targets.",
+        "Compares shopper data across competing brands before recommending range changes.",
+        "Recommends delisting slow-moving lines to free space for stronger performers."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Trade Partner Negotiation",
+      "definition": "Reaches commercially sound agreements with retailers, distributors or suppliers on terms, promotions and listings.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Prepares a clear walk-away position before each trade negotiation.",
+        "Links promotional funding requests to measurable volume commitments.",
+        "Confirms agreed trade terms in writing within a day of the meeting."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Omnichannel Service Mindset",
+      "definition": "Treats store, web, app and marketplace channels as one joined-up journey for the shopper.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Helps customers place online orders for items not stocked in store.",
+        "Prepares click-and-collect orders within the promised timeframe.",
+        "Checks online stock availability before telling a customer an item is unavailable."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Network Service Assurance Mindset",
+      "definition": "Keeps the customer impact of network events front of mind, prioritising and resolving faults to protect service quality.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Checks network alarms for customer impact before prioritising a fault.",
+        "Escalates service-affecting incidents within the agreed response time.",
+        "Confirms service restoration using monitoring data before closing a ticket."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Subscriber Retention Focus",
+      "definition": "Protects the customer base by understanding usage, anticipating churn and offering the right plan at the right time.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "statements": [
+        "Reviews a customer's usage history before recommending a plan change.",
+        "Presents a retention offer when a customer signals intent to leave.",
+        "Explains contract terms and charges before a customer commits to a plan."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Technology Evolution Awareness",
+      "definition": "Keeps pace with fast-moving network, device and service technologies and judges what they mean for the business.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Shares updates on emerging network standards with the wider team.",
+        "Assesses how a new technology affects existing products before recommending changes.",
+        "Attends vendor or industry briefings on upcoming technology releases."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Field Engineering Safety Discipline",
+      "definition": "Works safely on towers, rooftops, street cabinets and customer premises, where height, electrical and traffic hazards are routine.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Completes a site risk assessment before starting work at a location.",
+        "Inspects fall-arrest equipment before beginning work at height.",
+        "Stops work and reports when site conditions differ from the job plan."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Telecom Regulatory Awareness",
+      "definition": "Understands how licence conditions, consumer protection rules and lawful-access obligations shape day-to-day telecom decisions.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Checks new tariffs against consumer protection rules before launch.",
+        "Logs lawful data or intercept requests in the controlled register.",
+        "Refers proposed changes that may affect licence obligations to the compliance team."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Vendor Ecosystem Management",
+      "definition": "Directs network equipment vendors, tower companies and service partners so that they deliver as one coherent operation.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Holds network vendors to agreed service levels in regular performance reviews.",
+        "Coordinates joint fault resolution across several vendors at once.",
+        "Tracks partner commitments in a shared action log until each is closed."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Network Outage Command",
+      "definition": "Takes control during major network outages, coordinating technical recovery and stakeholder communication until service is restored.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Takes charge of the incident bridge quickly after a major outage is declared.",
+        "Issues status updates to stakeholders at agreed intervals during an outage.",
+        "Leads a root-cause review after each major network incident."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "First-Time Fix Orientation",
+      "definition": "Aims to resolve installation and repair jobs completely on the first visit, avoiding repeat call-outs.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "statements": [
+        "Runs end-to-end line tests before leaving the customer premises.",
+        "Loads the parts indicated by the fault diagnosis before travelling to a job.",
+        "Shows the customer their service working before closing the visit."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Zero-Defect Quality Mindset",
+      "definition": "Treats every defect as unacceptable and acts immediately to stop non-conforming parts reaching the next process or the customer.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Stops the line when a defect is found at the workstation.",
+        "Checks the first part of each production run against the control plan.",
+        "Records quality deviations in the system before the end of the shift."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Vehicle Safety Consciousness",
+      "definition": "Recognises how design, production and service decisions affect occupant and road-user safety, and escalates concerns without delay.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Raises potential safety-relevant defects to the product safety team promptly.",
+        "Considers functional safety requirements when reviewing a design change.",
+        "Identifies affected vehicle batches when a safety concern is reported."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Lean Production Discipline",
+      "definition": "Follows and improves standardised, waste-free production methods on the shop floor.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Follows the standard work sequence at the workstation.",
+        "Suggests small improvements that remove waste from the process.",
+        "Keeps the work area organised in line with 5S standards."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Supplier Quality Partnership",
+      "definition": "Works with component suppliers to secure parts that meet specification, approval requirements and delivery commitments.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "statements": [
+        "Reviews supplier PPAP submissions before approving parts for production.",
+        "Visits supplier sites to verify that corrective actions are in place.",
+        "Shares defect data with the supplier within one working day of detection."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Launch Readiness Leadership",
+      "definition": "Leads cross-functional teams to bring new vehicles, models or parts into production on time and at quality.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 4,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews launch readiness gates with all functions before production start.",
+        "Escalates open launch risks to senior management with mitigation options.",
+        "Assigns an owner and due date to every open launch issue."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Dealer & Aftersales Partnership",
+      "definition": "Supports dealers and service networks so that customers receive reliable repairs, warranty decisions and parts supply.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "statements": [
+        "Explains warranty decisions to dealers with the supporting technical evidence.",
+        "Reviews service quality metrics with dealership teams during site visits.",
+        "Passes recurring field failures back to engineering with vehicle details."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Electrification Adaptability",
+      "definition": "Embraces the shift to electric and hybrid vehicles and updates own skills and methods to match.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Volunteers for work on electric or hybrid vehicle programmes.",
+        "Applies learning from electrification training to adapt existing work methods.",
+        "Asks specialists for guidance when meeting unfamiliar electrified components."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Structured Root-Cause Problem Solving",
+      "definition": "Resolves quality and production problems using disciplined methods such as 8D so that they do not recur.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Contains the defect before starting the root-cause investigation.",
+        "Verifies the root cause with data before choosing a corrective action.",
+        "Confirms the fix has prevented recurrence before closing the report."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Warehouse Safety Vigilance",
+      "definition": "Keeps people, equipment and loads safe in busy warehouse, yard and dock environments.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "statements": [
+        "Checks that pedestrian routes are clear before moving a forklift.",
+        "Reports near-misses in the safety log during the same shift.",
+        "Secures loads to the specified standard before a vehicle departs."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Delivery Reliability Focus",
+      "definition": "Commits to getting the right goods to the right place at the promised time, and keeps customers informed when plans change.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "statements": [
+        "Confirms collection and delivery slots with customers in advance.",
+        "Alerts the customer as soon as a shipment is at risk of delay.",
+        "Checks that proof-of-delivery records are complete before closing a job."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Network Flow Thinking",
+      "definition": "Sees the supply chain as a connected flow of goods and capacity, and judges how changes in one node affect the rest.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Considers knock-on effects at downstream sites before changing a schedule.",
+        "Uses capacity data to rebalance volumes between depots.",
+        "Identifies bottlenecks by reviewing dwell times across the network."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Shift Operations Leadership",
+      "definition": "Leads warehouse or transport shifts to meet volume, productivity and safety targets.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor"
+      ],
+      "statements": [
+        "Allocates staff to tasks based on the forecast volume for the shift.",
+        "Hands over open issues to the next shift in a written log.",
+        "Coaches team members using their individual productivity data."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Disruption Recovery Agility",
+      "definition": "Responds quickly and calmly to transport, weather, supplier or system disruptions to keep goods moving.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Activates alternative carriers or routes when a planned service fails.",
+        "Prioritises shipments by customer impact during a disruption.",
+        "Sends revised arrival times to affected customers before they ask."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Trade Compliance Discipline",
+      "definition": "Treats customs, export control and sanctions requirements as non-negotiable in every cross-border shipment.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "statements": [
+        "Checks commodity codes against the product description before filing a declaration.",
+        "Verifies that export documents are complete before goods leave the site.",
+        "Refers unclear origin or valuation questions to the trade compliance team."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Carrier & 3PL Partnership",
+      "definition": "Manages carriers and third-party logistics providers as accountable partners in service delivery.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews carrier performance against agreed KPIs each month.",
+        "Tracks corrective plans agreed with underperforming carriers until completion.",
+        "Shares volume forecasts with logistics partners ahead of peak periods."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Cost-to-Serve Awareness",
+      "definition": "Understands what it really costs to store, handle and deliver for each customer or channel, and uses this in decisions.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Calculates the cost impact of a service change before agreeing to it.",
+        "Identifies customers whose order profiles drive above-average handling costs.",
+        "Proposes load consolidation options to reduce part-load shipments."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Client Advisory Presence",
+      "definition": "Earns the role of trusted adviser by giving clients clear, evidence-based advice tied to their business outcomes.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Frames recommendations in terms of the client's business outcomes.",
+        "Challenges client assumptions with evidence when they risk a poor decision.",
+        "Summarises agreed next steps in writing after each client meeting."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Engagement Scoping Discipline",
+      "definition": "Defines and protects the scope of client engagements so that work is deliverable within the agreed fee and timeline.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Agrees written deliverables and exclusions with the client before work starts.",
+        "Raises a change request when the client asks for work outside scope.",
+        "Checks the resource plan against the agreed fee before kick-off."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Professional Scepticism",
+      "definition": "Approaches client information with a questioning mind and seeks sufficient evidence before reaching a conclusion.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Seeks independent evidence to corroborate explanations given by client management.",
+        "Questions figures that look inconsistent with prior periods.",
+        "Documents why the evidence obtained supports each conclusion."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Independence & Ethics Judgement",
+      "definition": "Protects the firm's objectivity and reputation by identifying and managing conflicts, inducements and ethical risks.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Checks for conflicts of interest before accepting a new client assignment.",
+        "Declines gifts or hospitality that exceed the firm's policy limits.",
+        "Consults the ethics team when a client request seems inappropriate."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Utilisation & Commercial Awareness",
+      "definition": "Understands how time, fees and margin drive the firm's economics and manages own work accordingly.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Records billable time on the same day the work is done.",
+        "Warns the engagement lead when the budget is at risk of overrun.",
+        "Notes follow-on work opportunities arising from issues found during delivery."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Practice Development Leadership",
+      "definition": "Grows a practice by building market reputation, repeatable offerings and the next generation of talent.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 4,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Leader"
+      ],
+      "statements": [
+        "Keeps in regular contact with target clients through relevant thought leadership.",
+        "Turns successful engagements into repeatable service offerings.",
+        "Places junior staff on engagements that stretch their capability."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Knowledge Codification",
+      "definition": "Captures and reuses the firm's know-how so that each engagement builds on what has gone before.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Uploads reusable templates to the firm's knowledge repository after each engagement.",
+        "Writes short case summaries of lessons learned from client work.",
+        "Searches existing firm materials before building new content from scratch."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Review & Quality Sign-off",
+      "definition": "Holds client deliverables to the firm's methodology and quality bar before they are released.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Reviews working papers against firm methodology before sign-off.",
+        "Writes review notes that state exactly what needs to change.",
+        "Confirms all review points are cleared before deliverables reach the client."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Public Accountability",
+      "definition": "Acts in the knowledge that decisions and spending may be scrutinised by citizens, auditors and elected representatives, and keeps a clear record to support that scrutiny.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Documents the rationale for decisions in the official record.",
+        "Responds to formal information requests within statutory deadlines.",
+        "Explains spending decisions in terms of value for public money."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Policy Awareness",
+      "definition": "Understands the policies and legislation that govern own area of work and applies them correctly.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Checks proposed actions against current policy before giving advice.",
+        "Summarises the impact of new legislation on the team's work.",
+        "Seeks clarification from policy leads when guidance is ambiguous."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Political Impartiality",
+      "definition": "Serves the government or council of the day objectively, keeping personal political views out of official work.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Presents options to elected officials without favouring a party position.",
+        "Keeps personal political views out of official communications.",
+        "Sets out the drawbacks of a preferred option alongside its benefits."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Citizen-Centred Service Design",
+      "definition": "Shapes public services around the needs of the people who use them, including those who find access hardest.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Tests new service forms with citizens before launch.",
+        "Removes unnecessary process steps after reviewing citizen feedback.",
+        "Provides an alternative access route for citizens who cannot use digital channels."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Stewardship of Public Funds",
+      "definition": "Manages public money with care, following financial controls and seeking value in every commitment.",
+      "category": "Core",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Obtains the required approvals before committing public expenditure.",
+        "Explains monthly variances between actual spend and budget.",
+        "Follows procurement rules when sourcing goods or services."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Elected-Member Briefing",
+      "definition": "Prepares concise, balanced briefings that enable ministers or elected members to make informed decisions.",
+      "category": "Technical",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "statements": [
+        "Drafts briefing notes that end with a clear recommendation.",
+        "Prepares answers to questions elected members are likely to ask.",
+        "Submits ministerial or council papers by the set deadline."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Inter-Agency Partnership Working",
+      "definition": "Leads joint working across government bodies, agencies and community partners to achieve shared public outcomes.",
+      "category": "Leadership",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "statements": [
+        "Convenes partner agencies to agree shared outcomes for a joint programme.",
+        "Shares data with partner agencies only through agreed legal gateways.",
+        "Resolves disagreements between agencies by referring back to the agreed outcomes."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Public Service Ethos",
+      "definition": "Puts the public interest first, treating every citizen fairly and upholding integrity in all dealings.",
+      "category": "Behavioural",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "statements": [
+        "Gives every citizen enquiry the same courtesy and priority.",
+        "Explains to citizens how a decision affecting them was reached.",
+        "Reports suspected misconduct through the formal whistleblowing route."
+      ],
+      "source": "Edstellar original"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Planogram Execution",
+      "domain": "Retail Operations",
+      "definition": "Sets up shelves and fixtures accurately to the approved planogram and maintains them through the trading week.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Point-of-Sale Operations",
+      "domain": "Retail Operations",
+      "definition": "Operates tills and self-checkout systems, including refunds, voids, voucher handling and end-of-day cash reconciliation.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 1,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Store Replenishment Ordering",
+      "domain": "Retail Operations",
+      "definition": "Places and adjusts store stock orders using sales history, promotions and shelf capacity to avoid gaps and overstocks.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Retail Loss Prevention Techniques",
+      "domain": "Risk & Compliance",
+      "definition": "Applies practical controls such as tagging, CCTV review, refund checks and high-risk stock audits to reduce shrinkage.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Pricing & Markdown Management",
+      "domain": "Customer & Commercial",
+      "definition": "Sets prices, promotions and clearance markdowns to protect margin while clearing stock on time.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Retail Space & Range Planning",
+      "domain": "Customer & Commercial",
+      "definition": "Plans the product range and allocates space across stores and clusters based on sales, margin and shopper demand.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Trade Promotion Management",
+      "domain": "Customer & Commercial",
+      "definition": "Plans, funds and evaluates retailer promotions, measuring uplift and return on promotional spend.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Consumer Product Safety & Labelling",
+      "domain": "Quality & Regulatory",
+      "definition": "Ensures products meet applicable safety, allergen and labelling regulations and manages recalls when they do not.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Shopper Insight Analysis",
+      "domain": "Digital & Data",
+      "definition": "Interprets loyalty-card, basket and footfall data to explain shopper behaviour and inform commercial decisions.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Payment Card Data Security (PCI DSS)",
+      "domain": "Risk & Compliance",
+      "definition": "Handles cardholder data and payment devices in line with PCI DSS requirements to prevent fraud and data breaches.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Demand Forecasting",
+      "domain": "Supply & Logistics",
+      "definition": "Produces statistical and judgement-based forecasts of future demand to drive buying, replenishment and capacity plans.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods",
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Inventory Control & Cycle Counting",
+      "domain": "Supply & Logistics",
+      "definition": "Maintains accurate stock records through cycle counts, variance investigation and location control.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods",
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Cold Chain Management",
+      "domain": "Supply & Logistics",
+      "definition": "Keeps temperature-sensitive goods within specified ranges from receipt to delivery, with monitoring and records to prove it.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods",
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "E-commerce Fulfilment Operations",
+      "domain": "Supply & Logistics",
+      "definition": "Runs pick, pack and dispatch processes for online orders, including returns handling and delivery promise management.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods",
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Sales & Operations Planning",
+      "domain": "Supply & Logistics",
+      "definition": "Aligns demand, supply and financial plans through a regular cross-functional planning cycle.",
+      "scope": "industry",
+      "industries": [
+        "Retail & Consumer Goods",
+        "Logistics & Supply Chain",
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Just-in-Sequence Supply",
+      "domain": "Supply & Logistics",
+      "definition": "Delivers parts to the production line in the exact build order and time window required by the assembly schedule.",
+      "scope": "industry",
+      "industries": [
+        "Automotive",
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "5G & LTE Radio Access Networks",
+      "domain": "Network & Infrastructure",
+      "definition": "Configures, integrates and troubleshoots 4G LTE and 5G radio access equipment and its key performance indicators.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Fibre Optic Installation & Splicing",
+      "domain": "Network & Infrastructure",
+      "definition": "Installs, splices and tests fibre optic cable using fusion splicers, OTDRs and power meters.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "IP/MPLS Core Networking",
+      "domain": "Network & Infrastructure",
+      "definition": "Designs and operates IP/MPLS backbone routing, including traffic engineering and VPN services.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Network Operations Centre Monitoring",
+      "domain": "Network & Infrastructure",
+      "definition": "Monitors network health from the NOC, correlating alarms and dispatching faults to resolver teams.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Network Function Virtualisation & SDN",
+      "domain": "Network & Infrastructure",
+      "definition": "Deploys and manages virtualised and software-defined network functions on cloud-native infrastructure.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "RF Planning & Optimisation",
+      "domain": "Network & Infrastructure",
+      "definition": "Plans radio coverage and capacity and tunes cell parameters using drive-test and network performance data.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "OSS/BSS Platforms",
+      "domain": "Digital & Data",
+      "definition": "Uses operations and business support systems for service provisioning, inventory, ordering and customer management.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Telecom Billing & Revenue Assurance",
+      "domain": "Customer & Commercial",
+      "definition": "Detects and closes revenue leakage across rating, billing and interconnect processes.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Spectrum & Licensing Compliance",
+      "domain": "Quality & Regulatory",
+      "definition": "Manages spectrum assignments, licence conditions and regulatory reporting obligations for network operations.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Tower Climbing & Work at Height",
+      "domain": "Health, Safety & Environment",
+      "definition": "Climbs and works on masts and towers using approved rescue, rigging and fall-protection practices.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Telecom Fraud Management",
+      "domain": "Risk & Compliance",
+      "definition": "Identifies and stops subscription, SIM-swap, international revenue share and interconnect fraud.",
+      "scope": "industry",
+      "industries": [
+        "Telecommunications"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "IATF 16949 Quality Systems",
+      "domain": "Quality & Regulatory",
+      "definition": "Implements and audits quality management processes that meet IATF 16949 automotive requirements.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "APQP & PPAP",
+      "domain": "Quality & Regulatory",
+      "definition": "Plans product quality through APQP phases and prepares or assesses PPAP submissions for part approval.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Design & Process FMEA",
+      "domain": "Quality & Regulatory",
+      "definition": "Analyses potential failure modes in designs and processes and prioritises preventive actions.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "EV Powertrain Fundamentals",
+      "domain": "Manufacturing Engineering",
+      "definition": "Explains how traction batteries, inverters, electric motors and charging systems work together in an electric vehicle.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "High-Voltage Vehicle Safety",
+      "domain": "Health, Safety & Environment",
+      "definition": "Isolates, verifies and works safely on high-voltage systems in electric and hybrid vehicles.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Functional Safety (ISO 26262)",
+      "domain": "Quality & Regulatory",
+      "definition": "Applies ISO 26262 methods to identify hazards and specify safety requirements for vehicle electrical and electronic systems.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Vehicle Diagnostics & OBD Systems",
+      "domain": "Operations & Maintenance",
+      "definition": "Uses diagnostic tools and on-board diagnostic data to locate and repair vehicle faults.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Statistical Process Control",
+      "domain": "Manufacturing Engineering",
+      "definition": "Uses control charts and capability indices to monitor process stability and prevent defects.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Measurement Systems Analysis",
+      "domain": "Quality & Regulatory",
+      "definition": "Evaluates gauges and measurement methods for repeatability and reproducibility before relying on their data.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Automotive Cybersecurity (ISO/SAE 21434)",
+      "domain": "Risk & Compliance",
+      "definition": "Applies ISO/SAE 21434 practices to assess and reduce cyber risks in connected vehicle systems.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Body-in-White Robotics & Automation",
+      "domain": "Manufacturing Engineering",
+      "definition": "Programs, maintains and troubleshoots robotic welding and joining cells used in vehicle body assembly.",
+      "scope": "industry",
+      "industries": [
+        "Automotive"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Warehouse Management Systems",
+      "domain": "Supply & Logistics",
+      "definition": "Uses a WMS to direct receiving, put-away, picking, replenishment and dispatch transactions.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Route Optimisation",
+      "domain": "Supply & Logistics",
+      "definition": "Plans vehicle routes and loads using optimisation tools to cut mileage, cost and emissions while meeting delivery windows.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Transport Management Systems",
+      "domain": "Supply & Logistics",
+      "definition": "Uses a TMS to plan, tender, track and settle freight movements across carriers.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Incoterms & International Shipping Documentation",
+      "domain": "Supply & Logistics",
+      "definition": "Applies Incoterms rules and prepares bills of lading, packing lists and commercial invoices correctly.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Customs Classification & Declarations",
+      "domain": "Quality & Regulatory",
+      "definition": "Classifies goods under the Harmonised System and prepares accurate import and export declarations.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Dangerous Goods Handling (ADR/IATA DGR)",
+      "domain": "Health, Safety & Environment",
+      "definition": "Classifies, packages, labels and documents hazardous goods for road and air transport under ADR and IATA rules.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Forklift & Material Handling Equipment Operation",
+      "domain": "Health, Safety & Environment",
+      "definition": "Operates counterbalance, reach and pallet trucks safely, including pre-use checks.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 1,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Fleet Management & Telematics",
+      "domain": "Operations & Maintenance",
+      "definition": "Uses telematics data to manage vehicle utilisation, maintenance schedules, fuel use and driver behaviour.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Driver Hours & Tachograph Compliance",
+      "domain": "Risk & Compliance",
+      "definition": "Plans and audits driver working time against drivers' hours rules using tachograph records.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Freight Procurement & Rate Management",
+      "domain": "Customer & Commercial",
+      "definition": "Runs freight tenders and maintains carrier rate cards, surcharges and contract terms.",
+      "scope": "industry",
+      "industries": [
+        "Logistics & Supply Chain"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Hypothesis-Driven Problem Structuring",
+      "domain": "Consulting & Advisory",
+      "definition": "Breaks client problems into issue trees and testable hypotheses to focus analysis on what matters.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Proposal & Bid Writing",
+      "domain": "Customer & Commercial",
+      "definition": "Writes persuasive, compliant proposals that set out approach, team, pricing and value for a client opportunity.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Financial Due Diligence",
+      "domain": "Consulting & Advisory",
+      "definition": "Analyses a target business's earnings quality, working capital and debt to inform transaction decisions.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Audit Methodology & Sampling",
+      "domain": "Quality & Regulatory",
+      "definition": "Plans and performs audit procedures, including risk assessment and statistical sampling, in line with auditing standards.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Professional Services Automation Tools",
+      "domain": "Digital & Data",
+      "definition": "Uses PSA platforms for resourcing, time capture, project billing and engagement reporting.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Engagement Financial Management",
+      "domain": "Customer & Commercial",
+      "definition": "Tracks fees, work-in-progress, write-offs and realisation for client engagements.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Supervisor",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Tax Compliance Fundamentals",
+      "domain": "Risk & Compliance",
+      "definition": "Prepares and reviews corporate and indirect tax computations and filings against current rules.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Anti-Money Laundering & KYC Checks",
+      "domain": "Risk & Compliance",
+      "definition": "Performs client identification, beneficial ownership and source-of-funds checks before and during engagements.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Operating Model Design",
+      "domain": "Consulting & Advisory",
+      "definition": "Designs how an organisation's structure, processes, roles and technology fit together to deliver its strategy.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services"
+      ],
+      "suggestedLevel": 4,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Business Case & Benefits Modelling",
+      "domain": "Consulting & Advisory",
+      "definition": "Builds options appraisals and benefits models that quantify costs, benefits and risks of an investment.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services",
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Personal Data Handling under GDPR",
+      "domain": "Risk & Compliance",
+      "definition": "Processes client or citizen personal data lawfully, including retention, subject access requests and breach reporting under GDPR.",
+      "scope": "industry",
+      "industries": [
+        "Professional Services",
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Public Procurement Regulations",
+      "domain": "Public Administration",
+      "definition": "Runs compliant public tenders, including procedure selection, evaluation, award and challenge periods.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Freedom of Information Request Handling",
+      "domain": "Public Administration",
+      "definition": "Logs, searches for, redacts and responds to freedom of information requests within statutory limits.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Policy Analysis & Impact Assessment",
+      "domain": "Public Administration",
+      "definition": "Analyses policy options and assesses their economic, social and regulatory impact using evidence.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Legislative & Regulatory Drafting",
+      "domain": "Public Administration",
+      "definition": "Drafts clear, enforceable regulations, statutory guidance and instructions to legal drafters.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 4,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Public Sector Budgeting & Fund Accounting",
+      "domain": "Public Administration",
+      "definition": "Prepares and monitors budgets under public sector accounting rules, including ring-fenced and grant funding.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist",
+        "Supervisor"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Grant Administration & Monitoring",
+      "domain": "Public Administration",
+      "definition": "Assesses grant applications, sets conditions and monitors recipients' spending and outcomes.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Records Management & Retention",
+      "domain": "Risk & Compliance",
+      "definition": "Classifies, stores and disposes of official records according to retention schedules and archiving rules.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Frontline",
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Public Consultation Management",
+      "domain": "Public Administration",
+      "definition": "Designs and runs public consultations and analyses responses to inform decisions.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Emergency Planning & Civil Contingencies",
+      "domain": "Health, Safety & Environment",
+      "definition": "Prepares, exercises and activates plans for responding to emergencies affecting the public.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": [
+        "Specialist",
+        "Leader"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Equality Impact Assessment",
+      "domain": "Risk & Compliance",
+      "definition": "Assesses how policies and services affect groups with protected characteristics and records mitigating actions.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Accessible Digital Public Services (WCAG)",
+      "domain": "Digital & Data",
+      "definition": "Builds and tests public-facing digital services against WCAG accessibility requirements.",
+      "scope": "industry",
+      "industries": [
+        "Public Sector"
+      ],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": [
+        "Specialist"
+      ],
+      "source": "Edstellar original"
+    }
+  ]
+}

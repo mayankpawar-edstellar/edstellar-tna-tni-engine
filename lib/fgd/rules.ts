@@ -1,14 +1,15 @@
 // Focus-group vocabulary and pure helpers (BRD v2.1 §6.6/§6.7) — client-safe, shared by the FGD
 // screens, the FGD API, AI synthesis and Consolidation so every surface uses the same values.
+import { tx } from "@/lib/i18n/config";
 
 /** Observation / theme root cause — exact BRD wording. */
-export const ROOT_CAUSES = ["Skill or knowledge", "Tooling", "Process", "Staffing or capacity", "Leadership or culture", "External"] as const;
+export const ROOT_CAUSES = [tx("Skill or knowledge"), tx("Tooling"), tx("Process"), tx("Staffing or capacity"), tx("Leadership or culture"), tx("External")] as const;
 /** Observation direction (NOT the theme verdict). */
-export const DIRECTIONS = ["Gap", "Strength", "Emerging need"] as const;
-export const SEVERITIES = ["High", "Medium", "Low"] as const;
+export const DIRECTIONS = [tx("Gap"), tx("Strength"), tx("Emerging need")] as const;
+export const SEVERITIES = [tx("High"), tx("Medium"), tx("Low")] as const;
 /** Theme-level verdict — the survey relation that triangulation and Reclassify act on. */
-export const VERDICTS = ["Corroborates", "Contradicts", "Extends"] as const;
-export const FG_STATUSES = ["Scheduled", "Invited", "Done"] as const;
+export const VERDICTS = [tx("Corroborates"), tx("Contradicts"), tx("Extends")] as const;
+export const FG_STATUSES = [tx("Scheduled"), tx("Invited"), tx("Done")] as const;
 export const DEFAULT_PARTICIPANT_ROLE = "Participant";
 export const DEFAULT_TARGET_SIZE = 8;
 

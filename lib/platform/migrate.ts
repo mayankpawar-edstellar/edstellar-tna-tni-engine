@@ -20,7 +20,14 @@ export function migrateSchema(schema: string): Promise<void> {
   const cli = path.join(process.cwd(), "node_modules", "prisma", "build", "index.js");
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [cli, "migrate", "deploy", "--schema", path.join(process.cwd(), "prisma", "schema.prisma")], {
-      env: { ...process.env, DATABASE_URL: schemaUrl(schema), PRISMA_HIDE_UPDATE_MESSAGE: "1" },
+      env: {
+        ...process.env,
+        DATABASE_URL: schemaUrl(schema),
+        PRISMA_HIDE_UPDATE_MESSAGE: "1",
+        CHECKPOINT_DISABLE: "1",
+        // Serverless functions (Vercel) have a read-only filesystem except /tmp; the CLI may cache there.
+        ...(process.env.VERCEL ? { HOME: "/tmp", XDG_CACHE_HOME: "/tmp" } : {}),
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";

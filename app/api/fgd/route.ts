@@ -1,3 +1,4 @@
+import { focusGroupsOff, FOCUS_GROUPS_OFF_MSG } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -12,6 +13,10 @@ import { cohortLoader } from "@/lib/fgd/cohort";
 import {
   DEFAULT_PARTICIPANT_ROLE, DEFAULT_TARGET_SIZE, DIRECTIONS, SEVERITIES, VERDICTS, isEmail, mergeInvite, namesIn, normRootCause, sameItem,
 } from "@/lib/fgd/rules";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // Focus-group management (BRD v2.1 §6.6): participant intake (manual entry here; bulk upload in
 // ./participants), group assignment + Auto-fill, groups & schedule, invites, observation capture and
@@ -31,14 +36,16 @@ const pickOf = <T extends string>(v: unknown, allowed: readonly T[], d: T): T =>
 const list = (v: unknown): string[] => Array.isArray(v) ? [...new Set(v.map((x) => String(x).trim()).filter(Boolean))] : [];
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "fgd.manage", "E"); // Facilitator or Programme Admin
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
+    if (await focusGroupsOff(org.id)) return NextResponse.json({ error: t(FOCUS_GROUPS_OFF_MSG) }, { status: 409 });
 
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid request") }, { status: 400 });
     const p = parsed.data as Record<string, unknown>;
     const S = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
     const rosterWhere = { OR: [{ organisationId: org.id }, { focusGroup: { organisationId: org.id } }] };
@@ -49,7 +56,7 @@ export async function POST(req: Request) {
       (await prisma.theme.findMany({ where: { organisationId: org.id }, select: { name: true, linkedItemName: true, linkedItemType: true } })).find((t) => sameItem(o, t));
     const noNames = async (note: string) => {
       const hits = namesIn(note, await rosterNames());
-      return hits.length ? `Evidence notes must not contain personal names (found: ${hits.join(", ")}).` : null;
+      return hits.length ? t("Evidence notes must not contain personal names (found: {names}).", { names: hits.join(", ") }) : null;
     };
 
     switch (p.action) {
@@ -58,11 +65,11 @@ export async function POST(req: Request) {
         // Manual entry: Name mandatory (rejected without), Department from the org pick-list, Role
         // optional (defaults to "Participant"), Email mandatory for invitation. Starts unassigned.
         const name = S("name").trim(), email = S("email").trim();
-        if (!name) return NextResponse.json({ error: "Name is required — a participant without a name can't be added." }, { status: 400 });
-        if (!email) return NextResponse.json({ error: "Email is required so the participant can be invited." }, { status: 400 });
-        if (!isEmail(email)) return NextResponse.json({ error: `"${email}" is not a valid email address.` }, { status: 400 });
+        if (!name) return NextResponse.json({ error: t("Name is required — a participant without a name can't be added.") }, { status: 400 });
+        if (!email) return NextResponse.json({ error: t("Email is required so the participant can be invited.") }, { status: 400 });
+        if (!isEmail(email)) return NextResponse.json({ error: t("\"{email}\" is not a valid email address.", { email }) }, { status: 400 });
         const dup = await prisma.fGParticipant.findFirst({ where: { AND: [rosterWhere, { email: { equals: email, mode: "insensitive" } }] } });
-        if (dup) return NextResponse.json({ error: `${dup.name} is already listed with ${email}.` }, { status: 409 });
+        if (dup) return NextResponse.json({ error: t("{name} is already listed with {email}.", { name: dup.name, email }) }, { status: 409 });
         const emp = await prisma.employee.findFirst({ where: { organisationId: org.id, OR: [{ workEmail: { equals: email, mode: "insensitive" } }, { fullName: { equals: name, mode: "insensitive" } }] }, select: { id: true, jobLevel: true, department: true } });
         const row = await prisma.fGParticipant.create({
           data: { organisationId: org.id, focusGroupId: null, employeeId: emp?.id ?? null, name, email, department: S("department").trim() || emp?.department || null, role: S("role").trim() || DEFAULT_PARTICIPANT_ROLE, jobLevel: emp?.jobLevel ?? null },
@@ -74,13 +81,13 @@ export async function POST(req: Request) {
         // Pick from the employee list: each selected employee is added once (already-listed people,
         // matched by employee link or email, are skipped). Starts unassigned, like the other intake paths.
         const ids = list(p.employeeIds);
-        if (!ids.length) return NextResponse.json({ error: "Select at least one employee." }, { status: 400 });
+        if (!ids.length) return NextResponse.json({ error: t("Select at least one employee.") }, { status: 400 });
         const emps = await prisma.employee.findMany({ where: { organisationId: org.id, active: true, id: { in: ids } }, select: { id: true, fullName: true, workEmail: true, department: true, jobLevel: true, jobRole: true } });
         const existing = await prisma.fGParticipant.findMany({ where: rosterWhere, select: { employeeId: true, email: true } });
         const seenEmp = new Set(existing.map((e) => e.employeeId).filter(Boolean));
         const seenEmail = new Set(existing.map((e) => (e.email ?? "").toLowerCase()).filter(Boolean));
         const fresh = emps.filter((e) => !seenEmp.has(e.id) && !(e.workEmail && seenEmail.has(e.workEmail.toLowerCase())));
-        if (!fresh.length) return NextResponse.json({ error: "Every selected employee is already listed." }, { status: 409 });
+        if (!fresh.length) return NextResponse.json({ error: t("Every selected employee is already listed.") }, { status: 409 });
         await prisma.fGParticipant.createMany({
           data: fresh.map((e) => ({
             organisationId: org.id, focusGroupId: null, employeeId: e.id, name: e.fullName, email: e.workEmail && isEmail(e.workEmail) ? e.workEmail : null,
@@ -92,9 +99,9 @@ export async function POST(req: Request) {
       }
       case "assignParticipant": {
         const gid = S("focusGroupId");
-        if (gid && !(await groupOf(gid))) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        if (gid && !(await groupOf(gid))) return NextResponse.json({ error: t("Unknown group.") }, { status: 404 });
         const row = await prisma.fGParticipant.findFirst({ where: { AND: [rosterWhere, { id: S("participantId") }] } });
-        if (!row) return NextResponse.json({ error: "Unknown participant." }, { status: 404 });
+        if (!row) return NextResponse.json({ error: t("Unknown participant.") }, { status: 404 });
         await prisma.fGParticipant.update({ where: { id: row.id }, data: { focusGroupId: gid || null, organisationId: org.id } });
         return NextResponse.json({ ok: true });
       }
@@ -107,7 +114,7 @@ export async function POST(req: Request) {
         // groups — each goes to the smallest group, preferring one without their department yet — so
         // groups stay balanced and cross-functional. Manual assignments are never touched.
         const groups = await prisma.focusGroup.findMany({ where: { organisationId: org.id }, select: { id: true } });
-        if (!groups.length) return NextResponse.json({ error: "Add a group first." }, { status: 400 });
+        if (!groups.length) return NextResponse.json({ error: t("Add a group first.") }, { status: 400 });
         const roster = await prisma.fGParticipant.findMany({ where: rosterWhere, select: { id: true, department: true, focusGroupId: true } });
         const todo = roster.filter((r) => !r.focusGroupId).sort((a, b) => (a.department ?? "").localeCompare(b.department ?? ""));
         if (!todo.length) return NextResponse.json({ ok: true, assigned: 0 });
@@ -159,15 +166,15 @@ export async function POST(req: Request) {
       }
       case "deleteGroup": {
         const g = await prisma.focusGroup.findFirst({ where: { id: S("focusGroupId"), organisationId: org.id }, include: { _count: { select: { participants: true, observations: true } } } });
-        if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
-        if (g._count.participants || g._count.observations) return NextResponse.json({ error: "Only an empty group (no members, no observations) can be removed." }, { status: 400 });
+        if (!g) return NextResponse.json({ error: t("Unknown group.") }, { status: 404 });
+        if (g._count.participants || g._count.observations) return NextResponse.json({ error: t("Only an empty group (no members, no observations) can be removed.") }, { status: 400 });
         await prisma.focusGroup.delete({ where: { id: g.id } });
         await logActivity({ actor: user, category: "Focus Groups", action: `Removed empty ${g.name}`, entityType: "FocusGroup", entityId: g.id });
         return NextResponse.json({ ok: true });
       }
       case "scheduleGroup": {
         const g = await groupOf(S("focusGroupId"));
-        if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        if (!g) return NextResponse.json({ error: t("Unknown group.") }, { status: 404 });
         const data: Record<string, unknown> = {};
         if (p.date !== undefined) data.scheduledAt = S("date") ? new Date(S("date") + "T00:00:00Z") : null;
         if (p.time !== undefined) data.scheduledTime = S("time") || null;
@@ -179,7 +186,7 @@ export async function POST(req: Request) {
       }
       case "markDone": {
         const g = await groupOf(S("focusGroupId"));
-        if (!g) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        if (!g) return NextResponse.json({ error: t("Unknown group.") }, { status: 404 });
         const status = p.done === false ? (g.invitedAt ? "Invited" : "Scheduled") : "Done";
         await prisma.focusGroup.update({ where: { id: g.id }, data: { status } });
         await logActivity({ actor: user, category: "Focus Groups", action: `${g.name} marked ${status}`, entityType: "FocusGroup", entityId: g.id, before: g.status, after: status });
@@ -188,7 +195,7 @@ export async function POST(req: Request) {
       case "saveInviteTemplate": {
         // "Edit template": stored in OrgSettings.fgd (audited by updateOrgSettings, actor = facilitator).
         const template = S("template");
-        if (template.trim().length < 20) return NextResponse.json({ error: "The invite template is too short." }, { status: 400 });
+        if (template.trim().length < 20) return NextResponse.json({ error: t("The invite template is too short.") }, { status: 400 });
         const s = await getOrgSettings(org.id);
         const duration = p.durationMinutes !== undefined ? Math.max(15, Math.min(480, Math.round(Number(p.durationMinutes) || s.fgd.durationMinutes))) : s.fgd.durationMinutes;
         await updateOrgSettings(org.id, { fgd: { ...s.fgd, inviteTemplate: template, durationMinutes: duration } }, user);
@@ -202,9 +209,9 @@ export async function POST(req: Request) {
         // through NotifyEngine; participants without an account get an email delivery record.
         const where = p.action === "inviteAll" ? { organisationId: org.id, status: { not: "Done" } } : { id: S("focusGroupId"), organisationId: org.id };
         const groups = await prisma.focusGroup.findMany({ where, include: { participants: { orderBy: { name: "asc" } } } });
-        if (!groups.length) return NextResponse.json({ error: "Unknown group." }, { status: 404 });
+        if (!groups.length) return NextResponse.json({ error: t("Unknown group.") }, { status: 404 });
         const ready = groups.filter((g) => g.scheduledAt && g.scheduledTime && g.location && g.participants.length);
-        if (!ready.length) return NextResponse.json({ error: "Set the date, time and location (and assign members) before sending invites." }, { status: 400 });
+        if (!ready.length) return NextResponse.json({ error: t("Set the date, time and location (and assign members) before sending invites.") }, { status: 400 });
         const settings = await getOrgSettings(org.id);
         const cycle = org.cycleName ?? "skills";
         let sent = 0;
@@ -241,9 +248,9 @@ export async function POST(req: Request) {
       case "addObservation": {
         const name = S("linkedItemName");
         const note = S("note").trim();
-        if (!name || !note) return NextResponse.json({ error: "Skill / competency and evidence note are required." }, { status: 400 });
+        if (!name || !note) return NextResponse.json({ error: t("Skill / competency and evidence note are required.") }, { status: 400 });
         const g = await groupOf(S("focusGroupId"));
-        if (!g) return NextResponse.json({ error: "Observations are captured per group — choose a group." }, { status: 400 });
+        if (!g) return NextResponse.json({ error: t("Observations are captured per group — choose a group.") }, { status: 400 });
         const bad = await noNames(note);
         if (bad) return NextResponse.json({ error: bad }, { status: 400 });
         const { type, key } = await resolveItem(org.id, name);
@@ -256,11 +263,11 @@ export async function POST(req: Request) {
       case "acceptObservations": {
         // "Accept all" for the remaining AI drafts: one audit entry for the batch.
         const g = await groupOf(S("focusGroupId"));
-        if (!g) return NextResponse.json({ error: "Observations are captured per group — choose a group." }, { status: 400 });
+        if (!g) return NextResponse.json({ error: t("Observations are captured per group — choose a group.") }, { status: 400 });
         const items = (Array.isArray(p.items) ? (p.items as Record<string, unknown>[]) : []).filter((o) => typeof o.linkedItemName === "string" && typeof o.note === "string" && (o.note as string).trim());
         const names = await rosterNames();
         const named = items.map((o) => namesIn(o.note as string, names)).flat();
-        if (named.length) return NextResponse.json({ error: `Evidence notes must not contain personal names (found: ${[...new Set(named)].join(", ")}). Modify those drafts first.` }, { status: 400 });
+        if (named.length) return NextResponse.json({ error: t("Evidence notes must not contain personal names (found: {names}). Modify those drafts first.", { names: [...new Set(named)].join(", ") }) }, { status: 400 });
         for (const o of items) {
           const { type, key } = await resolveItem(org.id, o.linkedItemName as string);
           await prisma.observation.create({ data: { organisationId: org.id, focusGroupId: g.id, linkedItemName: o.linkedItemName as string, linkedItemType: type, linkedItemKey: key, direction: pickOf(o.direction, DIRECTIONS, "Gap"), rootCause: normRootCause(o.rootCause as string), severity: pickOf(o.severity, SEVERITIES, "Medium"), note: (o.note as string).trim(), source: "ai" } });
@@ -270,15 +277,15 @@ export async function POST(req: Request) {
       }
       case "updateObservation": {
         const o = await prisma.observation.findFirst({ where: { id: S("observationId"), organisationId: org.id } });
-        if (!o) return NextResponse.json({ error: "Unknown observation." }, { status: 404 });
+        if (!o) return NextResponse.json({ error: t("Unknown observation.") }, { status: 404 });
         const lock = await lockedBy(o);
-        if (lock) return NextResponse.json({ error: `This observation has been synthesised into the theme "${lock.name}" and can no longer be edited.` }, { status: 409 });
+        if (lock) return NextResponse.json({ error: t("This observation has been synthesised into the theme \"{name}\" and can no longer be edited.", { name: lock.name }) }, { status: 409 });
         const data: Record<string, unknown> = {};
         if (typeof p.direction === "string") data.direction = pickOf(p.direction, DIRECTIONS, o.direction as (typeof DIRECTIONS)[number]);
         if (typeof p.severity === "string") data.severity = pickOf(p.severity, SEVERITIES, o.severity as (typeof SEVERITIES)[number]);
         if (typeof p.rootCause === "string") data.rootCause = normRootCause(S("rootCause"));
         if (typeof p.note === "string") {
-          if (!S("note").trim()) return NextResponse.json({ error: "The evidence note can't be empty." }, { status: 400 });
+          if (!S("note").trim()) return NextResponse.json({ error: t("The evidence note can't be empty.") }, { status: 400 });
           const bad = await noNames(S("note"));
           if (bad) return NextResponse.json({ error: bad }, { status: 400 });
           data.note = S("note").trim();
@@ -295,7 +302,7 @@ export async function POST(req: Request) {
         const o = await prisma.observation.findFirst({ where: { id: S("observationId"), organisationId: org.id } });
         if (!o) return NextResponse.json({ ok: true });
         const lock = await lockedBy(o);
-        if (lock) return NextResponse.json({ error: `This observation has been synthesised into the theme "${lock.name}" and can no longer be deleted.` }, { status: 409 });
+        if (lock) return NextResponse.json({ error: t("This observation has been synthesised into the theme \"{name}\" and can no longer be deleted.", { name: lock.name }) }, { status: 409 });
         await prisma.observation.delete({ where: { id: o.id } });
         return NextResponse.json({ ok: true });
       }
@@ -304,13 +311,13 @@ export async function POST(req: Request) {
       case "addTheme": {
         // Manual theme (the No-AI / Manual path for synthesis). Cohort derived like AI synthesis.
         const name = S("name").trim();
-        if (!name) return NextResponse.json({ error: "Theme name is required." }, { status: 400 });
+        if (!name) return NextResponse.json({ error: t("Theme name is required.") }, { status: 400 });
         const item = S("linkedItemName") || "net-new";
         const { type, key } = await resolveItem(org.id, item);
         const cohort = (await cohortLoader(org.id))({ linkedItemName: item, linkedItemType: type });
         const evidence = S("evidence").trim();
         if (evidence) { const bad = await noNames(evidence); if (bad) return NextResponse.json({ error: bad }, { status: 400 }); }
-        const t = await prisma.theme.create({
+        const created = await prisma.theme.create({
           data: {
             organisationId: org.id, name, linkedItemType: type, linkedItemKey: key, linkedItemName: type === "net-new" ? "net-new" : item,
             direction: pickOf(p.direction, DIRECTIONS, "Gap"), severity: pickOf(p.severity, SEVERITIES, "Medium"), rootCause: normRootCause(S("rootCause")),
@@ -320,13 +327,13 @@ export async function POST(req: Request) {
             affectedDepartmentsJson: JSON.stringify(cohort.departments), affectedRolesJson: JSON.stringify(cohort.roles), affectedLevelsJson: JSON.stringify(cohort.levels),
           },
         });
-        await logActivity({ actor: user, category: "Focus Groups", action: `Added theme "${t.name}" manually`, entityType: "Theme", entityId: t.id });
-        await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Manual", detail: `theme "${t.name}"`, entityType: "Theme", entityId: t.id });
-        return NextResponse.json({ ok: true, id: t.id });
+        await logActivity({ actor: user, category: "Focus Groups", action: `Added theme "${created.name}" manually`, entityType: "Theme", entityId: created.id });
+        await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Manual", detail: `theme "${created.name}"`, entityType: "Theme", entityId: created.id });
+        return NextResponse.json({ ok: true, id: created.id });
       }
       case "updateTheme": {
         const theme = await prisma.theme.findFirst({ where: { id: S("themeId"), organisationId: org.id } });
-        if (!theme) return NextResponse.json({ error: "Unknown theme." }, { status: 404 });
+        if (!theme) return NextResponse.json({ error: t("Unknown theme.") }, { status: 404 });
         const data: Record<string, unknown> = {};
         // Reclassify: verdict, root cause, severity → reclassified flag + before/after audit.
         const before: Record<string, unknown> = {}, after: Record<string, unknown> = {};
@@ -358,9 +365,9 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true, reclassified: reclassify });
       }
       case "confirmTheme": {
-        const t = await prisma.theme.findFirst({ where: { id: S("themeId"), organisationId: org.id } });
-        if (!t) return NextResponse.json({ error: "Unknown theme." }, { status: 404 });
-        const theme = await prisma.theme.update({ where: { id: t.id }, data: { status: "confirmed" } });
+        const found = await prisma.theme.findFirst({ where: { id: S("themeId"), organisationId: org.id } });
+        if (!found) return NextResponse.json({ error: t("Unknown theme.") }, { status: 404 });
+        const theme = await prisma.theme.update({ where: { id: found.id }, data: { status: "confirmed" } });
         await logActivity({ actor: user, category: "Focus Groups", action: `Confirmed theme "${theme.name}"`, entityType: "Theme", entityId: theme.id });
         await logAiAction({ actor: user, step: "Focus-group synthesis", action: "Accept", detail: `confirmed theme "${theme.name}"`, entityType: "Theme", entityId: theme.id });
         return NextResponse.json({ ok: true });
@@ -370,7 +377,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
       default:
-        return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+        return NextResponse.json({ error: t("Unknown action") }, { status: 400 });
     }
   });
 }

@@ -7,6 +7,7 @@ import { cycleHeadline } from "@/lib/analysis/dashboard";
 import { getProgrammes } from "@/lib/analysis/tni";
 import { getOrgSettings } from "@/lib/settings";
 import { PageHeader } from "@/components/PageHeader";
+import { getT } from "@/lib/i18n/server";
 import { AnalyticsClient, type AnalyticsData, type PeriodData, type PeriodMode } from "@/components/analytics/AnalyticsClient";
 
 // Analytics (BRD v2.1 §7.5) — illustrative cycle-over-cycle. The CURRENT point of every panel is the
@@ -41,8 +42,9 @@ const SCALE: Record<PeriodMode, number> = { quarterly: 1, halfyearly: 2, yearly:
 export async function AnalyticsView() {
   const user = await requireUser();
   const org = await getActiveOrg();
-  if (!org) return <><PageHeader title="Analytics" subtitle="Cycle-over-cycle trends." /><div className="emptybox">No cycle.</div></>;
-  if (!can(user.role, "analytics.view", "V")) return <><PageHeader title="Analytics" subtitle="Programme Admin and HR Head view." /><div className="emptybox">Your role does not have access to Analytics.</div></>;
+  const t = await getT();
+  if (!org) return <><PageHeader title={t("Analytics")} subtitle={t("Cycle-over-cycle trends.")} /><div className="emptybox">{t("No cycle.")}</div></>;
+  if (!can(user.role, "analytics.view", "V")) return <><PageHeader title={t("Analytics")} subtitle={t("Programme Admin and HR Head view.")} /><div className="emptybox">{t("Your role does not have access to Analytics.")}</div></>;
 
   const [gaps, anchor, settings, programmes, plan] = await Promise.all([
     computeEmployeeGaps(org.id),
@@ -122,7 +124,7 @@ export async function AnalyticsView() {
   };
   return (
     <>
-      <PageHeader title="Analytics" subtitle="An illustrative cycle-over-cycle comparison. This is a single-cycle engine: the current period is always the live cycle figure, and only the prior periods are a seeded, clearly labelled baseline — not multi-cycle predictive intelligence." />
+      <PageHeader title={t("Analytics")} subtitle={t("An illustrative cycle-over-cycle comparison. This is a single-cycle engine: the current period is always the live cycle figure, and only the prior periods are a seeded, clearly labelled baseline — not multi-cycle predictive intelligence.")} />
       <AnalyticsClient data={data} />
     </>
   );

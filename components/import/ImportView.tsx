@@ -5,21 +5,24 @@ import { PageHeader } from "@/components/PageHeader";
 import { Icon } from "@/components/Icon";
 import { ImportHub, type BatchStatus, type SourceSummary } from "@/components/import/ImportHub";
 import { loadImportContext, importReadiness } from "@/lib/sanitise/context";
+import { getIntlTag, getT } from "@/lib/i18n/server";
 
 const parse = (j: string | null): Record<string, unknown> => { try { return j ? JSON.parse(j) : {}; } catch { return {}; } };
 
 export async function ImportView() {
   const org = await getActiveOrg();
+  const t = await getT();
+  const tag = await getIntlTag();
 
   if (!org || !org.setupComplete) {
     return (
       <>
-        <PageHeader title="Data Import" subtitle="The single place all client data comes in." />
+        <PageHeader title={t("Data Import")} subtitle={t("The single place all client data comes in.")} />
         <div className="emptybox">
-          <div style={{ fontWeight: 600, color: "var(--ink)" }}>Complete organisation setup first</div>
-          <div>Data Import unlocks once the organisation is set up — its fields and job-level bands define how imported data is mapped and validated.</div>
+          <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("Complete organisation setup first")}</div>
+          <div>{t("Data Import unlocks once the organisation is set up — its fields and job-level bands define how imported data is mapped and validated.")}</div>
           <Link href="/setup" className="btn" style={{ marginTop: 10, textDecoration: "none" }}>
-            <Icon name="building" size={15} style={{ verticalAlign: -3, marginRight: 6 }} /> Go to Organisation Setup
+            <Icon name="building" size={15} style={{ verticalAlign: -3, marginRight: 6 }} /> {t("Go to Organisation Setup")}
           </Link>
         </div>
       </>
@@ -43,10 +46,10 @@ export async function ImportView() {
     const text = typeof st.summary === "string" ? st.summary : "";
     if (source === "jd") {
       const roles = text.match(/(\d+)\s+roles?\s+parsed/i)?.[1];
-      return { count: roles ? `${roles} roles parsed` : text || null, fileName: b?.fileName ?? null, updatedAt: b?.updatedAt.toISOString() ?? null };
+      return { count: roles ? (roles === "1" ? t("1 role parsed") : t("{n} roles parsed", { n: roles })) : text || null, fileName: b?.fileName ?? null, updatedAt: b?.updatedAt.toISOString() ?? null };
     }
     const comps = text.match(/(\d+)\s+competenc(?:y|ies)\s+parsed/i)?.[1];
-    return { count: comps ? `${comps} competencies parsed` : text || null, fileName: b?.fileName ?? null, updatedAt: b?.updatedAt.toISOString() ?? null };
+    return { count: comps ? (comps === "1" ? t("1 competency parsed") : t("{n} competencies parsed", { n: comps })) : text || null, fileName: b?.fileName ?? null, updatedAt: b?.updatedAt.toISOString() ?? null };
   };
   const empBatch = batch("employeeMaster");
   const empStats = parse(empBatch?.statsJson ?? null);
@@ -58,7 +61,7 @@ export async function ImportView() {
       cfStatus={statusOf("competencyFramework")}
       employeeCount={empCount}
       employeeSummary={{
-        count: statusOf("employeeMaster") === "applied" ? `${empCount.toLocaleString()} employees imported` : null,
+        count: statusOf("employeeMaster") === "applied" ? (empCount === 1 ? t("1 employee imported") : t("{n} employees imported", { n: empCount.toLocaleString(tag) })) : null,
         fileName: typeof empStats.source === "string" ? empStats.source : empBatch?.fileName ?? null,
         updatedAt: empBatch?.updatedAt.toISOString() ?? null,
         flagged, excluded,

@@ -1,10 +1,11 @@
 // The three framework sources (BRD v2.1 §6.1/§6.2): employee master, JD tables and the framework
 // workbook — their status, parsed tables and the Data Context Meter that gates the build.
 import "server-only";
-import { promises as fs } from "fs";
 import { prisma } from "@/lib/db/prisma";
 import { readWorkbook } from "@/lib/framework/workbook";
+import { readStoredFile, refName } from "@/lib/storage";
 import { parseJdWorkbook, parseCfWorkbook, jdStats, cfStats, type JdTables, type CfTables, type JdStats, type CfStats } from "@/lib/framework/tables";
+import { translate, type TFn } from "@/lib/i18n/config";
 
 export interface SourceBatch<T, S> {
   status: string; // not_started | in_progress | applied
@@ -33,7 +34,9 @@ export const readStats = (json: string | null | undefined): StoredStats => { try
 async function tablesFromFile(filePath: string | null, fileName: string | null, kind: "jd" | "cf") {
   if (!filePath) return null;
   try {
-    const sheets = readWorkbook(await fs.readFile(filePath), fileName || filePath);
+    const buf = await readStoredFile(filePath);
+    if (!buf) return null;
+    const sheets = readWorkbook(buf, fileName || refName(filePath));
     if (!sheets) return null;
     return kind === "jd" ? parseJdWorkbook(sheets) : parseCfWorkbook(sheets);
   } catch { return null; }
@@ -67,18 +70,18 @@ export async function loadSources(organisationId: string): Promise<Sources> {
  * Build gate (BRD v2.1 §6.1/§6.2): setup complete, all three sources applied, and the Data
  * Context Meter Ready or an acknowledged Review. Returns the blocking message, or null.
  */
-export function buildGate(setupComplete: boolean, s: Sources, acknowledgedReview: boolean): { error: string; needsAck?: boolean } | null {
-  if (!setupComplete) return { error: "Complete organisation setup first." };
+export function buildGate(setupComplete: boolean, s: Sources, acknowledgedReview: boolean, t: TFn = (en, v) => translate({}, en, v)): { error: string; needsAck?: boolean } | null {
+  if (!setupComplete) return { error: t("Complete organisation setup first.") };
   const missing = [
-    !s.employee.applied && "the employee master",
-    s.jd.status !== "applied" && "the job descriptions",
-    s.cf.status !== "applied" && "the competency framework",
+    !s.employee.applied && t("the employee master"),
+    s.jd.status !== "applied" && t("the job descriptions"),
+    s.cf.status !== "applied" && t("the competency framework"),
   ].filter(Boolean) as string[];
-  if (missing.length) return { error: `Apply all three sources in Data Import first — still to apply: ${missing.join(", ")}.` };
-  if (!s.jd.tables || !s.jd.tables.roleSkills.length) return { error: "The applied job descriptions have no role → skill requirements. Re-upload the JD workbook." };
+  if (missing.length) return { error: t("Apply all three sources in Data Import first — still to apply: {missing}.", { missing: missing.join(", ") }) };
+  if (!s.jd.tables || !s.jd.tables.roleSkills.length) return { error: t("The applied job descriptions have no role → skill requirements. Re-upload the JD workbook.") };
   const band = s.employee.meter?.band;
-  if (band === "Not ready") return { error: `The Data Context Meter is Not ready (${s.employee.meter!.score}%). Fix the employee data in Data Import before building the framework.` };
-  if (band === "Review" && !acknowledgedReview) return { error: `The Data Context Meter is at Review (${s.employee.meter!.score}%). Acknowledge the review to continue.`, needsAck: true };
+  if (band === "Not ready") return { error: t("The Data Context Meter is Not ready ({score}%). Fix the employee data in Data Import before building the framework.", { score: s.employee.meter!.score }) };
+  if (band === "Review" && !acknowledgedReview) return { error: t("The Data Context Meter is at Review ({score}%). Acknowledge the review to continue.", { score: s.employee.meter!.score }), needsAck: true };
   return null;
 }
 

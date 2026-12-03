@@ -3,6 +3,7 @@
 // table so the UI can poll progress. Work runs async after the HTTP response returns.
 import "server-only";
 import { prisma, inCurrentTenant } from "@/lib/db/prisma";
+import { runInBackground } from "@/lib/jobs/background";
 
 export interface JobContext {
   jobId: string;
@@ -26,10 +27,10 @@ export async function startJob<T>(
     },
   });
 
-  // Fire-and-forget; do not await so the caller can return the job id. The job keeps the
-  // organisation (tenant) of the request that started it.
+  // Runs after the response (so the caller can return the job id) and keeps a serverless
+  // function alive until it finishes. The job keeps the organisation (tenant) of the request.
   const run = await inCurrentTenant(() => runJob(job.id, worker));
-  void run();
+  runInBackground(run, `job ${job.id}`);
   return job.id;
 }
 

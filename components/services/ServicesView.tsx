@@ -10,6 +10,7 @@ import { CURRENCIES } from "@/lib/constants";
 import { PageHeader } from "@/components/PageHeader";
 import { ServicesClient, type ServicesData } from "@/components/services/ServicesClient";
 import { CATALOGUE, OFFER, TIMELINES, budgetRanges } from "@/components/services/catalogue";
+import { getT } from "@/lib/i18n/server";
 
 const LEADERSHIP = /leader|leadership|supervis|manag|coach|people/i;
 
@@ -18,7 +19,8 @@ const LEADERSHIP = /leader|leadership|supervis|manag|coach|people/i;
 export async function ServicesView() {
   const user = await requireUser();
   const org = await getActiveOrg();
-  if (!org) return <><PageHeader title="Edstellar Services" subtitle="Needs-to-offering bridge." /><div className="emptybox">No cycle.</div></>;
+  const t = await getT();
+  if (!org) return <><PageHeader title={t("Edstellar Services")} subtitle={t("Needs-to-offering bridge.")} /><div className="emptybox">{t("No cycle.")}</div></>;
 
   const gaps = await computeEmployeeGaps(org.id);
   const [programmes, nonTraining] = await Promise.all([getProgrammes(org.id), computeNonTraining(org.id)]);
@@ -35,14 +37,14 @@ export async function ServicesView() {
 
   const recommended: ServicesData["recommended"] = [];
   const c1 = head.items.filter((i) => i.itemType === "skill" && i.criticality === "C1" && i.gap > 0);
-  if (c1.length) recommended.push({ nm: OFFER.compliance, reason: `${c1.length} critical (C1) skill gap${c1.length === 1 ? "" : "s"} — e.g. ${c1.slice(0, 2).map((i) => i.name).join(", ")}.` });
-  if (priority.length) recommended.push({ nm: OFFER.ct, reason: `${priority.length} priority (High-band) programme${priority.length === 1 ? "" : "s"} — e.g. ${priority.slice(0, 2).map((p) => p.name).join(", ")} — suit an end-to-end managed programme.` });
+  if (c1.length) recommended.push({ nm: OFFER.compliance, reason: c1.length === 1 ? t("1 critical (C1) skill gap — e.g. {examples}.", { examples: c1.slice(0, 2).map((i) => i.name).join(", ") }) : t("{n} critical (C1) skill gaps — e.g. {examples}.", { n: c1.length, examples: c1.slice(0, 2).map((i) => i.name).join(", ") }) });
+  if (priority.length) recommended.push({ nm: OFFER.ct, reason: priority.length === 1 ? t("1 priority (High-band) programme — e.g. {examples} — suit an end-to-end managed programme.", { examples: priority.slice(0, 2).map((p) => p.name).join(", ") }) : t("{n} priority (High-band) programmes — e.g. {examples} — suit an end-to-end managed programme.", { n: priority.length, examples: priority.slice(0, 2).map((p) => p.name).join(", ") }) });
   const leaderProgs = [...programmes.map((p) => p.name), ...priority.map((p) => p.name)].filter((n) => LEADERSHIP.test(n));
   const leaderPeople = new Set(gaps.filter((g) => g.gap > 0 && (LEADERSHIP.test(g.role) || LEADERSHIP.test(g.level))).map((g) => g.employeeId)).size;
-  if (leaderProgs.length || leaderPeople) recommended.push({ nm: OFFER.leadership, reason: leaderProgs.length ? `Leadership / supervisor programme${leaderProgs.length === 1 ? "" : "s"} in the plan — ${[...new Set(leaderProgs)].slice(0, 2).join(", ")}.` : `${leaderPeople} people in supervisor or leadership roles carry a gap.` });
-  if (nonTraining.length) recommended.push({ nm: OFFER.od, reason: `${nonTraining.length} contradicted gap${nonTraining.length === 1 ? "" : "s"} routed to non-training (process, tooling or organisational cause).` });
-  if (head.paired && head.perceptionPct > 0) recommended.push({ nm: OFFER.talent, reason: `${head.perceptionPct}% of paired self and manager ratings diverge by 0.3 or more — objective assessment adds evidence.` });
-  recommended.push({ nm: OFFER.sip, reason: "Keep this cycle's skills data live between cycles — recommended for every organisation." });
+  if (leaderProgs.length || leaderPeople) recommended.push({ nm: OFFER.leadership, reason: leaderProgs.length ? (leaderProgs.length === 1 ? t("Leadership / supervisor programme in the plan — {examples}.", { examples: [...new Set(leaderProgs)].slice(0, 2).join(", ") }) : t("Leadership / supervisor programmes in the plan — {examples}.", { examples: [...new Set(leaderProgs)].slice(0, 2).join(", ") })) : t("{n} people in supervisor or leadership roles carry a gap.", { n: leaderPeople }) });
+  if (nonTraining.length) recommended.push({ nm: OFFER.od, reason: nonTraining.length === 1 ? t("1 contradicted gap routed to non-training (process, tooling or organisational cause).") : t("{n} contradicted gaps routed to non-training (process, tooling or organisational cause).", { n: nonTraining.length }) });
+  if (head.paired && head.perceptionPct > 0) recommended.push({ nm: OFFER.talent, reason: t("{pct}% of paired self and manager ratings diverge by 0.3 or more — objective assessment adds evidence.", { pct: head.perceptionPct }) });
+  recommended.push({ nm: OFFER.sip, reason: t("Keep this cycle's skills data live between cycles — recommended for every organisation.") });
 
   // "Prefill from my needs": offerings matched to the priority programmes.
   const prefill = new Set<string>();
@@ -64,7 +66,7 @@ export async function ServicesView() {
   };
   return (
     <>
-      <PageHeader title="Edstellar Services" subtitle="A needs-to-offering bridge: connects the cycle's identified needs to Edstellar's offerings. It is a bridge, not a marketplace — it does not transact." />
+      <PageHeader title={t("Edstellar Services")} subtitle={t("A needs-to-offering bridge: connects the cycle's identified needs to Edstellar's offerings. It is a bridge, not a marketplace — it does not transact.")} />
       <ServicesClient data={data} />
     </>
   );

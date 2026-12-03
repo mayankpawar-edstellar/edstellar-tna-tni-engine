@@ -4,9 +4,19 @@ import { homeForRole, ROLE_META } from "@/lib/constants";
 import { loadProfileData, NO_MANAGER } from "@/lib/profile";
 import { AuthCard } from "@/components/AuthCard";
 import { ProfileForm } from "@/components/profile/ProfileForm";
+import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Your profile · Edstellar TNA / TNI" };
+
+/** Puts `node` where `token` sits in an already-translated sentence (keeps inline markup). */
+function wrap(s: string, token: string, node: React.ReactNode) {
+  const [a, b = ""] = s.split(token);
+  return <>{a}{node}{b}</>;
+}
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Your profile · Edstellar TNA / TNI") };
+}
 
 // First-sign-in profile. Also reachable later (?edit=1) to update the same details.
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
@@ -15,6 +25,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   if (user.profileComplete && !sp.edit) redirect("/" + homeForRole(user.role));
   const d = await loadProfileData(user);
+  const t = await getT();
   const e = d.employee;
   let ext: Record<string, string> = {};
   try { ext = e?.extendedJson ? JSON.parse(e.extendedJson) : {}; } catch { ext = {}; }
@@ -27,9 +38,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
     ...Object.fromEntries(Object.entries(ext).map(([k, v]) => ["x:" + k, String(v ?? "")])),
   };
   return (
-    <AuthCard wide foot={<>Signed in as {user.email} · {ROLE_META[user.role].label}</>}>
+    <AuthCard wide foot={<>{t("Signed in as {email}", { email: user.email })} · {t(ROLE_META[user.role].label)}</>}>
       <p className="login-lead">
-        {user.profileComplete ? "Update your details." : <>Welcome to <b>{d.orgName || "the TNA / TNI Engine"}</b>, {user.name}. Before you continue, please complete your profile — these are the details we hold for everyone taking part in the training-needs cycle. Fields marked <span style={{ color: "var(--g-hi)" }}>*</span> are required.</>}
+        {user.profileComplete ? t("Update your details.") : <>{wrap(t("Welcome to {org}, {name}.", { name: user.name }), "{org}", <b>{d.orgName || t("the TNA / TNI Engine")}</b>)} {t("Before you continue, please complete your profile — these are the details we hold for everyone taking part in the training-needs cycle.")} {wrap(t("Fields marked {star} are required."), "{star}", <span style={{ color: "var(--g-hi)" }}>*</span>)}</>}
       </p>
       <ProfileForm
         fields={(d.ctx?.fields ?? []).map((f) => ({ key: f.key, label: f.label, req: f.req, dataType: f.dataType, options: f.options }))}

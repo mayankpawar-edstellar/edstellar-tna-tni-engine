@@ -10,6 +10,7 @@ import { getRoleInstrument } from "@/lib/survey/instrument";
 import { getOrgSettings } from "@/lib/settings";
 import { CRIT_WEIGHT, type Criticality } from "@/lib/constants";
 import { coverageBand, DEFAULT_SETTINGS } from "@/lib/rules";
+import { tx } from "@/lib/i18n/config";
 
 /** @deprecated v2.1 — the threshold is OrgSettings.reqThreshold (default 20). Kept for old imports. */
 export const REQ_THRESHOLD = DEFAULT_SETTINGS.reqThreshold;
@@ -166,9 +167,9 @@ export interface ConsolidatedRequest {
 
 /** Disposition rules: matched → fold; net-new ≥ threshold → propose; net-new < threshold → review; individual → IDPs. */
 export function offeredDisposition(match: MatchClass, count: number, threshold: number): Disposition {
-  if (match === "gap") return "Fold into existing programme";
-  if (match === "individual") return "Send to IDPs";
-  return count >= threshold ? "Propose as programme" : "Route to review";
+  if (match === "gap") return tx("Fold into existing programme");
+  if (match === "individual") return tx("Send to IDPs");
+  return count >= threshold ? tx("Propose as programme") : tx("Route to review");
 }
 
 const normKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");

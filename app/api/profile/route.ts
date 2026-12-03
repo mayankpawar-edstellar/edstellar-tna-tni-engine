@@ -8,6 +8,7 @@ import { findOwnEmployee, NO_MANAGER } from "@/lib/profile";
 import { logActivity } from "@/lib/activity";
 import { homeForRole } from "@/lib/constants";
 import { isFullAccess } from "@/lib/auth/rbac";
+import { getT } from "@/lib/i18n/server";
 
 // Save the first-sign-in profile onto the user's Employee record (creating it when the person is
 // not on the employee master yet) and mark the profile complete. Every Required field of the
@@ -16,13 +17,14 @@ const schema = z.object({ values: z.record(z.string(), z.union([z.string(), z.bo
 const CORE_TEXT = ["department", "businessUnit", "jobRole", "location", "team", "employmentType"] as const;
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser({ allowIncompleteProfile: true });
-    if (user.isPlatformStaff) return NextResponse.json({ error: "Edstellar staff don't have a profile here." }, { status: 400 });
+    if (user.isPlatformStaff) return NextResponse.json({ error: t("Edstellar staff don't have a profile here.") }, { status: 400 });
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Your organisation isn't set up yet." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Your organisation isn't set up yet.") }, { status: 400 });
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid profile." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid profile.") }, { status: 400 });
     const raw = parsed.data.values;
     const val = (k: string) => { const x = raw[k]; return typeof x === "string" ? x.trim().slice(0, 500) : typeof x === "number" ? String(x) : ""; };
 
@@ -33,26 +35,26 @@ export async function POST(req: Request) {
       .map((f) => f.key);
     if (missing.length) {
       const labels = missing.map((k) => ctx.fields.find((f) => f.key === k)?.label ?? k);
-      return NextResponse.json({ error: `Please fill: ${labels.join(", ")}.`, missing }, { status: 400 });
+      return NextResponse.json({ error: t("Please fill: {labels}.", { labels: labels.join(", ") }), missing }, { status: 400 });
     }
     if (ctx.bands.length && val("jobLevel") && !ctx.bands.some((b) => b.code === val("jobLevel"))) {
-      return NextResponse.json({ error: "Pick your job level from the list.", missing: ["jobLevel"] }, { status: 400 });
+      return NextResponse.json({ error: t("Pick your job level from the list."), missing: ["jobLevel"] }, { status: 400 });
     }
     const days = val("availableTrainingDays");
-    if (days && (!/^\d+$/.test(days) || Number(days) > 365)) return NextResponse.json({ error: "Available training days must be a whole number.", missing: ["availableTrainingDays"] }, { status: 400 });
+    if (days && (!/^\d+$/.test(days) || Number(days) > 365)) return NextResponse.json({ error: t("Available training days must be a whole number."), missing: ["availableTrainingDays"] }, { status: 400 });
 
     // Which Employee record is this person?
     let emp = await findOwnEmployee(user, org.id);
     if (!emp) {
       const code = val("employeeCode");
-      if (!code) return NextResponse.json({ error: "Employee ID is required.", missing: ["employeeCode"] }, { status: 400 });
+      if (!code) return NextResponse.json({ error: t("Employee ID is required."), missing: ["employeeCode"] }, { status: 400 });
       const byCode = await prisma.employee.findUnique({
         where: { organisationId_employeeCode: { organisationId: org.id, employeeCode: code } },
         select: { id: true, workEmail: true, user: { select: { id: true } } },
       });
       if (byCode) {
         const sameEmail = !byCode.workEmail || byCode.workEmail.toLowerCase() === user.email.toLowerCase();
-        if (byCode.user || !sameEmail) return NextResponse.json({ error: "That Employee ID belongs to someone else on the employee master. Check it with your administrator.", missing: ["employeeCode"] }, { status: 409 });
+        if (byCode.user || !sameEmail) return NextResponse.json({ error: t("That Employee ID belongs to someone else on the employee master. Check it with your administrator."), missing: ["employeeCode"] }, { status: 409 });
         emp = await findOwnEmployee({ ...user, employeeId: byCode.id }, org.id);
       }
     }
@@ -66,7 +68,7 @@ export async function POST(req: Request) {
     };
     const managerId = await resolveManager("manager");
     const secondaryManagerId = await resolveManager("secondaryManager");
-    if (managerId === "bad" || secondaryManagerId === "bad") return NextResponse.json({ error: "Pick your manager from the list.", missing: ["manager"] }, { status: 400 });
+    if (managerId === "bad" || secondaryManagerId === "bad") return NextResponse.json({ error: t("Pick your manager from the list."), missing: ["manager"] }, { status: 400 });
 
     let ext: Record<string, unknown> = {};
     try { ext = emp?.extendedJson ? JSON.parse(emp.extendedJson) : {}; } catch { ext = {}; }

@@ -11,6 +11,7 @@ import { ROLE_META, PROFICIENCY_SCALE } from "@/lib/constants";
 import { getAllRoleInstruments, DEFAULT_SHAPE } from "@/lib/survey/instrument";
 import { computeEmployeeGaps, getGapAnchor, roleItemMatrix, roleOrderKeys, sortRoles, type MatrixData } from "@/lib/analysis/gaps";
 import { bandLabel, type GapAnchor } from "@/lib/rules";
+import { getT } from "@/lib/i18n/server";
 
 export interface GapRecord {
   e: string; // employeeId
@@ -121,10 +122,11 @@ export async function buildGapData(organisationId: string, user: SessionUser, op
   ];
 
   // Active data scope label (filters may narrow it further on the client).
-  let scopeLabel = "Organisation";
-  if (scopeKind === "department") scopeLabel = `Department: ${(await resolveEmployeeContext(user)).department ?? "—"}`;
-  else if (scopeKind === "team") scopeLabel = "Your team";
-  else if (scopeKind === "own") scopeLabel = "Your own record";
+  const t = await getT();
+  let scopeLabel = t("Organisation");
+  if (scopeKind === "department") scopeLabel = t("Department: {name}", { name: (await resolveEmployeeContext(user)).department ?? "—" });
+  else if (scopeKind === "team") scopeLabel = t("Your team");
+  else if (scopeKind === "own") scopeLabel = t("Your own record");
 
   return {
     anchor, orgAnchor, canSetAnchor: can(user.role, "org.setup", "F"),

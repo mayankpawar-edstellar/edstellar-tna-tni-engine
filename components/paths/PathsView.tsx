@@ -8,6 +8,7 @@ import { getOrgSettings } from "@/lib/settings";
 import { PageHeader } from "@/components/PageHeader";
 import { PathsClient, type PathsData } from "@/components/paths/PathsClient";
 import { loadPath, redactForEmployee } from "@/components/paths/pathData";
+import { getT } from "@/lib/i18n/server";
 
 /**
  * Learning paths (BRD §6.10, v2.1).
@@ -19,8 +20,9 @@ import { loadPath, redactForEmployee } from "@/components/paths/pathData";
  */
 export async function PathsView({ fixedEmployeeId, scopeIds, initialEmployeeId, restricted }: { fixedEmployeeId?: string; scopeIds?: string[]; initialEmployeeId?: string; restricted?: boolean }) {
   const user = await requireUser();
+  const t = await getT();
   const org = await getActiveOrg();
-  if (!org) return <><PageHeader title="Learning Paths" subtitle="AI-personalised, sequenced paths." /><div className="emptybox">No cycle.</div></>;
+  if (!org) return <><PageHeader title={t("Learning Paths")} subtitle={t("AI-personalised, sequenced paths.")} /><div className="emptybox">{t("No cycle.")}</div></>;
 
   const settings = await getOrgSettings(org.id);
   const allGaps = await computeEmployeeGaps(org.id);
@@ -30,7 +32,7 @@ export async function PathsView({ fixedEmployeeId, scopeIds, initialEmployeeId, 
   const withGaps = [...new Map(gaps.map((g) => [g.employeeId, { id: g.employeeId, name: g.employeeName, role: g.role, dept: g.department }])).values()].sort((a, b) => a.name.localeCompare(b.name));
 
   if (withGaps.length === 0) {
-    return <><PageHeader title="Learning Paths" subtitle="AI-personalised, sequenced learning paths per employee, paced against available training capacity." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No paths yet</div><div>Learning paths are sequenced from each person&apos;s gaps once the survey has ratings.</div></div></>;
+    return <><PageHeader title={t("Learning Paths")} subtitle={t("AI-personalised, sequenced learning paths per employee, paced against available training capacity.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No paths yet")}</div><div>{t("Learning paths are sequenced from each person's gaps once the survey has ratings.")}</div></div></>;
   }
 
   // ?emp= deep link (e.g. from a development plan) preselects that person when they are in scope.

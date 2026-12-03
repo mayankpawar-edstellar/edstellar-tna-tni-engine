@@ -6,6 +6,8 @@ import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
 
 // Edstellar Services request (BRD v2.1 §7.4) — a bridge, not a marketplace. Persisted as a
 // ServiceRequest, Edstellar is notified, the requester gets a confirmation, one Activity Log entry.
@@ -19,14 +21,15 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "services.request", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
     const d = schema.parse(await req.json());
     const services = [...new Set(d.services)];
-    if (services.length === 0) return NextResponse.json({ error: "Select at least one service." }, { status: 400 });
+    if (services.length === 0) return NextResponse.json({ error: t("Select at least one service.") }, { status: 400 });
     const clean = (s?: string) => (s && s.trim() ? s.trim() : null);
 
     const sr = await prisma.serviceRequest.create({
@@ -43,7 +46,7 @@ export async function POST(req: Request) {
     if (to) await notify({ event: "services.request", channel: "email", title: `Edstellar Services request — ${org.name}`, body: summary, payload: { ...payload, to } });
     else await notify({ event: "services.request", title: `Edstellar Services request submitted — ${org.name}`, body: summary, recipientRoles: ["PROGRAM_ADMIN", "HR_HEAD"], payload, link: "services" });
     // Confirmation to the requester.
-    await notify({ event: "services.request.confirmation", title: "Your Edstellar Services request was received", body: `Edstellar will follow up within two business days. ${summary}`, recipientIds: [user.id], payload, link: "services" });
+    await notify({ event: "services.request.confirmation", title: tx("Your Edstellar Services request was received"), body: `Edstellar will follow up within two business days. ${summary}`, recipientIds: [user.id], payload, link: "services" });
 
     await logActivity({ actor: user, category: "Services", action: `Submitted an Edstellar Services request (${services.length} service${services.length === 1 ? "" : "s"})`, entityType: "ServiceRequest", entityId: sr.id, after: payload });
     return NextResponse.json({ ok: true, id: sr.id });

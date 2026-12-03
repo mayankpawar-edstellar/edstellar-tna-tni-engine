@@ -6,12 +6,14 @@ import { resolveEmployeeContext } from "@/lib/auth/scope";
 import { computeRoadmap, loadRoadmapPlan, isoDay } from "@/lib/analysis/roadmap";
 import { DEFAULT_FACILITATOR, DEFAULT_LOCATION, VIRTUAL_LOCATION, EXTERNAL_FACILITATOR } from "@/lib/analysis/calendar";
 import { PageHeader } from "@/components/PageHeader";
+import { getT } from "@/lib/i18n/server";
 import { CalendarClient, type CalendarData } from "@/components/calendar/CalendarClient";
 
 export async function CalendarView() {
   const user = await requireUser();
   const org = await getActiveOrg();
-  if (!org) return <><PageHeader title="Training Calendar" subtitle="Draft, constrained, then locked." /><div className="emptybox">No cycle.</div></>;
+  const t = await getT();
+  if (!org) return <><PageHeader title={t("Training Calendar")} subtitle={t("Draft, constrained, then locked.")} /><div className="emptybox">{t("No cycle.")}</div></>;
 
   const [plan, rmPlan, rm] = await Promise.all([
     prisma.calendarPlan.findUnique({ where: { organisationId: org.id }, include: { events: { orderBy: [{ startDate: "asc" }, { cohortIndex: "asc" }] } } }),

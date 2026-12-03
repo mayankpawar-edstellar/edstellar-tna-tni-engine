@@ -9,6 +9,10 @@ import { loadImportContext, fillFromExisting } from "@/lib/sanitise/context";
 import { logActivity } from "@/lib/activity";
 import { inviteEmployeesWithoutLogin } from "@/lib/auth/invites";
 import { isWritable, computeDelta, isMassDeactivation, MASS_DEACTIVATION_SHARE } from "@/lib/hris/delta";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // Apply (BRD v2.1 §6.1): writes the staged rows as the cycle's employee master.
 // - Every row with an Employee ID + full name is written; missing / invalid values stay blank,
@@ -36,16 +40,17 @@ const schema = z.object({
 const s = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : String(v));
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "data.import", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
 
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid rows" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid rows") }, { status: 400 });
     const { method, deactivateMissing } = parsed.data;
-    if (!parsed.data.rows.length) return NextResponse.json({ error: "Nothing is staged to apply." }, { status: 400 });
+    if (!parsed.data.rows.length) return NextResponse.json({ error: t("Nothing is staged to apply.") }, { status: 400 });
 
     const ctx = await loadImportContext(org);
     const existing = await prisma.employee.findMany({
@@ -65,7 +70,7 @@ export async function POST(req: Request) {
     });
 
     const toWrite = result.cleaned.filter((r: CleanRow) => isWritable(r));
-    if (!toWrite.length) return NextResponse.json({ error: "No row has both an Employee ID and a full name — nothing can be applied." }, { status: 400 });
+    if (!toWrite.length) return NextResponse.json({ error: t("No row has both an Employee ID and a full name — nothing can be applied.") }, { status: 400 });
 
     // Fields the source doesn't carry at all (unmapped) must not wipe what is already on file.
     const provided = new Set(staged.flatMap((r) => Object.keys(r)));
@@ -84,10 +89,10 @@ export async function POST(req: Request) {
       if (method === "Excel" || risky) {
         return NextResponse.json({
           error: delta.idMismatch
-            ? `This would deactivate ${leaving} employees, but many "new" records match existing people by email or ID format — the source may write Employee IDs differently. Nothing was applied.`
+            ? t("This would deactivate {leaving} employees, but many \"new\" records match existing people by email or ID format — the source may write Employee IDs differently. Nothing was applied.", { leaving })
             : method === "Excel"
-              ? `This re-import replaces the employee master and would deactivate ${leaving} employee${leaving === 1 ? "" : "s"} not in the file. Nothing was applied — confirm the replacement first.`
-              : `This would deactivate ${leaving} of ${delta.activeExisting} active employees (over ${Math.round(MASS_DEACTIVATION_SHARE * 100)}%). Nothing was applied — confirm the mass deactivation in the dry-run if this is intended.`,
+              ? (leaving === 1 ? t("This re-import replaces the employee master and would deactivate 1 employee not in the file. Nothing was applied — confirm the replacement first.") : t("This re-import replaces the employee master and would deactivate {leaving} employees not in the file. Nothing was applied — confirm the replacement first.", { leaving }))
+              : t("This would deactivate {leaving} of {activeExisting} active employees (over {percent}%). Nothing was applied — confirm the mass deactivation in the dry-run if this is intended.", { leaving, activeExisting: delta.activeExisting, percent: Math.round(MASS_DEACTIVATION_SHARE * 100) }),
           code: "MASS_DEACTIVATION", leaving,
         }, { status: 409 });
       }

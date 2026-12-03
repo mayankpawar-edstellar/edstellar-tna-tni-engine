@@ -9,12 +9,13 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import type { AiMode, AiStep } from "@/lib/ai/steps";
+import { tx } from "@/lib/i18n/config";
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5";
 
 export class AiNotConfiguredError extends Error {
   status = 503;
-  constructor(message = "AI is not configured. Set ANTHROPIC_API_KEY in .env.local to enable AI features.") {
+  constructor(message: string = tx("AI is not configured. Set ANTHROPIC_API_KEY in .env.local to enable AI features.")) {
     super(message);
     this.name = "AiNotConfiguredError";
   }
@@ -64,10 +65,10 @@ function endpointFor(mode: AiMode): { key: string; model: string; make: () => An
 }
 
 const NOT_CONFIGURED: Record<AiMode, string> = {
-  "Standard": "AI is not configured. Set ANTHROPIC_API_KEY in .env.local to enable AI features.",
-  "Private AI": "Private AI is selected but no in-tenancy endpoint is configured. Set PRIVATE_AI_BASE_URL (your Bedrock / Vertex gateway), or switch mode on the AI & Deployment page.",
-  "Air-gapped": "Air-gapped mode is selected but no self-hosted model endpoint is configured. Set AIRGAP_BASE_URL, or switch mode on the AI & Deployment page.",
-  "No-AI": "AI is disabled (No-AI mode) — every step runs its manual path.",
+  "Standard": tx("AI is not configured. Set ANTHROPIC_API_KEY in .env.local to enable AI features."),
+  "Private AI": tx("Private AI is selected but no in-tenancy endpoint is configured. Set PRIVATE_AI_BASE_URL (your Bedrock / Vertex gateway), or switch mode on the AI & Deployment page."),
+  "Air-gapped": tx("Air-gapped mode is selected but no self-hosted model endpoint is configured. Set AIRGAP_BASE_URL, or switch mode on the AI & Deployment page."),
+  "No-AI": tx("AI is disabled (No-AI mode) — every step runs its manual path."),
 };
 
 /** Throws AiNotConfiguredError when the given mode has no usable model endpoint. */
@@ -100,6 +101,8 @@ export async function complete(prompt: string, opts: CompleteOptions = {}): Prom
     assertModeConfigured(mode);
   }
   const ep = endpointFor(mode)!;
+  // Model change log: records the model the first time it is used, and every change after.
+  await (await import("@/lib/ai/governance")).recordModelInUse(mode, opts.model || ep.model).catch((e) => console.error("[ai] model log failed", e));
   let c = clients.get(ep.key);
   if (!c) { c = ep.make(); clients.set(ep.key, c); }
 

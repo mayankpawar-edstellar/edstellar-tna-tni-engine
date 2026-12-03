@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db/prisma";
 import { ROLE_META } from "@/lib/constants";
 import type { SessionUser } from "@/lib/auth/session";
 import { can, type Action, type PermLevel } from "@/lib/auth/rbac";
+import { tx } from "@/lib/i18n/config";
 
 // A where-fragment that matches nothing (safe default-deny).
 const MATCH_NONE: Prisma.EmployeeWhereInput = { id: "__no_access__" };
@@ -64,7 +65,7 @@ export async function canAccessEmployee(user: SessionUser, employeeId: string): 
 /** Thrown by assertCan; API routes translate this to a 403. */
 export class ForbiddenError extends Error {
   status = 403;
-  constructor(message = "Forbidden") {
+  constructor(message: string = tx("Forbidden")) {
     super(message);
     this.name = "ForbiddenError";
   }

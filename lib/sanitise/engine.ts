@@ -9,6 +9,7 @@
 // problems (stored as Employee.issuesJson) and, when the field is Required, the row is excluded
 // from assessment until fixed. Dispositions: Auto (applied + audited), Review (Accept / Skip —
 // department alias, duplicate merge), Flag (cannot be fixed by a rule).
+import { tx } from "@/lib/i18n/config";
 
 export type RuleAction = "auto" | "review" | "flag";
 
@@ -121,9 +122,9 @@ const TITLE_CANON: Record<string, string> = {
 // The top of the hierarchy legitimately has no manager (§6.1): flagged, but still assessed.
 const NOT_EXCLUDING = new Set(["manager", "secondaryManager"]);
 const LABEL: Record<string, string> = {
-  employeeCode: "Employee ID", fullName: "Full name", workEmail: "Work email", department: "Department", businessUnit: "Business Unit",
-  jobRole: "Job role / title", jobLevel: "Job level / band", manager: "Reporting manager", secondaryManager: "Secondary (dotted-line) manager",
-  consent: "Consent flag", location: "Location / Site", team: "Team", employmentType: "Employment type", availableTrainingDays: "Available training days",
+  employeeCode: tx("Employee ID"), fullName: tx("Full name"), workEmail: tx("Work email"), department: tx("Department"), businessUnit: tx("Business Unit"),
+  jobRole: tx("Job role / title"), jobLevel: tx("Job level / band"), manager: tx("Reporting manager"), secondaryManager: tx("Secondary (dotted-line) manager"),
+  consent: tx("Consent flag"), location: tx("Location / Site"), team: tx("Team"), employmentType: tx("Employment type"), availableTrainingDays: tx("Available training days"),
 };
 
 function s(v: unknown): string {
@@ -206,28 +207,28 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
     };
     const flagInvalid = (field: string, value: string, why: string) => {
       invalid.add(field);
-      if (!issues.includes("Invalid / unknown value")) issues.push("Invalid / unknown value");
+      if (!issues.includes(tx("Invalid / unknown value"))) issues.push(tx("Invalid / unknown value"));
       problems.push(`Invalid ${label(field)}: ${value}${why ? ` (${why})` : ""}`);
-      dryRun.push({ row: rowNum, field, before: value, after: "(blank) — flagged", rule: "Validity check", act: "flag" });
+      dryRun.push({ row: rowNum, field, before: value, after: tx("(blank) — flagged"), rule: tx("Validity check"), act: "flag" });
     };
 
     // --- Format normalisation (auto) ---
-    out.employeeCode = record("employeeCode", s(raw.employeeCode), normWhitespace(s(raw.employeeCode)), "Trim + collapse", "auto") || undefined;
-    out.fullName = record("fullName", s(raw.fullName), normWhitespace(s(raw.fullName)), "Trim + collapse", "auto") || undefined;
+    out.employeeCode = record("employeeCode", s(raw.employeeCode), normWhitespace(s(raw.employeeCode)), tx("Trim + collapse"), "auto") || undefined;
+    out.fullName = record("fullName", s(raw.fullName), normWhitespace(s(raw.fullName)), tx("Trim + collapse"), "auto") || undefined;
     const emailBefore = s(raw.workEmail);
-    const email = record("workEmail", emailBefore, normWhitespace(emailBefore).toLowerCase(), "Email normalisation", "auto");
-    if (email && !EMAIL_RE.test(email)) flagInvalid("workEmail", email, "not an email address");
+    const email = record("workEmail", emailBefore, normWhitespace(emailBefore).toLowerCase(), tx("Email normalisation"), "auto");
+    if (email && !EMAIL_RE.test(email)) flagInvalid("workEmail", email, tx("not an email address"));
     else out.workEmail = email || undefined;
 
     const deptBefore = s(raw.department);
-    let dept = record("department", deptBefore, titleCase(normWhitespace(deptBefore)), "Trim + title case", "auto");
+    let dept = record("department", deptBefore, titleCase(normWhitespace(deptBefore)), tx("Trim + title case"), "auto");
     // --- Canonicalisation (review) — department alias to a canonical spelling ---
     if (dept) {
       const canon = deptCanon.get(aliasKey(dept));
       if (canon && canon !== dept) {
         const id = `${rowNum}:department`;
-        reviews.push({ id, row: rowNum, kind: "alias", field: "department", before: dept, after: canon, note: "Department alias → canonical name" });
-        dryRun.push({ row: rowNum, field: "department", before: dept, after: canon, rule: "Department alias", act: "review" });
+        reviews.push({ id, row: rowNum, kind: "alias", field: "department", before: dept, after: canon, note: tx("Department alias → canonical name") });
+        dryRun.push({ row: rowNum, field: "department", before: dept, after: canon, rule: tx("Department alias"), act: "review" });
         if (decisions[id] === "accept") dept = canon;
       }
     }
@@ -236,7 +237,7 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
     // Job-title canonicalisation (auto per §7.2 dispositions).
     const roleTrim = normWhitespace(s(raw.jobRole));
     const canonRole = TITLE_CANON[roleTrim.toLowerCase()];
-    out.jobRole = (canonRole ? record("jobRole", roleTrim, canonRole, "Job-title canonicalisation", "auto") : roleTrim) || undefined;
+    out.jobRole = (canonRole ? record("jobRole", roleTrim, canonRole, tx("Job-title canonicalisation"), "auto") : roleTrim) || undefined;
 
     out.businessUnit = normWhitespace(s(raw.businessUnit)) || undefined;
     out.location = normWhitespace(s(raw.location)) || undefined;
@@ -245,15 +246,15 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
     const days = normWhitespace(s(raw.availableTrainingDays));
     if (days) {
       if (/^\d+(\.\d+)?$/.test(days)) out.availableTrainingDays = String(Math.round(Number(days)));
-      else flagInvalid("availableTrainingDays", days, "not a number");
+      else flagInvalid("availableTrainingDays", days, tx("not a number"));
     }
 
     // Job level: must match a setup band. Unknown values are blanked + flagged, never written as-is.
     const levelRaw = normWhitespace(s(raw.jobLevel));
     if (levelRaw) {
       const hit = validLevels.size ? validLevels.get(levelRaw.toUpperCase()) : levelRaw.toUpperCase();
-      if (hit) out.jobLevel = record("jobLevel", s(raw.jobLevel), hit, "Level normalisation", "auto");
-      else flagInvalid("jobLevel", levelRaw, "not a band defined in setup");
+      if (hit) out.jobLevel = record("jobLevel", s(raw.jobLevel), hit, tx("Level normalisation"), "auto");
+      else flagInvalid("jobLevel", levelRaw, tx("not a band defined in setup"));
     }
 
     out.manager = normWhitespace(s(raw.manager)) || undefined;
@@ -265,10 +266,10 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
       if (CONSENT_YES.has(consentRaw)) out.consent = true;
       else if (CONSENT_NO.has(consentRaw)) {
         out.consent = false;
-        issues.push("PII / consent");
-        problems.push("Consent not given — excluded from individual analysis");
-        dryRun.push({ row: rowNum, field: "consent", before: s(raw.consent), after: "excluded from individual analysis", rule: "Consent handling", act: "flag" });
-      } else flagInvalid("consent", s(raw.consent), "expected yes / no");
+        issues.push(tx("PII / consent"));
+        problems.push(tx("Consent not given — excluded from individual analysis"));
+        dryRun.push({ row: rowNum, field: "consent", before: s(raw.consent), after: tx("excluded from individual analysis"), rule: tx("Consent handling"), act: "flag" });
+      } else flagInvalid("consent", s(raw.consent), tx("expected yes / no"));
     }
 
     // Extended / custom attributes (x:<name>): typed validation for custom fields.
@@ -277,8 +278,8 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
       const val = normWhitespace(s(v));
       if (!val) continue;
       const f = spec.get(k);
-      if (f?.dataType === "number" && !/^-?\d+(\.\d+)?$/.test(val.replace(/,/g, ""))) { flagInvalid(k, val, "not a number"); continue; }
-      if (f?.dataType === "date") { const iso = toIsoDate(val); if (!iso) { flagInvalid(k, val, "not a date"); continue; } out[k] = iso; continue; }
+      if (f?.dataType === "number" && !/^-?\d+(\.\d+)?$/.test(val.replace(/,/g, ""))) { flagInvalid(k, val, tx("not a number")); continue; }
+      if (f?.dataType === "date") { const iso = toIsoDate(val); if (!iso) { flagInvalid(k, val, tx("not a date")); continue; } out[k] = iso; continue; }
       if (f?.dataType === "picklist" && f.options?.length) {
         const opt = f.options.find((o) => o.toLowerCase() === val.toLowerCase());
         if (!opt) { flagInvalid(k, val, `not one of ${f.options.join(" / ")}`); continue; }
@@ -290,16 +291,16 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
     // --- Hard minimum: Employee ID + full name ---
     if (!out.employeeCode || !out.fullName) {
       out._rejected = true;
-      issues.push("Missing required field");
-      problems.push(`Cannot import — ${[!out.employeeCode && "Employee ID", !out.fullName && "Full name"].filter(Boolean).join(" and ")} missing (the minimum for a record)`);
+      issues.push(tx("Missing required field"));
+      problems.push(`Cannot import — ${[!out.employeeCode && tx("Employee ID"), !out.fullName && tx("Full name")].filter(Boolean).join(" and ")} missing (the minimum for a record)`);
     }
 
     // --- Completeness (flag): every field marked Required in setup ---
     out._invalid = [...invalid];
     const missing = missingRequired(out, required).filter((f) => !invalid.has(f));
-    missing.forEach((f) => dryRun.push({ row: rowNum, field: f, before: "(blank)", after: "— required —", rule: `Missing ${label(f)}`, act: "flag" }));
+    missing.forEach((f) => dryRun.push({ row: rowNum, field: f, before: "(blank)", after: tx("— required —"), rule: `Missing ${label(f)}`, act: "flag" }));
     if (missing.length) {
-      if (!issues.includes("Missing required field")) issues.push("Missing required field");
+      if (!issues.includes(tx("Missing required field"))) issues.push(tx("Missing required field"));
       problems.push(`Missing: ${missing.map(label).join(", ")}`);
     }
 
@@ -310,9 +311,9 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
     if (prior && !out._rejected) {
       const sameCode = !!code && prior.employeeCode === code;
       const id = `${rowNum}:duplicate`;
-      reviews.push({ id, row: rowNum, kind: "duplicate", field: sameCode ? "employeeCode" : "workEmail", before: sameCode ? code : mail, after: `merge into row ${prior._row}`, note: sameCode ? "Same Employee ID as an earlier row" : "Same work email as an earlier row" });
-      dryRun.push({ row: rowNum, field: sameCode ? "employeeCode" : "workEmail", before: code || mail, after: `merge into row ${prior._row}`, rule: "Record deduplication", act: "review" });
-      issues.push("Duplicate record");
+      reviews.push({ id, row: rowNum, kind: "duplicate", field: sameCode ? "employeeCode" : "workEmail", before: sameCode ? code : mail, after: `merge into row ${prior._row}`, note: sameCode ? tx("Same Employee ID as an earlier row") : tx("Same work email as an earlier row") });
+      dryRun.push({ row: rowNum, field: sameCode ? "employeeCode" : "workEmail", before: code || mail, after: `merge into row ${prior._row}`, rule: tx("Record deduplication"), act: "review" });
+      issues.push(tx("Duplicate record"));
       const d = decisions[id];
       // Undecided: a repeated Employee ID can't be two records → merge; an email-only match stays separate.
       const merge = d === "accept" || (d === undefined && sameCode);
@@ -335,15 +336,15 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
       const m = s(out[f]);
       if (!m) continue;
       if (m === code || m.toLowerCase() === mail) {
-        if (!issues.includes("Referential integrity")) issues.push("Referential integrity");
+        if (!issues.includes(tx("Referential integrity"))) issues.push(tx("Referential integrity"));
         problems.push(`${label(f)} is the employee themself: ${m}`);
-        dryRun.push({ row: rowNum, field: f, before: m, after: "self-reference — not linked", rule: "Referential integrity", act: "flag" });
+        dryRun.push({ row: rowNum, field: f, before: m, after: tx("self-reference — not linked"), rule: tx("Referential integrity"), act: "flag" });
         continue;
       }
       if (!codeSet.has(m) && !emailSet.has(m.toLowerCase())) {
-        if (!issues.includes("Referential integrity")) issues.push("Referential integrity");
+        if (!issues.includes(tx("Referential integrity"))) issues.push(tx("Referential integrity"));
         problems.push(`${label(f)} not found: ${m}`);
-        dryRun.push({ row: rowNum, field: f, before: m, after: "manager not found", rule: "Referential integrity", act: "flag" });
+        dryRun.push({ row: rowNum, field: f, before: m, after: tx("manager not found"), rule: tx("Referential integrity"), act: "flag" });
       }
     }
 
@@ -375,13 +376,13 @@ export function sanitise(rows: CanonRow[], ctx: SanitiseContext = {}): SanitiseR
   }
 
   // --- Issue summary ---
-  const issueTypes = ["Missing required field", "Invalid / unknown value", "Duplicate record", "Referential integrity", "PII / consent"];
+  const issueTypes = [tx("Missing required field"), tx("Invalid / unknown value"), tx("Duplicate record"), tx("Referential integrity"), tx("PII / consent")];
   const exemplar: Record<string, string> = {
-    "Missing required field": "Department blank",
-    "Invalid / unknown value": "Job level not a setup band",
-    "Duplicate record": "Same Employee ID twice",
-    "Referential integrity": "Manager ID not found",
-    "PII / consent": "Consent flag = no",
+    "Missing required field": tx("Department blank"),
+    "Invalid / unknown value": tx("Job level not a setup band"),
+    "Duplicate record": tx("Same Employee ID twice"),
+    "Referential integrity": tx("Manager ID not found"),
+    "PII / consent": tx("Consent flag = no"),
   };
   const issues: IssueSummary[] = issueTypes
     .map((type) => ({ type, n: cleaned.filter((r) => r._issues.includes(type)).length, ex: exemplar[type] }))

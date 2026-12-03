@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
+import { assertFullPlan } from "@/lib/plan";
 import { assertCan, canAccessEmployee } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { assertAiStep, logAiAction } from "@/lib/ai/governance";
@@ -9,6 +10,10 @@ import { computeEmployeeGaps, priorityScore } from "@/lib/analysis/gaps";
 import { generateLearningPath, buildManualPath, selectTopNeeds, type PathNeedInput, type SequenceOpts } from "@/lib/ai/learning-path";
 import { getOrgSettings } from "@/lib/settings";
 import { logActivity } from "@/lib/activity";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // mode "manual" = the rules-based path (no model call) used when the step is Manual / No-AI.
 const schema = z.object({ employeeId: z.string(), mode: z.enum(["ai", "manual"]).optional().default("ai") });
@@ -20,22 +25,24 @@ const schema = z.object({ employeeId: z.string(), mode: z.enum(["ai", "manual"])
  * replaced and returns to "unreviewed" (or "manual" when built by rule). A rebuild never wipes edits.
  */
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
+    await assertFullPlan(); // Free trial stops after Consolidation
     assertCan(user, "paths.edit", "E");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
     const { employeeId, mode } = schema.parse(await req.json());
-    if (!(await canAccessEmployee(user, employeeId))) return NextResponse.json({ error: "Not in your team." }, { status: 403 });
+    if (!(await canAccessEmployee(user, employeeId))) return NextResponse.json({ error: t("Not in your team.") }, { status: 403 });
     // Governance gate before any work (BRD §10.4): throws 409 when the step is Manual / No-AI.
     const gov = mode === "ai" ? await assertAiStep("Learning-path generation") : null;
 
     const employee = await prisma.employee.findFirst({ where: { id: employeeId, organisationId: org.id } });
-    if (!employee) return NextResponse.json({ error: "Employee not found" }, { status: 404 });
+    if (!employee) return NextResponse.json({ error: t("Employee not found") }, { status: 404 });
 
     const settings = await getOrgSettings(org.id);
     const gaps = (await computeEmployeeGaps(org.id)).filter((g) => g.employeeId === employeeId && g.gap > 0);
-    if (gaps.length === 0) return NextResponse.json({ error: "This employee has no open gaps to sequence." }, { status: 409 });
+    if (gaps.length === 0) return NextResponse.json({ error: t("This employee has no open gaps to sequence.") }, { status: 409 });
 
     const all: PathNeedInput[] = gaps.map((g) => ({ name: g.name, itemType: g.itemType, itemKey: g.itemKey, domain: g.domain, current: g.current, required: g.required, criticality: g.criticality, priority: priorityScore(g.gap, g.criticality) }));
     const needs = selectTopNeeds(all, settings.pathTopGaps);

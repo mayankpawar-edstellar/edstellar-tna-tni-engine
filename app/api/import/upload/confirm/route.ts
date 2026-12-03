@@ -8,6 +8,10 @@ import { logActivity } from "@/lib/activity";
 import { logAiAction } from "@/lib/ai/governance";
 import { readStats } from "@/lib/framework/sources";
 import { jdStats, cfStats, jdParsedLine, cfDetectedLine, parseLevel, type JdTables } from "@/lib/framework/tables";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // Confirm a parsed framework source (BRD v2.1 §6.2) — audited, never automatic.
 //  - jd  · "Confirm & hand off": applies the JD tables. On the AI path the reviewer either accepts
@@ -27,17 +31,18 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "framework.import", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid request") }, { status: 400 });
     const { source, action } = parsed.data;
 
     const batch = await prisma.importBatch.findUnique({ where: { organisationId_source: { organisationId: org.id, source } } });
-    if (!batch) return NextResponse.json({ error: "Upload the file first." }, { status: 400 });
+    if (!batch) return NextResponse.json({ error: t("Upload the file first.") }, { status: 400 });
     const st = readStats(batch.statsJson) as Record<string, unknown>;
 
     // Manual: discard the AI-parsed tables; the structured template is uploaded instead.
@@ -46,8 +51,8 @@ export async function POST(req: Request) {
       await logAiAction({ actor: user, step: "JD parsing", action: "Manual", detail: `AI-parsed ${batch.fileName ?? "JDs"} discarded — structured template to be used` });
       return NextResponse.json({ ok: true, status: "not_started" });
     }
-    if (st.parsing && !st.tables) return NextResponse.json({ error: "Still parsing — wait for the AI to finish." }, { status: 409 });
-    if (!st.tables) return NextResponse.json({ error: "Nothing parsed to confirm. Re-upload the file." }, { status: 400 });
+    if (st.parsing && !st.tables) return NextResponse.json({ error: t("Still parsing — wait for the AI to finish.") }, { status: 409 });
+    if (!st.tables) return NextResponse.json({ error: t("Nothing parsed to confirm. Re-upload the file.") }, { status: 400 });
 
     if (source === "jd") {
       let tables = st.tables as JdTables;
@@ -63,7 +68,7 @@ export async function POST(req: Request) {
         modified = JSON.stringify(tables) !== JSON.stringify(st.tables);
       }
       const stats = jdStats(tables);
-      if (!stats.skillRequirements) return NextResponse.json({ error: "No role → skill requirements to hand off." }, { status: 400 });
+      if (!stats.skillRequirements) return NextResponse.json({ error: t("No role → skill requirements to hand off.") }, { status: 400 });
       await prisma.importBatch.update({
         where: { id: batch.id },
         data: { status: "applied", statsJson: JSON.stringify({ ...st, tables, stats, appliedAt: new Date().toISOString(), modified }) },

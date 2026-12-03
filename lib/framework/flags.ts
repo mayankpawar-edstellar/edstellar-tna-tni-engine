@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db/prisma";
 import { critFromRequired } from "@/lib/rules";
 import { mergeSkillInto, refreshSkillAggregate, readProvenance } from "@/lib/framework/build";
 import { canonKey, FLAG_OPTIONS, placeholderStatement } from "@/lib/framework/tables";
+import { tx } from "@/lib/i18n/config";
 
 export class FlagError extends Error {}
 
@@ -19,8 +20,8 @@ export interface ResolveInput { resolution: string; targetSkillId?: string; valu
 /** Apply a resolution; returns the decision text recorded on the flag. */
 export async function applyFlagResolution(flagId: string, organisationId: string, input: ResolveInput): Promise<{ decision: string; flag: { id: string; item: string; kind: string } }> {
   const flag = await prisma.flagQueueItem.findFirst({ where: { id: flagId, organisationId } });
-  if (!flag) throw new FlagError("Flag not found");
-  if (flag.status !== "open") throw new FlagError("This flag is already resolved");
+  if (!flag) throw new FlagError(tx("Flag not found"));
+  if (flag.status !== "open") throw new FlagError(tx("This flag is already resolved"));
   const options = FLAG_OPTIONS[flag.kind] || [];
   if (!options.includes(input.resolution)) throw new FlagError(`Choose one of: ${options.join(", ")}`);
   let p: Payload = {};
@@ -43,9 +44,9 @@ export async function applyFlagResolution(flagId: string, organisationId: string
           if (s) await prisma.skill.update({ where: { id: s.id }, data: { confirmed: true, provenanceJson: JSON.stringify({ ...readProvenance(s.provenanceJson), confirmedBy: input.actorName }) } });
         }
       } else if (input.resolution === "Map to existing") {
-        if (!input.targetSkillId) throw new FlagError("Choose the existing skill to map to");
+        if (!input.targetSkillId) throw new FlagError(tx("Choose the existing skill to map to"));
         const target = await prisma.skill.findFirst({ where: { id: input.targetSkillId, organisationId } });
-        if (!target) throw new FlagError("Skill not found");
+        if (!target) throw new FlagError(tx("Skill not found"));
         if (p.skillId) { await mergeSkillInto(p.skillId, target.id); retarget = { from: p.skillId, to: target.id }; }
         decision = `Mapped to "${target.name}"`;
       } else if (p.skillId) {
@@ -58,9 +59,9 @@ export async function applyFlagResolution(flagId: string, organisationId: string
     case "alias": {
       if (input.resolution === "Merge into existing") {
         const targetId = input.targetSkillId || p.targetSkillId;
-        if (!targetId) throw new FlagError("Choose the existing skill to merge into");
+        if (!targetId) throw new FlagError(tx("Choose the existing skill to merge into"));
         const target = await prisma.skill.findFirst({ where: { id: targetId, organisationId } });
-        if (!target) throw new FlagError("Skill not found");
+        if (!target) throw new FlagError(tx("Skill not found"));
         if (p.skillId) { await mergeSkillInto(p.skillId, target.id); retarget = { from: p.skillId, to: target.id }; }
         decision = `Merged into "${target.name}"`;
       }
@@ -68,7 +69,7 @@ export async function applyFlagResolution(flagId: string, organisationId: string
     }
     case "level": {
       const level = Number(input.resolution.replace(/\D/g, ""));
-      if (!(level >= 1 && level <= 4)) throw new FlagError("Set a level from L1 to L4");
+      if (!(level >= 1 && level <= 4)) throw new FlagError(tx("Set a level from L1 to L4"));
       if (p.itemType === "competency" && p.competencyId && p.roleId) {
         await prisma.roleCompetency.upsert({
           where: { roleId_competencyId: { roleId: p.roleId, competencyId: p.competencyId } },
@@ -124,7 +125,7 @@ export async function applyFlagResolution(flagId: string, organisationId: string
     }
     case "definition": {
       const text = (input.value || "").trim();
-      if (!text) throw new FlagError("Enter the competency definition");
+      if (!text) throw new FlagError(tx("Enter the competency definition"));
       if (p.competencyId) await prisma.competency.update({ where: { id: p.competencyId }, data: { definition: text, definitionMissing: false, isModified: true } });
       decision = "Definition added";
       break;

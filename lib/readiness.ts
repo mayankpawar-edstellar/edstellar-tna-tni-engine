@@ -7,6 +7,8 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
 import type { StageState } from "@/lib/constants";
+import { parseSettings, cycleFlow } from "@/lib/rules";
+import { tx } from "@/lib/i18n/config";
 
 export interface Readiness {
   setupDone: boolean;
@@ -19,6 +21,11 @@ export interface Readiness {
   surveyStatus: string | null; // draft | live | closed
   // v2.1 stage artifacts
   frameworkUnlockReason: string | null; // framework back in Draft after an HR Head unlock
+  /** Cycle design (Organisation Setup): focus groups in the flow, Other Assessments tab shown. */
+  fgdEnabled: boolean;
+  otherEnabled: boolean;
+  otherAssessments: number;
+  otherAssessmentsCompleted: number;
   focusGroups: number;
   themes: number;
   themesConfirmed: number;
@@ -27,6 +34,7 @@ export interface Readiness {
   tniProgrammes: number;
   tniSent: boolean; // TNI sent to roadmap
   idpItems: number;
+  idpFinalised: boolean; // Development Plans step marked complete
   learningPaths: number;
   roadmapStatus: string | null; // draft | constrained | locked
   roadmapUnlockReason: string | null;
@@ -37,8 +45,9 @@ export interface Readiness {
 
 const EMPTY: Readiness = {
   setupDone: false, employeesDone: false, jdDone: false, cfDone: false, importDone: false, frameworkBuilt: false,
-  frameworkLocked: false, surveyStatus: null, frameworkUnlockReason: null, focusGroups: 0, themes: 0, themesConfirmed: 0,
-  tnaStatus: null, tnaUnlockReason: null, tniProgrammes: 0, tniSent: false, idpItems: 0, learningPaths: 0,
+  frameworkLocked: false, surveyStatus: null, frameworkUnlockReason: null,
+  fgdEnabled: true, otherEnabled: false, otherAssessments: 0, otherAssessmentsCompleted: 0, focusGroups: 0, themes: 0, themesConfirmed: 0,
+  tnaStatus: null, tnaUnlockReason: null, tniProgrammes: 0, tniSent: false, idpItems: 0, idpFinalised: false, learningPaths: 0,
   roadmapStatus: null, roadmapUnlockReason: null, roadmapSentToCalendar: false, calendarStatus: null, calendarUnlockReason: null,
 };
 
@@ -67,6 +76,8 @@ export async function getReadiness(): Promise<Readiness> {
   const cfDone = applied("competencyFramework");
   const frameworkBuilt = !!fv && skillCount > 0;
   const themeCount = themes.reduce((n, t) => n + t._count._all, 0);
+  const settings = parseSettings(org.settingsJson);
+  const flow = cycleFlow(settings);
   const draft = (s: { status: string; unlockReason: string | null } | null) => (s && s.status !== "locked" && s.unlockReason ? s.unlockReason : null);
   return {
     setupDone: org.setupComplete,
@@ -76,6 +87,10 @@ export async function getReadiness(): Promise<Readiness> {
     frameworkLocked: fv?.status === "locked",
     surveyStatus: survey?.status ?? null,
     frameworkUnlockReason: draft(fv),
+    fgdEnabled: flow.focusGroups,
+    otherEnabled: flow.otherAssessments,
+    otherAssessments: settings.otherAssessments.length,
+    otherAssessmentsCompleted: settings.otherAssessments.filter((a) => a.status === "Completed").length,
     focusGroups: fgCount,
     themes: themeCount,
     themesConfirmed: themes.find((t) => t.status === "confirmed")?._count._all ?? 0,
@@ -84,6 +99,7 @@ export async function getReadiness(): Promise<Readiness> {
     tniProgrammes: tniCount,
     tniSent: !!org.tniSentToRoadmapAt,
     idpItems: idpCount,
+    idpFinalised: !!org.idpFinalisedAt,
     learningPaths: pathCount,
     roadmapStatus: roadmap?.status ?? null,
     roadmapUnlockReason: draft(roadmap),
@@ -117,7 +133,7 @@ export interface StageStatus {
 /** Each stage with its upstream dependency (whose gate must pass before this screen is editable). */
 const UPSTREAM: Record<string, string | null> = {
   setup: null, import: "setup", framework: "import", survey: "framework", survey_analysis: "survey",
-  fgd: "survey_analysis", consolidation: "fgd", gaps: "consolidation", tna: "gaps", tni: "tna",
+  other_assessments: "setup", fgd: "survey_analysis", consolidation: "fgd", gaps: "consolidation", tna: "gaps", tni: "tna",
   // §2.2 stage 13 is "Development Plans + Learning Paths" — both read from the TNI hand-off.
   idp: "tni", paths: "tni", roadmap: "tni", calendar: "roadmap",
 };
@@ -126,26 +142,31 @@ export function pipelineStages(r: Readiness): StageStatus[] {
   const st = (done: boolean, started: boolean): StageState => (done ? "done" : started ? "now" : "todo");
   const surveyDeployed = r.surveyStatus === "live" || r.surveyStatus === "closed";
   const surveyClosed = r.surveyStatus === "closed";
-  const fgdDone = r.themes > 0 && r.themesConfirmed === r.themes;
+  // Focus groups switched off in Organisation Setup: the stage leaves the path and Consolidation
+  // follows straight on from the closed survey (viewGate skips stages that aren't in the list).
+  const fgdDone = !r.fgdEnabled || (r.themes > 0 && r.themesConfirmed === r.themes);
+  const reconciled = r.fgdEnabled ? tx("survey and focus-group signals are reconciled") : tx("survey signals are consolidated");
   const tnaLocked = r.tnaStatus === "locked";
   const roadmapLocked = r.roadmapStatus === "locked";
   const calendarLocked = r.calendarStatus === "locked";
   const importAll = r.importDone;
   const s: StageStatus[] = [
-    { id: "setup", label: "Organisation Setup", state: st(r.setupDone, true), gate: r.setupDone, gateText: "setup is complete" },
-    { id: "import", label: "Data Import", state: st(importAll, r.setupDone && (r.employeesDone || r.jdDone || r.cfDone)), gate: r.importDone, gateText: "all three sources are applied" },
-    { id: "framework", label: "Framework", state: st(r.frameworkLocked, r.frameworkBuilt), gate: r.frameworkLocked, gateText: "the framework is locked", revision: r.frameworkUnlockReason },
-    { id: "survey", label: "Survey", state: st(surveyClosed, r.surveyStatus != null), gate: surveyDeployed, gateText: "the survey is deployed" },
-    { id: "survey_analysis", label: "Survey analysis", state: st(surveyClosed, surveyDeployed), gate: surveyClosed, gateText: "the survey has closed and its analysis is ready" },
-    { id: "fgd", label: "Focus Groups", state: st(fgdDone, r.focusGroups > 0 || r.themes > 0), gate: fgdDone, gateText: "all focus-group themes are confirmed" },
-    { id: "consolidation", label: "Consolidation", state: st(fgdDone && surveyClosed, surveyClosed), gate: fgdDone && surveyClosed, gateText: "survey and focus-group signals are reconciled" },
-    { id: "gaps", label: "Gap Analysis", state: st(fgdDone && surveyClosed, surveyClosed), gate: fgdDone && surveyClosed, gateText: "gap analysis is final" },
-    { id: "tna", label: "TNA Report", state: st(tnaLocked, r.tnaStatus != null), gate: tnaLocked, gateText: "the TNA report is locked", revision: r.tnaUnlockReason },
-    { id: "tni", label: "TNI & Programmes", state: st(r.tniSent, r.tniProgrammes > 0), gate: r.tniSent, gateText: "the TNI is sent to the roadmap" },
-    { id: "idp", label: "Development Plans", state: st(r.tniSent && r.idpItems > 0, r.idpItems > 0 || tnaLocked), gate: true, gateText: "" },
-    { id: "paths", label: "Learning Paths", state: st(r.tniSent && r.learningPaths > 0, r.learningPaths > 0), gate: true, gateText: "" },
-    { id: "roadmap", label: "Roadmap", state: st(roadmapLocked, r.roadmapStatus != null), gate: roadmapLocked, gateText: "the roadmap is locked", revision: r.roadmapUnlockReason },
-    { id: "calendar", label: "Training Calendar", state: st(calendarLocked, r.calendarStatus != null), gate: calendarLocked, gateText: "the calendar is locked", revision: r.calendarUnlockReason },
+    { id: "setup", label: tx("Organisation Setup"), state: st(r.setupDone, true), gate: r.setupDone, gateText: tx("setup is complete") },
+    { id: "import", label: tx("Data Import"), state: st(importAll, r.setupDone && (r.employeesDone || r.jdDone || r.cfDone)), gate: r.importDone, gateText: tx("all three sources are applied") },
+    { id: "framework", label: tx("Framework"), state: st(r.frameworkLocked, r.frameworkBuilt), gate: r.frameworkLocked, gateText: tx("the framework is locked"), revision: r.frameworkUnlockReason },
+    { id: "survey", label: tx("Survey"), state: st(surveyClosed, r.surveyStatus != null), gate: surveyDeployed, gateText: tx("the survey is deployed") },
+    { id: "survey_analysis", label: tx("Survey analysis"), state: st(surveyClosed, surveyDeployed), gate: surveyClosed, gateText: tx("the survey has closed and its analysis is ready") },
+    // Optional: supporting evidence only, so it never blocks a downstream stage.
+    ...(r.otherEnabled ? [{ id: "other_assessments", label: tx("Other Assessments"), state: st(r.otherAssessments > 0 && r.otherAssessmentsCompleted === r.otherAssessments, r.otherAssessments > 0), gate: true, gateText: "" }] : []),
+    ...(r.fgdEnabled ? [{ id: "fgd", label: tx("Focus Groups"), state: st(fgdDone, r.focusGroups > 0 || r.themes > 0), gate: fgdDone, gateText: tx("all focus-group themes are confirmed") }] : []),
+    { id: "consolidation", label: tx("Consolidation"), state: st(fgdDone && surveyClosed, surveyClosed), gate: fgdDone && surveyClosed, gateText: reconciled },
+    { id: "gaps", label: tx("Gap Analysis"), state: st(fgdDone && surveyClosed, surveyClosed), gate: fgdDone && surveyClosed, gateText: tx("gap analysis is final") },
+    { id: "tna", label: tx("TNA Report"), state: st(tnaLocked, r.tnaStatus != null), gate: tnaLocked, gateText: tx("the TNA report is locked"), revision: r.tnaUnlockReason },
+    { id: "tni", label: tx("TNI & Programmes"), state: st(r.tniSent, r.tniProgrammes > 0), gate: r.tniSent, gateText: tx("the TNI is sent to the roadmap") },
+    { id: "idp", label: tx("Development Plans"), state: st(r.tniSent && r.idpFinalised, r.idpItems > 0 || r.idpFinalised || tnaLocked), gate: true, gateText: "" },
+    { id: "paths", label: tx("Learning Paths"), state: st(r.tniSent && r.learningPaths > 0, r.learningPaths > 0), gate: true, gateText: "" },
+    { id: "roadmap", label: tx("Roadmap"), state: st(roadmapLocked, r.roadmapStatus != null), gate: roadmapLocked, gateText: tx("the roadmap is locked"), revision: r.roadmapUnlockReason },
+    { id: "calendar", label: tx("Training Calendar"), state: st(calendarLocked, r.calendarStatus != null), gate: calendarLocked, gateText: tx("the calendar is locked"), revision: r.calendarUnlockReason },
   ];
   return s;
 }
@@ -159,7 +180,7 @@ export interface ViewGate {
 
 /** Map a portal view onto its pipeline stage (admin pipeline screens only). */
 const VIEW_STAGE: Record<string, string> = {
-  survey: "survey", fgd: "fgd", consolidation: "consolidation", gaps: "gaps", tna: "tna", tni: "tni",
+  survey: "survey", other_assessments: "other_assessments", fgd: "fgd", consolidation: "consolidation", gaps: "gaps", tna: "tna", tni: "tni",
   idp: "idp", paths: "paths", roadmap: "roadmap", calendar: "calendar",
 };
 

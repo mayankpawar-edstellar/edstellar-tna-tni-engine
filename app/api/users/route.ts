@@ -7,6 +7,7 @@ import { isRole, ROLE_META, type Role } from "@/lib/constants";
 import { logActivity } from "@/lib/activity";
 import { issueInvite } from "@/lib/auth/invites";
 import { emailInUse } from "@/lib/platform/directory";
+import { getT } from "@/lib/i18n/server";
 
 // User management & role assignment (BRD §11, v2.1) — Programme Admin only.
 // Lifecycle: Invite (Employee scope, status Invited, tokenised sign-in link) → Active (link used)
@@ -19,6 +20,7 @@ const roleLabel = (r: string) => (isRole(r) ? ROLE_META[r].label : r);
 const OWNER_ROLES: Role[] = ["SUPER_ADMIN", "ADMIN"];
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "users.manage", "F"); // Super Admin / Admin / Programme Admin
@@ -33,10 +35,10 @@ export async function POST(req: Request) {
       case "createUser": {
         const email = S("email").toLowerCase(), name = S("name");
         const asAdmin = p.action === "inviteAdmin";
-        if (asAdmin && user.role !== "SUPER_ADMIN" && !user.isPlatformStaff) return NextResponse.json({ error: "Only the Super Admin can add admins." }, { status: 403 });
-        if (!name || !z.string().email().safeParse(email).success) return NextResponse.json({ error: "A name and a valid email are required." }, { status: 400 });
-        if (await prisma.user.findUnique({ where: { email } })) return NextResponse.json({ error: "A user with that email already exists." }, { status: 409 });
-        if (await emailInUse(email)) return NextResponse.json({ error: "That email already has an account with another organisation or with Edstellar." }, { status: 409 });
+        if (asAdmin && user.role !== "SUPER_ADMIN" && !user.isPlatformStaff) return NextResponse.json({ error: t("Only the Super Admin can add admins.") }, { status: 403 });
+        if (!name || !z.string().email().safeParse(email).success) return NextResponse.json({ error: t("A name and a valid email are required.") }, { status: 400 });
+        if (await prisma.user.findUnique({ where: { email } })) return NextResponse.json({ error: t("A user with that email already exists.") }, { status: 409 });
+        if (await emailInUse(email)) return NextResponse.json({ error: t("That email already has an account with another organisation or with Edstellar.") }, { status: 409 });
         // Link the matching employee record (by work email) when it is not already linked.
         const emp = await prisma.employee.findFirst({ where: { workEmail: { equals: email, mode: "insensitive" }, user: { is: null } }, select: { id: true } });
         const role: Role = asAdmin ? "ADMIN" : "EMPLOYEE";
@@ -52,23 +54,23 @@ export async function POST(req: Request) {
       }
       case "resendInvite": {
         const u = await prisma.user.findUnique({ where: { id: S("userId") } });
-        if (!u) return NextResponse.json({ error: "Not found" }, { status: 404 });
-        if (u.status !== "Invited") return NextResponse.json({ error: "Only invited users can be sent a new sign-in link." }, { status: 400 });
+        if (!u) return NextResponse.json({ error: t("Not found") }, { status: 404 });
+        if (u.status !== "Invited") return NextResponse.json({ error: t("Only invited users can be sent a new sign-in link.") }, { status: 400 });
         const inv = await issueInvite(u.id);
         await logActivity({ actor: user, category: "Access", action: `Re-sent sign-in link to ${u.name}`, entityType: "User", entityId: u.id });
         return NextResponse.json({ ok: true, ...inv });
       }
       case "assignRole": {
         const role = S("role");
-        if (!isRole(role)) return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+        if (!isRole(role)) return NextResponse.json({ error: t("Invalid role") }, { status: 400 });
         const before = await prisma.user.findUnique({ where: { id: S("userId") } });
-        if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
-        if (before.id === user.id) return NextResponse.json({ error: "You cannot change your own role." }, { status: 400 });
-        if (before.status === "Deactivated") return NextResponse.json({ error: "Reactivate the user before changing their role." }, { status: 400 });
+        if (!before) return NextResponse.json({ error: t("Not found") }, { status: 404 });
+        if (before.id === user.id) return NextResponse.json({ error: t("You cannot change your own role.") }, { status: 400 });
+        if (before.status === "Deactivated") return NextResponse.json({ error: t("Reactivate the user before changing their role.") }, { status: 400 });
         if (before.role === role) return NextResponse.json({ ok: true });
-        if (before.isPlatformStaff) return NextResponse.json({ error: "Edstellar staff access can't be changed here." }, { status: 400 });
-        if (role === "SUPER_ADMIN" || before.role === "SUPER_ADMIN") return NextResponse.json({ error: "The Super Admin role can't be assigned or removed." }, { status: 400 });
-        if ((OWNER_ROLES.includes(role) || OWNER_ROLES.includes(before.role as Role)) && user.role !== "SUPER_ADMIN" && !user.isPlatformStaff) return NextResponse.json({ error: "Only the Super Admin can add or remove admins." }, { status: 403 });
+        if (before.isPlatformStaff) return NextResponse.json({ error: t("Edstellar staff access can't be changed here.") }, { status: 400 });
+        if (role === "SUPER_ADMIN" || before.role === "SUPER_ADMIN") return NextResponse.json({ error: t("The Super Admin role can't be assigned or removed.") }, { status: 400 });
+        if ((OWNER_ROLES.includes(role) || OWNER_ROLES.includes(before.role as Role)) && user.role !== "SUPER_ADMIN" && !user.isPlatformStaff) return NextResponse.json({ error: t("Only the Super Admin can add or remove admins.") }, { status: 403 });
         await prisma.user.update({ where: { id: before.id }, data: { role } });
         await logActivity({
           actor: user, category: "Access", action: `Changed role for ${before.name}: ${roleLabel(before.role)} → ${roleLabel(role)}`,
@@ -84,20 +86,20 @@ export async function POST(req: Request) {
           await logActivity({ actor: user, category: "Access", action: `${employeeId ? "Linked" : "Unlinked"} employee record for ${u.name}`, entityType: "User", entityId: u.id, before: { employeeId: before?.employeeId ?? null }, after: { employeeId } });
           return NextResponse.json({ ok: true });
         } catch {
-          return NextResponse.json({ error: "That employee record is already linked to another user." }, { status: 409 });
+          return NextResponse.json({ error: t("That employee record is already linked to another user.") }, { status: 409 });
         }
       }
       case "deactivate":
       case "reactivate":
       case "toggleActive": {
         const u = await prisma.user.findUnique({ where: { id: S("userId") } });
-        if (!u) return NextResponse.json({ error: "Not found" }, { status: 404 });
+        if (!u) return NextResponse.json({ error: t("Not found") }, { status: 404 });
         const deactivate = p.action === "deactivate" || (p.action === "toggleActive" && u.status !== "Deactivated");
         if (deactivate) {
-          if (u.id === user.id) return NextResponse.json({ error: "You cannot deactivate your own account." }, { status: 400 });
+          if (u.id === user.id) return NextResponse.json({ error: t("You cannot deactivate your own account.") }, { status: 400 });
           if (u.status === "Deactivated") return NextResponse.json({ ok: true });
-          if (u.role === "SUPER_ADMIN") return NextResponse.json({ error: "The Super Admin can't be deactivated." }, { status: 400 });
-          if (u.role === "ADMIN" && user.role !== "SUPER_ADMIN" && !user.isPlatformStaff) return NextResponse.json({ error: "Only the Super Admin can deactivate an admin." }, { status: 403 });
+          if (u.role === "SUPER_ADMIN") return NextResponse.json({ error: t("The Super Admin can't be deactivated.") }, { status: 400 });
+          if (u.role === "ADMIN" && user.role !== "SUPER_ADMIN" && !user.isPlatformStaff) return NextResponse.json({ error: t("Only the Super Admin can deactivate an admin.") }, { status: 403 });
           // Sign-in is revoked on the next request: getCurrentUser re-checks status per request.
           await prisma.user.update({ where: { id: u.id }, data: { status: "Deactivated", active: false, previousRole: u.role, inviteToken: null, inviteExpires: null } });
           await logActivity({
@@ -121,7 +123,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ ok: true });
       }
       default:
-        return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+        return NextResponse.json({ error: t("Unknown action") }, { status: 400 });
     }
   });
 }

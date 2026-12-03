@@ -5,9 +5,11 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { prisma, platformDb, currentTenant, inCurrentTenant } from "@/lib/db/prisma";
 import { sendMail, actionEmail, appOrigin } from "@/lib/mail";
+import { runInBackground } from "@/lib/jobs/background";
 import { notify } from "@/lib/notify";
 import { registerEmail } from "@/lib/platform/directory";
 import { ROLE_META, isRole } from "@/lib/constants";
+import { tx } from "@/lib/i18n/config";
 
 export const INVITE_DAYS = 7;
 const RESET_HOURS = 2;
@@ -49,7 +51,7 @@ export async function issueInvite(userId: string): Promise<LinkResult> {
   // In-app record (outbox) — kept for the audit trail and the admin's "copy link" fallback.
   await notify({
     event: "user.invited",
-    title: "You're invited to the TNA / TNI Engine",
+    title: tx("You're invited to the TNA / TNI Engine"),
     body: `Hi ${u.name}, use this sign-in link to set your password (expires in ${INVITE_DAYS} days): ${link}`,
     recipientIds: [u.id],
     channel: "email",
@@ -117,7 +119,7 @@ export async function inviteEmployeesWithoutLogin(organisationId: string): Promi
         try { await issueInvite(id); } catch (err) { console.error("[invites] failed for user", id, err); }
       }
     });
-    void run();
+    runInBackground(run, "invites");
   }
   return created.length;
 }

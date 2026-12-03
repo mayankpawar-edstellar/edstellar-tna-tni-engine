@@ -6,6 +6,7 @@
 // own reports (scope) — both are enforced at the data layer, BRD §11).
 
 import type { Role } from "@/lib/constants";
+import { tx } from "@/lib/i18n/config";
 
 export type PermLevel = "F" | "A" | "E" | "V" | null;
 export type PermScope = "O" | "T" | "D" | null;
@@ -193,38 +194,38 @@ export function canApprove(role: Role, action: Action): boolean {
 
 // Human-readable labels for the permission-matrix display (Users & Access).
 export const ACTION_LABELS: Record<Action, string> = {
-  "org.setup": "Organisation setup", "data.import": "Data import & sanitisation", "framework.import": "JD & framework import",
-  "framework.build": "Trigger framework build", "framework.authoring": "Framework authoring & taxonomy", "framework.edit": "Framework edit & validate",
-  "framework.lock": "Framework lock & publish", "survey.configure": "Configure survey", "survey.lock": "Validate & lock survey instrument", "survey.self": "Complete self-assessment",
-  "survey.manager": "Complete manager ratings", "rating.calibrate": "Calibrate / send back manager ratings", "calibration.oversight": "Calibration oversight (view)",
-  "surveyAnalysis.view": "Survey analysis (view)", "fgd.manage": "Focus group setup & notes",
-  "skillsMatrix.view": "View Skills Matrix", "gaps.view": "View gap analysis", "tna.run": "Run & generate TNA", "tna.approve": "Approve TNA report",
-  "tni.generate": "Generate TNI / non-training", "idp.edit": "View & edit IDPs", "paths.edit": "View & edit learning paths",
-  "roadmap.create": "Roadmap create & sequence", "budget.edit": "Budgeting", "calendar.modify": "Calendar draft, modify & status",
-  "calendar.lock": "Calendar approve & lock", "services.request": "Edstellar Services request", "reports.view": "View & export reports",
-  "notify.configure": "Configure notifications", "users.manage": "User management", "activity.view": "Activity log / audit", "ai.configure": "AI deployment and step settings",
-  "dashboard.view": "Cycle dashboard (view)", "analytics.view": "Analytics (illustrative, view)",
+  "org.setup": tx("Organisation setup"), "data.import": tx("Data import & sanitisation"), "framework.import": tx("JD & framework import"),
+  "framework.build": tx("Trigger framework build"), "framework.authoring": tx("Framework authoring & taxonomy"), "framework.edit": tx("Framework edit & validate"),
+  "framework.lock": tx("Framework lock & publish"), "survey.configure": tx("Configure survey"), "survey.lock": tx("Validate & lock survey instrument"), "survey.self": tx("Complete self-assessment"),
+  "survey.manager": tx("Complete manager ratings"), "rating.calibrate": tx("Calibrate / send back manager ratings"), "calibration.oversight": tx("Calibration oversight (view)"),
+  "surveyAnalysis.view": tx("Survey analysis (view)"), "fgd.manage": tx("Focus group setup & notes"),
+  "skillsMatrix.view": tx("View Skills Matrix"), "gaps.view": tx("View gap analysis"), "tna.run": tx("Run & generate TNA"), "tna.approve": tx("Approve TNA report"),
+  "tni.generate": tx("Generate TNI / non-training"), "idp.edit": tx("View & edit IDPs"), "paths.edit": tx("View & edit learning paths"),
+  "roadmap.create": tx("Roadmap create & sequence"), "budget.edit": tx("Budgeting"), "calendar.modify": tx("Calendar draft, modify & status"),
+  "calendar.lock": tx("Calendar approve & lock"), "services.request": tx("Edstellar Services request"), "reports.view": tx("View & export reports"),
+  "notify.configure": tx("Configure notifications"), "users.manage": tx("User management"), "activity.view": tx("Activity log / audit"), "ai.configure": tx("AI deployment and step settings"),
+  "dashboard.view": tx("Cycle dashboard (view)"), "analytics.view": tx("Analytics (illustrative, view)"),
 };
 
 // --- Separation of duties (cannot be overridden) ---------------------------------
 // Whole rows that encode a separation rule: calibrator ≠ overseer, and the HR-only locks.
 const LOCKED_ROWS: Partial<Record<Action, string>> = {
-  "rating.calibrate": "Calibrator ≠ overseer — calibration stays with the Department Head",
-  "calibration.oversight": "Calibrator ≠ overseer — oversight stays with HR and the Programme Admin",
-  "framework.lock": "HR-only lock — no prepare-and-approve on the same artifact",
-  "survey.lock": "HR-only lock — no prepare-and-approve on the same artifact",
-  "tna.approve": "HR-only approval — no prepare-and-approve on the same artifact",
-  "calendar.lock": "HR-only lock — no prepare-and-approve on the same artifact",
-  "users.manage": "Lock-out protection — user management cannot be removed from the Programme Admin or granted elsewhere",
+  "rating.calibrate": tx("Calibrator ≠ overseer — calibration stays with the Department Head"),
+  "calibration.oversight": tx("Calibrator ≠ overseer — oversight stays with HR and the Programme Admin"),
+  "framework.lock": tx("HR-only lock — no prepare-and-approve on the same artifact"),
+  "survey.lock": tx("HR-only lock — no prepare-and-approve on the same artifact"),
+  "tna.approve": tx("HR-only approval — no prepare-and-approve on the same artifact"),
+  "calendar.lock": tx("HR-only lock — no prepare-and-approve on the same artifact"),
+  "users.manage": tx("Lock-out protection — user management cannot be removed from the Programme Admin or granted elsewhere"),
 };
 
 /** Why a cell is locked (separation of duties), or null when it may be edited. */
 export function lockedReason(action: Action, role: Role): string | null {
-  if (isFullAccess(role)) return "Super Admin and Admin always hold full access";
+  if (isFullAccess(role)) return tx("Super Admin and Admin always hold full access");
   if (LOCKED_ROWS[action]) return LOCKED_ROWS[action]!;
   // Any default approve cell (roadmap / budget / TNA run / TNI / framework edit approvals) is an
   // approval in a prepare-and-approve pair, so it cannot be tightened away or re-assigned.
-  if (permissionCode(role, action).startsWith("A")) return "Approval cell — no prepare-and-approve on the same artifact";
+  if (permissionCode(role, action).startsWith("A")) return tx("Approval cell — no prepare-and-approve on the same artifact");
   return null;
 }
 export function isLockedCell(action: Action, role: Role): boolean {
@@ -255,14 +256,14 @@ export function normaliseCode(action: Action, role: Role, level: string): string
 
 // --- Roles & scope (generated from the matrix so it cannot diverge) ---------------
 const SCOPE_TEXT: Record<string, string> = {
-  org: "Organisation-wide: every department, team and employee record.",
-  department: "Their own department only: every team and employee in it, nobody outside it.",
-  team: "Their direct reports only, plus their own record.",
-  own: "Their own record only.",
-  sessions: "Focus-group sessions they facilitate; no individual employee or survey records.",
+  org: tx("Organisation-wide: every department, team and employee record."),
+  department: tx("Their own department only: every team and employee in it, nobody outside it."),
+  team: tx("Their direct reports only, plus their own record."),
+  own: tx("Their own record only."),
+  sessions: tx("Focus-group sessions they facilitate; no individual employee or survey records."),
 };
-const LEVEL_TEXT: Record<Exclude<PermLevel, null>, string> = { F: "Full", A: "Approve", E: "Edit / contribute", V: "View" };
-const SUFFIX_TEXT: Record<Exclude<PermScope, null>, string> = { O: "own record", T: "own team", D: "own department" };
+const LEVEL_TEXT: Record<Exclude<PermLevel, null>, string> = { F: tx("Full"), A: tx("Approve"), E: tx("Edit / contribute"), V: tx("View") };
+const SUFFIX_TEXT: Record<Exclude<PermScope, null>, string> = { O: tx("own record"), T: tx("own team"), D: tx("own department") };
 
 export interface RoleSummary {
   role: Role;

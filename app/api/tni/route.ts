@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
+import { assertFullPlan } from "@/lib/plan";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { generateProgrammes, consolidateRequests } from "@/lib/analysis/tni";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 import { stepControl, logAiAction } from "@/lib/ai/governance";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("generate") }),
@@ -18,10 +23,12 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
+    await assertFullPlan(); // Free trial stops after Consolidation
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
     const body = schema.parse(await req.json());
 
     if (body.action === "generate") {
@@ -41,7 +48,7 @@ export async function POST(req: Request) {
     if (body.action === "sendToRoadmap") {
       assertCan(user, "tni.generate", "A");
       const n = await prisma.tniProgramme.count({ where: { organisationId: org.id } });
-      if (n === 0) return NextResponse.json({ error: "Generate programmes before sending the TNI to the roadmap." }, { status: 409 });
+      if (n === 0) return NextResponse.json({ error: t("Generate programmes before sending the TNI to the roadmap.") }, { status: 409 });
       const at = new Date();
       await prisma.organisation.update({ where: { id: org.id }, data: { tniSentToRoadmapAt: at } });
       await logActivity({ actor: user, category: "TNI", action: `Sent the TNI to the roadmap (${n} ranked programmes)`, entityType: "Organisation", entityId: org.id, after: { sentAt: at.toISOString(), programmes: n } });
@@ -52,8 +59,8 @@ export async function POST(req: Request) {
     assertCan(user, "tni.generate", "A");
     const items = await consolidateRequests(org.id);
     const item = items.find((i) => i.key === body.key);
-    if (!item) return NextResponse.json({ error: "Request not found." }, { status: 404 });
-    if (body.disposition !== item.offered) return NextResponse.json({ error: `This request can only be dispositioned as “${item.offered}”.` }, { status: 400 });
+    if (!item) return NextResponse.json({ error: t("Request not found.") }, { status: 404 });
+    if (body.disposition !== item.offered) return NextResponse.json({ error: t("This request can only be dispositioned as “{offered}”.", { offered: item.offered }) }, { status: 400 });
     const before = item.disposition;
     const data = {
       name: item.what, requesters: item.count, departmentsJson: JSON.stringify(item.departments), reason: item.reason,

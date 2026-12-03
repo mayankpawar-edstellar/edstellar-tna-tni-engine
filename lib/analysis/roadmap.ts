@@ -13,6 +13,7 @@ import { prisma } from "@/lib/db/prisma";
 import { getProgrammes } from "@/lib/analysis/tni";
 import { getOrgSettings } from "@/lib/settings";
 import { costCategory, type OrgSettings } from "@/lib/rules";
+import { translate, tx, type TFn } from "@/lib/i18n/config";
 
 export interface Blackout { start: string; end: string; label: string }
 export type Phasing = "even" | "front" | "back";
@@ -86,14 +87,14 @@ export function parseConstraints(json: string | null | undefined, defaults: Road
 }
 
 /** Validation for an Apply-constraints request; returns an error message or null. */
-export function validateConstraints(c: RoadmapConstraints): string | null {
-  if (daysBetween(c.cycleStart, c.cycleEnd) < 27) return "The cycle window must end at least four weeks after it starts.";
+export function validateConstraints(c: RoadmapConstraints, t: TFn = (en, v) => translate({}, en, v)): string | null {
+  if (daysBetween(c.cycleStart, c.cycleEnd) < 27) return t("The cycle window must end at least four weeks after it starts.");
   for (const b of c.blackouts) {
-    if (!b.label.trim()) return "Every blackout window needs a label.";
-    if (b.end < b.start) return `Blackout "${b.label}" ends before it starts.`;
+    if (!b.label.trim()) return t("Every blackout window needs a label.");
+    if (b.end < b.start) return t("Blackout \"{label}\" ends before it starts.", { label: b.label });
   }
-  if (c.capacity < 1) return "Per-quarter capacity must be at least 1.";
-  if (c.maxPerQuarter < 1) return "Maximum programmes per quarter must be at least 1.";
+  if (c.capacity < 1) return t("Per-quarter capacity must be at least 1.");
+  if (c.maxPerQuarter < 1) return t("Maximum programmes per quarter must be at least 1.");
   return null;
 }
 
@@ -178,7 +179,7 @@ export async function computeRoadmap(organisationId: string): Promise<ComputedRo
 // ------------------------------------------------------------------ Budget & allocation
 export interface BudgetRates { formal: number; coaching: number; ojt: number; assessment: number; vendor: number } // thousands per head
 export const RATE_LABELS: Record<keyof BudgetRates, string> = {
-  formal: "Formal training", coaching: "Coaching", ojt: "On-the-job", assessment: "Assessment", vendor: "Vendor / logistics",
+  formal: tx("Formal training"), coaching: tx("Coaching"), ojt: tx("On-the-job"), assessment: tx("Assessment"), vendor: tx("Vendor / logistics"),
 };
 export interface BudgetLine { id: string; name: string; category: "formal" | "coaching" | "ojt"; headcount: number; departments: string[]; funded: boolean; override: number | null; computed: number; cost: number; quarter: string | null; criticality: string; priority: number }
 export interface BudgetSummary {

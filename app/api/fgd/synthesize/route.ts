@@ -1,3 +1,4 @@
+import { focusGroupsOff, FOCUS_GROUPS_OFF_MSG } from "@/lib/settings";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
@@ -11,18 +12,24 @@ import { startJob } from "@/lib/jobs/runner";
 import { logActivity } from "@/lib/activity";
 import { cohortLoader } from "@/lib/fgd/cohort";
 import { parseAgenda, agendaFinding } from "@/lib/fgd/agenda";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // AI theme synthesis (BRD §6.6). Clusters the captured structured observations into themes;
 // falls back to pasted notes if no observations exist. Runs as a background job.
 const schema = z.object({ notes: z.string().optional(), focusGroupId: z.string().optional() });
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "fgd.manage", "E");
     const { control } = await assertAiStep("Focus-group synthesis");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
+    if (await focusGroupsOff(org.id)) return NextResponse.json({ error: t(FOCUS_GROUPS_OFF_MSG) }, { status: 409 });
 
     const d = schema.safeParse(await req.json().catch(() => ({})));
     const body = d.success ? d.data : {};
@@ -46,7 +53,7 @@ export async function POST(req: Request) {
     } else if ((body.notes ?? "").trim().length >= 20) {
       input = body.notes as string;
     } else {
-      return NextResponse.json({ error: "No observations captured and no notes provided. Capture observations first, or paste notes." }, { status: 400 });
+      return NextResponse.json({ error: t("No observations captured and no notes provided. Capture observations first, or paste notes.") }, { status: 400 });
     }
 
     const jobId = await startJob("fgd.synthesize", { focusGroupId: body.focusGroupId, observations: observations.length }, async (ctx) => {

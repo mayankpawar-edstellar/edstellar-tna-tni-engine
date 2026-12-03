@@ -10,6 +10,8 @@ import { isRole, ROLE_LIST, ROLE_META, type Role } from "@/lib/constants";
 import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 import { isHrAuthority } from "@/lib/auth/rbac";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
 
 // Permission screen (BRD §11.6, v2.1). The §11.3 matrix with the same codes.
 //  - Programme Admin may TIGHTEN a cell: applies immediately.
@@ -24,7 +26,7 @@ function viewer(role: Role) {
 export async function GET() {
   return handle(async () => {
     const user = await requireApiUser();
-    if (!viewer(user.role)) throw new ForbiddenError("Only the Programme Admin and HR Head can view the permission screen.");
+    if (!viewer(user.role)) throw new ForbiddenError(tx("Only the Programme Admin and HR Head can view the permission screen."));
     const org = await getActiveOrg();
     const overrides = org ? await prisma.permissionOverride.findMany({ where: { organisationId: org.id } }) : [];
     return NextResponse.json({
@@ -46,18 +48,19 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid request") }, { status: 400 });
     const { op, row, role, level } = parsed.data;
-    if (!(ACTIONS as readonly string[]).includes(row) || !isRole(role)) return NextResponse.json({ error: "Unknown row or role" }, { status: 400 });
+    if (!(ACTIONS as readonly string[]).includes(row) || !isRole(role)) return NextResponse.json({ error: t("Unknown row or role") }, { status: 400 });
     const action = row as Action;
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
 
     const locked = lockedReason(action, role);
-    if (locked) return NextResponse.json({ error: `This cell cannot be overridden: ${locked}.` }, { status: 400 });
+    if (locked) return NextResponse.json({ error: t("This cell cannot be overridden: {locked}.", { locked }) }, { status: 400 });
 
     const where = { organisationId_action_role: { organisationId: org.id, action, role } };
     const existing = await prisma.permissionOverride.findUnique({ where });
@@ -67,8 +70,8 @@ export async function POST(req: Request) {
 
     if (op === "approve" || op === "reject") {
       // HR Head decides widening requests (separation: the requester cannot approve their own widening).
-      if (!isHrAuthority(user.role)) throw new ForbiddenError("Only the HR Head can approve or reject a widening request.");
-      if (!existing || existing.status !== "pending") return NextResponse.json({ error: "No pending request for this cell." }, { status: 400 });
+      if (!isHrAuthority(user.role)) throw new ForbiddenError(tx("Only the HR Head can approve or reject a widening request."));
+      if (!existing || existing.status !== "pending") return NextResponse.json({ error: t("No pending request for this cell.") }, { status: 400 });
       if (op === "approve") {
         await prisma.permissionOverride.update({ where, data: { status: "active", approvedByName: user.name } });
         await logActivity({ actor: user, category: "Access", action: `Approved permission widening — ${cellName}: ${fromCode} → ${existing.code}`, entityType: "PermissionOverride", entityId: existing.id, before: { row: action, role, code: fromCode }, after: { row: action, role, code: existing.code } });
@@ -91,9 +94,9 @@ export async function POST(req: Request) {
     }
 
     const code = normaliseCode(action, role, level ?? "");
-    if (!code) return NextResponse.json({ error: "Level must be F, A, E, V or -." }, { status: 400 });
+    if (!code) return NextResponse.json({ error: t("Level must be F, A, E, V or -.") }, { status: 400 });
     if (code.startsWith("A") && !def.startsWith("A")) {
-      return NextResponse.json({ error: "Approve rights cannot be granted by override (no prepare-and-approve on the same artifact)." }, { status: 400 });
+      return NextResponse.json({ error: t("Approve rights cannot be granted by override (no prepare-and-approve on the same artifact).") }, { status: 400 });
     }
 
     if (code === def) {
@@ -115,7 +118,7 @@ export async function POST(req: Request) {
       await logActivity({ actor: user, category: "Access", action: `Requested permission widening (awaiting HR Head) — ${cellName}: ${fromCode} → ${code}`, entityType: "PermissionOverride", entityId: saved.id, before: { row: action, role, code: fromCode }, after: { row: action, role, code, status: "pending" } });
       await notify({
         event: "permission.widen.requested",
-        title: "Permission widening awaiting your approval",
+        title: tx("Permission widening awaiting your approval"),
         body: `${user.name} asked to widen "${ACTION_LABELS[action]}" for ${ROLE_META[role].label} from ${def} to ${code}. Review it on Users & Access → Permissions.`,
         recipientRoles: ["HR_HEAD"],
         link: "access?tab=permissions",

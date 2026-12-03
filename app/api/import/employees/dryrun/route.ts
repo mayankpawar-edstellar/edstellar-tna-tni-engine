@@ -7,6 +7,10 @@ import { getActiveOrg } from "@/lib/org";
 import { sanitise, type CanonRow } from "@/lib/sanitise/engine";
 import { loadImportContext, fillFromExisting } from "@/lib/sanitise/context";
 import { computeDelta } from "@/lib/hris/delta";
+import { getT } from "@/lib/i18n/server";
+
+// AI calls / bulk work can run for minutes; serverless hosts (Vercel) cut functions off at this limit.
+export const maxDuration = 300;
 
 // Dry-run (BRD v2.1 §6.1): validates the staged rows against the composed field set from setup —
 // every Required field is checked — and previews the change against the current master. Nothing is
@@ -18,15 +22,16 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "data.import", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
 
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid rows" }, { status: 400 });
-    if (!parsed.data.rows.length) return NextResponse.json({ error: "Nothing is staged — upload a file, sync the HRIS or add records first." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid rows") }, { status: 400 });
+    if (!parsed.data.rows.length) return NextResponse.json({ error: t("Nothing is staged — upload a file, sync the HRIS or add records first.") }, { status: 400 });
 
     const { method } = parsed.data;
     const ctx = await loadImportContext(org);

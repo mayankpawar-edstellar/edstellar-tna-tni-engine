@@ -9,6 +9,11 @@ import { prisma } from "@/lib/db/prisma";
 import { computeEmployeeGaps, aggregateByItem, domainGaps, priorityScore, getGapAnchor, type ItemGap, type EmployeeGap } from "@/lib/analysis/gaps";
 import { inScopeEmployees } from "@/lib/survey/cycle";
 import type { GapAnchor } from "@/lib/rules";
+import { translate, tx, type TFn } from "@/lib/i18n/config";
+
+// Probe reasons are stored and compared in English; shown with t(reason).
+export const PROBE_REASON_LABELS = [tx("largest C1"), tx("broad or ambiguous"), tx("suspected tooling or process"), tx("high perception gap")];
+const EN: TFn = (en, v) => translate({}, en, v);
 
 export const MATERIAL_GAP = 0.8;
 export const WELL_COVERED_PCT = 70;
@@ -56,7 +61,8 @@ export interface SurveyAnalysis {
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const prio = (i: ItemGap) => priorityScore(i.gap, i.criticality, i.headcount);
 
-export async function computeSurveyAnalysis(organisationId: string): Promise<SurveyAnalysis> {
+/** `t` translates the probe questions for display; omit it (English) when the result is stored. */
+export async function computeSurveyAnalysis(organisationId: string, t: TFn = EN): Promise<SurveyAnalysis> {
   const anchor = await getGapAnchor(organisationId);
   const gaps = await computeEmployeeGaps(organisationId, { anchor });
   const employees = await inScopeEmployees(organisationId);
@@ -116,7 +122,7 @@ export async function computeSurveyAnalysis(organisationId: string): Promise<Sur
     .slice(0, TOP_GAPS);
 
   // --- Gaps to probe (the FGD agenda) ---
-  const probe = pickProbe(items.filter((i) => i.gap > 0), gaps);
+  const probe = pickProbe(items.filter((i) => i.gap > 0), gaps, t);
 
   return {
     hasData: true, anchor,
@@ -137,21 +143,23 @@ function mainDept(gaps: EmployeeGap[], i: ItemGap): { department: string; depart
 const TOOLING = /digital|data|system|tool|software|platform|technolog|automation|analytics|crm|erp|excel|process|compliance|regulat/i;
 
 /** Questions are framed to separate a capability cause from a non-training cause. */
-function frameQuestion(i: ItemGap, reason: ProbeReason): string {
-  const g = `${i.name} (gap ${i.gap}, ${i.headcount} ${i.headcount === 1 ? "person" : "people"})`;
+function frameQuestion(i: ItemGap, reason: ProbeReason, t: TFn): string {
+  const g = i.headcount === 1
+    ? t("{name} (gap {gap}, 1 person)", { name: i.name, gap: i.gap })
+    : t("{name} (gap {gap}, {n} people)", { name: i.name, gap: i.gap, n: i.headcount });
   switch (reason) {
     case "largest C1":
-      return `${g} is the largest critical (C1) gap. Is it a genuine capability gap that training would close, or is it driven by coverage, workload or staffing?`;
+      return t("{item} is the largest critical (C1) gap. Is it a genuine capability gap that training would close, or is it driven by coverage, workload or staffing?", { item: g });
     case "suspected tooling or process":
-      return `For ${g}: do people lack the skill, or are the tools, data access or process getting in the way of applying it?`;
+      return t("For {item}: do people lack the skill, or are the tools, data access or process getting in the way of applying it?", { item: g });
     case "high perception gap":
-      return `People rate themselves higher than their managers on ${g}. Is the capability really missing, or are expectations of what "good" looks like unclear?`;
+      return t("People rate themselves higher than their managers on {item}. Is the capability really missing, or are expectations of what \"good\" looks like unclear?", { item: g });
     default:
-      return `${g} is broad. Is it one capability gap people could be trained on, or several different causes — unclear expectations, role design or process — that training won't fix?`;
+      return t("{item} is broad. Is it one capability gap people could be trained on, or several different causes — unclear expectations, role design or process — that training won't fix?", { item: g });
   }
 }
 
-function pickProbe(items: ItemGap[], gaps: EmployeeGap[]): ProbeItem[] {
+function pickProbe(items: ItemGap[], gaps: EmployeeGap[], t: TFn): ProbeItem[] {
   const chosen: { i: ItemGap; reason: ProbeReason }[] = [];
   const add = (i: ItemGap | undefined, reason: ProbeReason) => { if (i && !chosen.find((c) => c.i.itemType === i.itemType && c.i.itemKey === i.itemKey)) chosen.push({ i, reason }); };
   const byPrio = [...items].sort((a, b) => prio(b) - prio(a));
@@ -172,7 +180,7 @@ function pickProbe(items: ItemGap[], gaps: EmployeeGap[]): ProbeItem[] {
   for (const i of byPrio) { if (chosen.length >= 4) break; add(i, i.itemType === "competency" ? "broad or ambiguous" : TOOLING.test(`${i.domain ?? ""} ${i.name}`) ? "suspected tooling or process" : "broad or ambiguous"); }
 
   return chosen.slice(0, 4).map(({ i, reason }) => ({
-    question: frameQuestion(i, reason), item: i.name, name: i.name, itemType: i.itemType, itemKey: i.itemKey, domain: i.domain,
+    question: frameQuestion(i, reason, t), item: i.name, name: i.name, itemType: i.itemType, itemKey: i.itemKey, domain: i.domain,
     gap: i.gap, criticality: i.criticality, headcount: i.headcount, reason, why: reason,
   }));
 }

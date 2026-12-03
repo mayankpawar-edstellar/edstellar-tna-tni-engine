@@ -4,6 +4,7 @@
 import "server-only";
 import { inflateRawSync } from "node:zlib";
 import { parseCSV } from "@/lib/csv";
+import { tx } from "@/lib/i18n/config";
 
 function unzip(buf: Buffer): Map<string, Buffer> {
   const files = new Map<string, Buffer>();
@@ -12,7 +13,7 @@ function unzip(buf: Buffer): Map<string, Buffer> {
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 66000); i--) {
     if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new Error("Not a valid .xlsx file");
+  if (eocd < 0) throw new Error(tx("Not a valid .xlsx file"));
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
   for (let n = 0; n < count; n++) {
@@ -54,7 +55,7 @@ function readXlsx(buf: Buffer): string[][] {
   const strings = [...shared.matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => textOf(m[1]));
   const sheetName = [...files.keys()].filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k))
     .sort((a, b) => +a.replace(/\D/g, "") - +b.replace(/\D/g, ""))[0];
-  if (!sheetName) throw new Error("No worksheet found in the workbook");
+  if (!sheetName) throw new Error(tx("No worksheet found in the workbook"));
   const xml = files.get(sheetName)!.toString("utf8");
   const rows: string[][] = [];
   for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
@@ -87,7 +88,7 @@ export function readSheet(fileName: string, buf: Buffer): Record<string, string>
     headers = (rows.shift() ?? []).map((h) => h.trim());
     data = rows;
   } else if (/\.xls$/i.test(fileName)) {
-    throw new Error("Legacy .xls isn't supported — save the file as .xlsx or .csv.");
+    throw new Error(tx("Legacy .xls isn't supported — save the file as .xlsx or .csv."));
   } else {
     const r = parseCSV(buf.toString("utf8").replace(/^﻿/, ""));
     headers = r.headers;

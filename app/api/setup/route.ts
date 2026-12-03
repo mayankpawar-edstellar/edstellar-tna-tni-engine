@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import path from "path";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
@@ -8,13 +7,17 @@ import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { modelHasBusinessUnits, INDUSTRIES } from "@/lib/setup-templates";
 import { composeImportFields } from "@/lib/sanitise/fields";
+import { isFullAccess } from "@/lib/auth/rbac";
+import { parseSettings } from "@/lib/rules";
 import { setupMissing, SETUP_MISSING_PREFIX, HEADCOUNT_MSG, CYCLE_MSG } from "@/components/setup/rules";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
+import { normaliseUploadRef } from "@/lib/storage";
 
-const STORAGE = path.join(process.cwd(), "storage", "uploads");
 
 const bandSchema = z.object({ code: z.string().min(1), label: z.string().optional().default("") });
 const customSchema = z.object({
-  f: z.string().trim().min(1, "Custom field name is required"),
+  f: z.string().trim().min(1, tx("Custom field name is required")),
   req: z.enum(["Required", "Optional", "Conditional"]).default("Optional"),
   dataType: z.enum(["text", "number", "date", "picklist"]).default("text"),
   options: z.array(z.string().trim().min(1)).optional(),
@@ -43,9 +46,12 @@ const setupSchema = z.object({
   goals: z.string().optional(),
   priorities: z.string().optional(),
   standards: z.array(z.string().trim().min(1)).default([]),
-  bands: z.array(bandSchema).min(1, "At least one job-level band must remain"),
+  bands: z.array(bandSchema).min(1, tx("At least one job-level band must remain")),
   customFields: z.array(customSchema).default([]),
   complete: z.boolean().default(false),
+  // Cycle design (organisation owners only): optional stages in this cycle's flow.
+  focusGroups: z.boolean().nullable().optional(),
+  otherAssessments: z.boolean().nullable().optional(),
 }).superRefine((d, ctx) => {
   if (d.cycleStart && d.cycleEnd && new Date(d.cycleEnd) <= new Date(d.cycleStart)) {
     ctx.addIssue({ code: "custom", path: ["cycleEnd"], message: CYCLE_MSG });
@@ -74,6 +80,7 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "org.setup", "F"); // only Programme Admin (BRD §11.5)
@@ -81,27 +88,51 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => null);
     // Completion requires the five classifiers / names; nothing is saved otherwise.
     const missing = setupMissing(body && typeof body === "object" ? body : {});
-    if (body?.complete && missing.length) return NextResponse.json({ error: `${SETUP_MISSING_PREFIX}${missing.join(", ")}` }, { status: 400 });
+    if (body?.complete && missing.length) return NextResponse.json({ error: t(SETUP_MISSING_PREFIX) + missing.map((m) => t(m)).join(", ") }, { status: 400 });
     const parsed = setupSchema.safeParse(body);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      return NextResponse.json({ error: first?.message || "Invalid setup data", details: parsed.error.flatten() }, { status: 400 });
+      return NextResponse.json({ error: first?.message ? t(first.message) : t("Invalid setup data"), details: parsed.error.flatten() }, { status: 400 });
     }
     const d = parsed.data;
 
-    if (d.industry && !INDUSTRIES.includes(d.industry)) return NextResponse.json({ error: `Unknown industry: ${d.industry}` }, { status: 400 });
+    if (d.industry && !INDUSTRIES.includes(d.industry)) return NextResponse.json({ error: t("Unknown industry: {industry}", { industry: d.industry }) }, { status: 400 });
 
     // Custom field names: required, trimmed, unique (case-insensitive) and not clashing with the composed set.
     const builtIn = composeImportFields(d.industry, d.operatingModel || "Multi-site", []).map((f) => f.label.toLowerCase());
     const names = new Set<string>();
     for (const c of d.customFields) {
       const k = c.f.trim().toLowerCase();
-      if (names.has(k) || builtIn.includes(k)) return NextResponse.json({ error: `A field named "${c.f.trim()}" already exists — field names must be unique.` }, { status: 400 });
+      if (names.has(k) || builtIn.includes(k)) return NextResponse.json({ error: t("A field named \"{f}\" already exists — field names must be unique.", { f: c.f.trim() }) }, { status: 400 });
       names.add(k);
     }
-    const logoPath = d.logoPath && path.resolve(d.logoPath).startsWith(STORAGE + path.sep) ? path.resolve(d.logoPath) : undefined;
+    const logoPath = normaliseUploadRef(d.logoPath);
 
     const existing = await getActiveOrg();
+
+    // Cycle design: only an organisation owner (Super Admin / Admin) may answer or change it, and it
+    // must be answered before the first completion. Focus groups can't change once the TNA report is locked.
+    const prevSettings = parseSettings(existing?.settingsJson);
+    const prevDesign = prevSettings.cycleDesign;
+    const nextDesign = {
+      focusGroups: d.focusGroups === undefined ? prevDesign.focusGroups : d.focusGroups,
+      otherAssessments: d.otherAssessments === undefined ? prevDesign.otherAssessments : d.otherAssessments,
+    };
+    const designChanged = nextDesign.focusGroups !== prevDesign.focusGroups || nextDesign.otherAssessments !== prevDesign.otherAssessments;
+    if (designChanged && !isFullAccess(user.role)) {
+      return NextResponse.json({ error: t("Only an organisation owner (Super Admin or Admin) can change the cycle design.") }, { status: 403 });
+    }
+    if (d.complete && !existing?.setupComplete && (nextDesign.focusGroups == null || nextDesign.otherAssessments == null)) {
+      return NextResponse.json({ error: isFullAccess(user.role)
+        ? t("Answer the Cycle design questions (focus groups and other assessments) before completing setup.")
+        : t("An organisation owner (Super Admin) must answer the Cycle design questions before setup can be completed.") }, { status: 400 });
+    }
+    // Compare the effective flow: an unanswered question already means "focus groups included".
+    if (existing && (nextDesign.focusGroups !== false) !== (prevDesign.focusGroups !== false)) {
+      const tna = await prisma.tnaReport.findUnique({ where: { organisationId: existing.id }, select: { status: true } });
+      if (tna?.status === "locked") return NextResponse.json({ error: t("The TNA report is locked. Unlock it before adding or removing focus groups from the cycle.") }, { status: 400 });
+    }
+
     const data = {
       name: d.name,
       industry: d.industry || null,
@@ -128,6 +159,7 @@ export async function POST(req: Request) {
       standardsJson: JSON.stringify(d.standards),
       setupComplete: d.complete,
       status: d.complete ? "active" : "setup",
+      ...(designChanged ? { settingsJson: JSON.stringify({ ...prevSettings, cycleDesign: nextDesign }) } : {}),
     };
 
     const org = existing
@@ -172,6 +204,15 @@ export async function POST(req: Request) {
       before: existing ? { industry: existing.industry, operatingModel: existing.operatingModel, hierarchyShape: existing.hierarchyShape, declaredHeadcount: existing.declaredHeadcount } : undefined,
       after: { industry: d.industry, operatingModel: d.operatingModel, hierarchyShape: d.hierarchyShape, declaredHeadcount: d.headcount, bands: d.bands.length, customFields: d.customFields.length },
     });
+
+    if (designChanged) {
+      const say = (v: boolean | null, on: string, off: string) => (v === null ? "not answered" : v ? on : off);
+      await logActivity({
+        actor: user, category: "Setup",
+        action: `Set the cycle design: focus groups ${say(nextDesign.focusGroups, "included", "skipped")}, other assessments ${say(nextDesign.otherAssessments, "included", "not included")}`,
+        entityType: "Organisation", entityId: org.id, before: prevDesign, after: nextDesign,
+      });
+    }
 
     return NextResponse.json({ ok: true, orgId: org.id });
   });

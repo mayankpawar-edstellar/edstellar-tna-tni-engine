@@ -1,0 +1,816 @@
+{
+  "competencies": [
+    {
+      "name": "Collaboration",
+      "definition": "Working jointly with others towards shared goals, putting team outcomes ahead of individual credit. It matters because most work depends on people across roles and teams pulling in the same direction.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Shares relevant information with colleagues in other teams without being asked.",
+        "Offers practical help to teammates when they are under pressure.",
+        "Builds on other people's ideas in meetings rather than pushing only their own."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Communication",
+      "definition": "Conveying information and ideas clearly, accurately and in a way that suits the audience. Clear communication reduces errors, rework and misunderstanding.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Adjusts the level of detail in explanations to suit the person listening.",
+        "Writes emails and messages that state the purpose and any action needed upfront.",
+        "Checks that others have understood key points before ending a conversation."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Accountability",
+      "definition": "Taking ownership of commitments, decisions and their consequences. It builds trust and ensures work does not fall through the gaps.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Delivers on agreed commitments by the deadline set.",
+        "Raises a warning early when a commitment is at risk of slipping.",
+        "Owns up to their own mistakes and explains how they will put them right."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Adaptability",
+      "definition": "Adjusting approach, priorities and ways of working in response to change. It helps people stay effective when plans, tools or conditions shift.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Reorganises their own work quickly when priorities change.",
+        "Tries out new tools or processes when they are introduced.",
+        "Stays productive when information about a situation is incomplete."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Customer Focus",
+      "definition": "Understanding and meeting the needs of internal or external customers. It keeps work anchored to the value it creates for the people it serves.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Asks customers questions to understand what they actually need.",
+        "Follows up with customers to confirm their issue has been resolved.",
+        "Suggests changes to their own work based on customer feedback."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Problem Solving",
+      "definition": "Identifying the real cause of a problem and working out practical solutions. It prevents recurring issues and keeps work moving.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Gathers the relevant facts before deciding what has caused a problem.",
+        "Considers more than one possible solution before choosing a course of action.",
+        "Checks afterwards whether the chosen solution has fixed the problem."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Integrity",
+      "definition": "Acting honestly, consistently and in line with the organisation's values and policies. It underpins trust with colleagues, customers and regulators.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Gives accurate information even when the news is unwelcome.",
+        "Follows agreed policies when a shortcut would be quicker.",
+        "Speaks up when they see behaviour that conflicts with the organisation's values."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Planning and Organising",
+      "definition": "Prioritising, scheduling and managing work and resources so that goals are met on time. Good planning reduces last-minute pressure and wasted effort.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Breaks larger pieces of work into smaller steps with target dates.",
+        "Works on the most important tasks first when time is limited.",
+        "Keeps files and records organised so others can find what they need."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Continuous Learning",
+      "definition": "Actively seeking out new knowledge, skills and feedback to keep improving. It keeps capability current as roles and technology evolve.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Asks for feedback on their work from managers or peers.",
+        "Sets aside time to build a new skill relevant to their role.",
+        "Applies lessons from past mistakes to how they approach similar tasks."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Results Orientation",
+      "definition": "Focusing effort on achieving meaningful outcomes and meeting or exceeding agreed standards. It links day-to-day activity to the results the organisation needs.",
+      "category": "Core",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Sets clear, measurable targets for their own work.",
+        "Tracks progress against targets and acts when results fall short.",
+        "Keeps going with a task when obstacles appear rather than handing it back."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Resilience",
+      "definition": "Staying composed and effective under pressure and recovering quickly from setbacks. It supports wellbeing and steady performance in demanding conditions.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Remains calm and courteous when dealing with difficult situations.",
+        "Returns to normal productivity soon after a setback.",
+        "Asks for support when their workload becomes unmanageable."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Emotional Intelligence",
+      "definition": "Recognising and managing one's own emotions and responding thoughtfully to the emotions of others. It improves relationships and the quality of difficult conversations.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Pauses before responding when they feel frustrated or annoyed.",
+        "Notices when a colleague seems upset and checks in with them.",
+        "Acknowledges other people's feelings before moving on to solutions."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Initiative",
+      "definition": "Acting on opportunities and problems without waiting to be told. It drives improvement and reduces dependence on managers for direction.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Starts work on obvious next steps without waiting for instructions.",
+        "Proposes improvements to the way their team does things.",
+        "Volunteers for tasks that fall outside their usual responsibilities."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Attention to Detail",
+      "definition": "Being thorough and accurate in all aspects of work. It prevents costly errors and protects quality and reputation.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor"],
+      "statements": [
+        "Checks their own work for errors before passing it on.",
+        "Follows written procedures step by step for routine tasks.",
+        "Spots inconsistencies in data or documents and flags them."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Creativity and Innovation",
+      "definition": "Generating new ideas and finding better ways of doing things. It helps the organisation improve, compete and solve problems in fresh ways.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Questions whether an established process is still the best approach.",
+        "Puts forward original ideas when the team is tackling a problem.",
+        "Tests a new idea on a small scale before recommending it more widely."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Decision Making",
+      "definition": "Making timely, well-reasoned choices using the information available. Sound decisions keep work moving and reduce avoidable risk.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Weighs the likely risks and benefits of options before choosing one.",
+        "Makes a decision within the time available rather than delaying it.",
+        "Explains the reasons behind their decisions to the people affected."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Relationship Building",
+      "definition": "Establishing and maintaining positive, productive working relationships. Strong networks make it easier to get help, share knowledge and resolve issues.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Makes time to get to know colleagues outside their immediate team.",
+        "Keeps in touch with key contacts between pieces of work.",
+        "Follows through on promises made to colleagues and partners."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Inclusion and Respect",
+      "definition": "Treating everyone fairly and with dignity, and valuing different backgrounds and viewpoints. It creates a workplace where people can contribute fully.",
+      "category": "Behavioural",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Invites quieter colleagues to share their views in discussions.",
+        "Uses respectful language when talking to or about others.",
+        "Challenges comments or jokes that exclude or demean others."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Strategic Thinking",
+      "definition": "Seeing the bigger picture, anticipating future trends and linking today's choices to long-term goals. It helps leaders set direction and allocate effort wisely.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Explains how team priorities connect to the organisation's longer-term goals.",
+        "Considers market or industry trends when planning future work.",
+        "Stops activities that no longer support the agreed strategy."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Developing Others",
+      "definition": "Helping people grow their skills and careers through coaching, feedback and stretching opportunities. It builds capability and retains talent.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Holds regular development conversations with each team member.",
+        "Gives team members assignments that stretch their current abilities.",
+        "Offers specific suggestions on how someone could improve their work."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Leading Teams",
+      "definition": "Giving a team clear direction, motivating its members and creating the conditions for them to perform. It turns individual effort into collective results.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C1",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Sets clear goals and expectations for the team.",
+        "Recognises team members publicly for good work.",
+        "Removes obstacles that are slowing the team down."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Leading Change",
+      "definition": "Building support for change and guiding people through it so that new ways of working stick. It reduces disruption and increases the success of initiatives.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Explains the reasons for a change before asking people to adopt it.",
+        "Listens to concerns about a change and responds to them openly.",
+        "Checks in on how a change is bedding in after it has been introduced."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Delegation and Empowerment",
+      "definition": "Handing over responsibility and authority to the right people with the support they need. It frees leaders to focus on priorities and builds team ownership.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Matches tasks to team members based on their skills and development needs.",
+        "Agrees the expected outcome and deadline when handing over a task.",
+        "Lets team members decide how to complete delegated work."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Conflict Management",
+      "definition": "Addressing disagreements constructively and early so they do not damage relationships or performance. Handled well, conflict can lead to better ideas.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Addresses tension between team members before it escalates.",
+        "Hears each side of a disagreement before forming a view.",
+        "Steers discussions towards solutions both parties can accept."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Performance Management",
+      "definition": "Setting expectations, monitoring progress and addressing both strong and weak performance fairly. It keeps individuals aligned with team and organisational goals.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Supervisor", "Leader"],
+      "statements": [
+        "Agrees measurable objectives with each team member at the start of a period.",
+        "Raises performance concerns with the individual promptly and privately.",
+        "Bases performance ratings on evidence gathered throughout the year."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Influencing and Negotiation",
+      "definition": "Persuading others and reaching agreements that work for all parties. It helps leaders gain support for ideas and secure resources without relying on authority.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Backs up proposals with evidence that matters to the audience.",
+        "Identifies what the other party needs before entering a negotiation.",
+        "Seeks agreements that leave both sides willing to work together again."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Business Acumen",
+      "definition": "Understanding how the organisation makes money, manages cost and creates value. It helps leaders make decisions that are commercially sound.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Considers the cost implications when proposing new work.",
+        "Refers to key business figures when discussing team performance.",
+        "Explains how their team's work affects the organisation's revenue or costs."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Stakeholder Management",
+      "definition": "Identifying the people with an interest in a piece of work and keeping them informed and engaged. It prevents surprises and builds support for decisions.",
+      "category": "Leadership",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 3,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Identifies who will be affected by a piece of work before it begins.",
+        "Updates key stakeholders on progress at agreed intervals.",
+        "Involves stakeholders in decisions that directly affect them."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Digital Literacy",
+      "definition": "Using digital tools, systems and information confidently, safely and productively. It is now a baseline requirement for almost every role.",
+      "category": "Technical",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Uses the organisation's core software without needing help from others.",
+        "Reports suspicious emails or links through the proper channel.",
+        "Finds answers to software questions using help guides or online resources."
+      ],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Data Literacy",
+      "definition": "Reading, questioning and using data to inform decisions. It helps people avoid guesswork and spot when numbers do not add up.",
+      "category": "Technical",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "statements": [
+        "Uses data to support recommendations rather than relying on opinion alone.",
+        "Questions where figures have come from before relying on them.",
+        "Explains what a chart or report shows in plain language."
+      ],
+      "source": "Edstellar original"
+    }
+  ],
+  "skills": [
+    {
+      "name": "Data Visualisation",
+      "domain": "Digital & Data",
+      "definition": "Presenting data in charts, tables and dashboards that make patterns and insights easy to grasp.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Spreadsheet Modelling",
+      "domain": "Digital & Data",
+      "definition": "Building accurate, well-structured spreadsheets using formulas, lookups and pivot tables to analyse information.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Cyber Security Awareness",
+      "domain": "Digital & Data",
+      "definition": "Recognising common cyber threats such as phishing and following safe practices to protect systems and information.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Generative AI Tools",
+      "domain": "Digital & Data",
+      "definition": "Using AI assistants effectively and responsibly to draft, summarise and analyse content, including checking outputs for accuracy.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Project Planning and Scheduling",
+      "domain": "Project & Change",
+      "definition": "Defining project scope, tasks, dependencies and timelines, and tracking progress against the plan.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Agile Ways of Working",
+      "domain": "Project & Change",
+      "definition": "Applying iterative practices such as short delivery cycles, backlogs and retrospectives to deliver value in small increments.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Change Management",
+      "domain": "Project & Change",
+      "definition": "Planning and carrying out the people side of change, including impact assessment, communication and adoption support.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Benefits Realisation",
+      "domain": "Project & Change",
+      "definition": "Defining the expected benefits of a project and measuring whether they are achieved after delivery.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C4",
+      "roleTypes": ["Specialist", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Business Writing",
+      "domain": "Communication & Influence",
+      "definition": "Writing clear, concise and well-structured emails, reports and documents for a business audience.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Presentation Skills",
+      "domain": "Communication & Influence",
+      "definition": "Structuring and delivering engaging presentations that hold attention and land a clear message.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Negotiation Techniques",
+      "domain": "Communication & Influence",
+      "definition": "Preparing for and conducting negotiations using clear objectives, fallback positions and trade-offs.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Meeting Facilitation",
+      "domain": "Communication & Influence",
+      "definition": "Running meetings and workshops with a clear purpose, balanced participation and agreed actions.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C4",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Budgeting and Forecasting",
+      "domain": "Finance & Business Acumen",
+      "definition": "Preparing budgets, forecasting income and spend, and explaining variances against plan.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Reading Financial Statements",
+      "domain": "Finance & Business Acumen",
+      "definition": "Interpreting profit and loss accounts, balance sheets and cash flow statements to understand business health.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C4",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Business Case Development",
+      "domain": "Finance & Business Acumen",
+      "definition": "Building a reasoned case for investment that sets out options, costs, benefits and risks.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Specialist", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Cost Management",
+      "domain": "Finance & Business Acumen",
+      "definition": "Monitoring and controlling costs, and identifying practical opportunities to reduce waste and spend.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Coaching Conversations",
+      "domain": "People Management",
+      "definition": "Using questioning and listening techniques to help others find their own solutions and improve performance.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Giving Constructive Feedback",
+      "domain": "People Management",
+      "definition": "Delivering specific, balanced feedback that recognises strengths and addresses areas for improvement.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Recruitment and Interviewing",
+      "domain": "People Management",
+      "definition": "Defining role requirements, conducting structured interviews and making fair, evidence-based hiring decisions.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Conducting Performance Reviews",
+      "domain": "People Management",
+      "definition": "Preparing for and running fair performance review discussions that agree ratings, objectives and development actions.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Root Cause Analysis",
+      "domain": "Quality & Continuous Improvement",
+      "definition": "Using structured methods such as the five whys and cause-and-effect diagrams to find the underlying cause of a problem.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Lean Fundamentals",
+      "domain": "Quality & Continuous Improvement",
+      "definition": "Applying core lean principles to identify and remove waste and improve the flow of work.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Process Mapping",
+      "domain": "Quality & Continuous Improvement",
+      "definition": "Documenting how a process works step by step to reveal delays, hand-offs and improvement opportunities.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C4",
+      "roleTypes": ["Specialist", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Data Protection and Privacy",
+      "domain": "Risk, Compliance & Ethics",
+      "definition": "Handling personal data lawfully and securely in line with data protection rules and organisational policy.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Risk Assessment",
+      "domain": "Risk, Compliance & Ethics",
+      "definition": "Identifying risks, rating their likelihood and impact, and agreeing proportionate controls.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Health and Safety Awareness",
+      "domain": "Risk, Compliance & Ethics",
+      "definition": "Recognising workplace hazards, following safe working practices and reporting incidents and near misses.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C1",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Anti-Bribery and Corruption Awareness",
+      "domain": "Risk, Compliance & Ethics",
+      "definition": "Recognising bribery, conflicts of interest and improper gifts, and knowing how to respond and report concerns.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 1,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Specialist", "Supervisor", "Leader"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Customer Service Excellence",
+      "domain": "Customer & Commercial",
+      "definition": "Delivering consistent, courteous and efficient service that meets customer expectations at every contact.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C2",
+      "roleTypes": ["Frontline", "Supervisor"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Consultative Selling",
+      "domain": "Customer & Commercial",
+      "definition": "Understanding a customer's needs through questioning and recommending solutions that genuinely address them.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Specialist"],
+      "source": "Edstellar original"
+    },
+    {
+      "name": "Complaint Handling",
+      "domain": "Customer & Commercial",
+      "definition": "Resolving customer complaints fairly and promptly, and recording them so that root causes can be addressed.",
+      "scope": "general",
+      "industries": [],
+      "suggestedLevel": 2,
+      "suggestedCrit": "C3",
+      "roleTypes": ["Frontline", "Supervisor"],
+      "source": "Edstellar original"
+    }
+  ]
+}

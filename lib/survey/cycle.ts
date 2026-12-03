@@ -5,6 +5,7 @@ import "server-only";
 import type { Survey } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { logActivity } from "@/lib/activity";
+import { tx } from "@/lib/i18n/config";
 
 export const DAY_MS = 86_400_000;
 /** Default survey window: close = open + 21 days (three weeks). */
@@ -31,8 +32,8 @@ export async function syncSurveyStatus(s: Survey): Promise<Survey> {
 /** Whether responses can be saved / submitted / updated right now. */
 export function windowState(s: Pick<Survey, "status" | "opensAt" | "closesAt">): { open: boolean; reason: string | null } {
   const now = Date.now();
-  if (s.status === "closed" || (s.closesAt && s.closesAt.getTime() <= now)) return { open: false, reason: "The survey window has closed — responses can no longer be submitted or updated." };
-  if (s.status !== "live") return { open: false, reason: "The survey is not live." };
+  if (s.status === "closed" || (s.closesAt && s.closesAt.getTime() <= now)) return { open: false, reason: tx("The survey window has closed — responses can no longer be submitted or updated.") };
+  if (s.status !== "live") return { open: false, reason: tx("The survey is not live.") };
   if (s.opensAt && s.opensAt.getTime() > now) return { open: false, reason: `The survey window opens on ${fmtDate(s.opensAt)}.` };
   return { open: true, reason: null };
 }

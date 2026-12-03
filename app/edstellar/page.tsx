@@ -1,11 +1,15 @@
 import { requireStaff } from "@/lib/auth/session";
+import { getT } from "@/lib/i18n/server";
 import { platformDb } from "@/lib/db/prisma";
 import { tenantStats, type TenantStats } from "@/lib/platform/tenants";
 import { mailConfigured } from "@/lib/mail";
 import { EdstellarClient, type TenantRowView } from "@/components/edstellar/EdstellarClient";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Organisations · Edstellar portal" };
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: t("Organisations · Edstellar portal") };
+}
 
 // Edstellar portal: every onboarded organisation, with status and progress.
 export default async function EdstellarPortal() {
@@ -21,7 +25,9 @@ export default async function EdstellarPortal() {
       let details: Record<string, unknown> = {};
       try { details = t.detailsJson ? JSON.parse(t.detailsJson) : {}; } catch { /* ignore */ }
       return {
-        id: t.id, name: stats?.orgName || t.name, status: t.status, industry: stats?.industry || t.industry,
+        id: t.id, name: stats?.orgName || t.name, status: t.status,
+        plan: t.plan === "trial" ? "trial" : "enterprise", upgradeRequestedAt: t.upgradeRequestedAt?.toISOString() ?? null,
+        paidAt: t.paidAt?.toISOString() ?? null, paymentRef: t.paymentRef, industry: stats?.industry || t.industry,
         createdAt: t.createdAt.toISOString(), legacy: t.schemaName === "public", error: t.error, statsError,
         superAdminName: stats?.superAdmin?.name ?? t.superAdminName, superAdminEmail: stats?.superAdmin?.email ?? t.superAdminEmail,
         superAdminStatus: stats?.superAdmin?.status ?? null,

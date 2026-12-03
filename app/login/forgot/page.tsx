@@ -1,10 +1,12 @@
 import { ForgotForm } from "@/components/LoginForm";
 import { AuthCard } from "@/components/AuthCard";
+import { getT } from "@/lib/i18n/server";
 
-export default function ForgotPage() {
+export default async function ForgotPage() {
+  const t = await getT();
   return (
-    <AuthCard foot={<a href="/login">Back to sign in</a>}>
-      <p className="login-lead">Enter your work email and we&apos;ll send you a link to choose a new password.</p>
+    <AuthCard foot={<a href="/login">{t("Back to sign in")}</a>}>
+      <p className="login-lead">{t("Enter your work email and we'll send you a link to choose a new password.")}</p>
       <ForgotForm />
     </AuthCard>
   );

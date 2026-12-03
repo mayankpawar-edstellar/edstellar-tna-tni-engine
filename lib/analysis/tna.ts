@@ -6,6 +6,7 @@ import { computeEmployeeGaps, aggregateByItem, priorityScore, priorityBand, perc
 import { defaultIntervention } from "@/lib/rules";
 import { cohortLoader } from "@/lib/fgd/cohort";
 import { parseList, themeConcerns } from "@/lib/fgd/rules";
+import { tx } from "@/lib/i18n/config";
 
 export interface RankedNeed extends ItemGap {
   score: number;
@@ -92,9 +93,9 @@ export async function computeRankedNeeds(organisationId: string, preGaps?: Emplo
 // every other cause (Staffing or capacity, Leadership or culture, External, …) is an organisational
 // intervention routed to OD consulting — previously every non-Tooling cause was mis-routed as Process.
 const ROUTE: Record<NonTrainingItem["routeClass"], { route: string; action: string }> = {
-  Process: { route: "OD consulting / line management or the process owner", action: "Process / role-clarity action — define expectations, cadence or ownership." },
-  Tooling: { route: "IT / systems owner", action: "Tooling / systems fix — the capability exists but the tools don't support it." },
-  Organisational: { route: "OD consulting", action: "Organisational intervention." },
+  Process: { route: tx("OD consulting / line management or the process owner"), action: tx("Process / role-clarity action — define expectations, cadence or ownership.") },
+  Tooling: { route: tx("IT / systems owner"), action: tx("Tooling / systems fix — the capability exists but the tools don't support it.") },
+  Organisational: { route: tx("OD consulting"), action: tx("Organisational intervention.") },
 };
 
 export function routeClassFor(rootCause: string | null | undefined): NonTrainingItem["routeClass"] {

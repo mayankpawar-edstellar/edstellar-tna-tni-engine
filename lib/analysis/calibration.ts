@@ -9,6 +9,7 @@ import type { SessionUser } from "@/lib/auth/session";
 import { employeeScopeWhere } from "@/lib/auth/scope";
 import { getOrgSettings } from "@/lib/settings";
 import { DEFAULT_SETTINGS, type OrgSettings } from "@/lib/rules";
+import { tx } from "@/lib/i18n/config";
 
 export interface CalibrationRecord {
   action: "calibrate" | "send_back";
@@ -45,9 +46,9 @@ export interface CalibrationQueue {
 }
 
 export const CAL_REASON = {
-  combined: "Large shortfall + self/manager disagree",
-  shortfall: "Rated well below required",
-  disagree: "Self/manager disagree",
+  combined: tx("Large shortfall + self/manager disagree"),
+  shortfall: tx("Rated well below required"),
+  disagree: tx("Self/manager disagree"),
 } as const;
 
 /**
@@ -173,7 +174,7 @@ export async function calibrationOversight(organisationId: string): Promise<Cali
   cals.forEach((c) => { const h = headMap.get(c.byName) || { calibrations: 0, sentBack: 0 }; if (c.action === "calibrate") h.calibrations++; else h.sentBack++; headMap.set(c.byName, h); });
 
   const activity: OversightRow[] = cals.map((c) => ({
-    type: c.action === "calibrate" ? "Calibrated" : "Sent back",
+    type: c.action === "calibrate" ? tx("Calibrated") : tx("Sent back"),
     employeeName: c.employeeName, itemName: c.itemName,
     change: c.action === "calibrate" ? `${c.originalLevel}→${c.calibratedLevel}` : null,
     byName: c.byName, when: when(c.createdAt), note: c.reason, at: c.createdAt.getTime(),
@@ -186,7 +187,7 @@ export async function calibrationOversight(organisationId: string): Promise<Cali
     try { after = l.afterJson ? JSON.parse(l.afterJson) : {}; before = l.beforeJson ? JSON.parse(l.beforeJson) : {}; } catch { continue; }
     if (!after.kind || after.kind === "calibrate" || after.kind === "send_back") continue;
     if (after.orgId && after.orgId !== organisationId) continue; // logs carry the org (single-tenant build otherwise)
-    const type: OversightAction = after.kind === "undo" ? "Undone" : after.kind === "send_back_cleared" ? "Send-back cleared" : "Send-back cleared by manager update";
+    const type: OversightAction = after.kind === "undo" ? tx("Undone") : after.kind === "send_back_cleared" ? tx("Send-back cleared") : tx("Send-back cleared by manager update");
     activity.push({
       type, employeeName: after.employeeName ?? "—", itemName: after.itemName ?? "—",
       change: before.level != null && after.level != null ? `${before.level}→${after.level}` : null,

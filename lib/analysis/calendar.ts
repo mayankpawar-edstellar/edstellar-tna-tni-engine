@@ -12,12 +12,13 @@ import { prisma } from "@/lib/db/prisma";
 import { computeRoadmap, addDays, daysBetween, parseDay, type Blackout, type RoadmapQuarter } from "@/lib/analysis/roadmap";
 import { getOrgSettings } from "@/lib/settings";
 import { DEFAULT_SETTINGS, type OrgSettings } from "@/lib/rules";
+import { translate, tx, type TFn } from "@/lib/i18n/config";
 
 export type { Blackout };
-export const DEFAULT_FACILITATOR = "To be assigned";
-export const DEFAULT_LOCATION = "Site TBC";
-export const VIRTUAL_LOCATION = "Virtual delivery";
-export const EXTERNAL_FACILITATOR = "External facilitator";
+export const DEFAULT_FACILITATOR = tx("To be assigned");
+export const DEFAULT_LOCATION = tx("Site TBC");
+export const VIRTUAL_LOCATION = tx("Virtual delivery");
+export const EXTERNAL_FACILITATOR = tx("External facilitator");
 
 function deliveryFor(intervention: string | null): string {
   if (!intervention) return "ILT";
@@ -74,13 +75,13 @@ export function staggerOffsets(count: number, qDays: number): number[] {
 }
 
 /** Is a session window valid for its quarter (inside it, outside every blackout)? Returns a message or null. */
-export function validateWindow(start: string, end: string, quarter: Pick<RoadmapQuarter, "key" | "start" | "end" | "blocked"> | undefined, blackouts: Blackout[]): string | null {
-  if (end < start) return "The end date must be on or after the start date.";
+export function validateWindow(start: string, end: string, quarter: Pick<RoadmapQuarter, "key" | "start" | "end" | "blocked"> | undefined, blackouts: Blackout[], t: TFn = (en, v) => translate({}, en, v)): string | null {
+  if (end < start) return t("The end date must be on or after the start date.");
   if (!quarter) return null;
-  if (quarter.blocked) return `${quarter.key} is blocked on the roadmap — sessions cannot be scheduled in it.`;
-  if (start < quarter.start || end > quarter.end) return `Sessions of this programme must stay inside its roadmap quarter (${quarter.key}: ${quarter.start} to ${quarter.end}).`;
+  if (quarter.blocked) return t("{quarter} is blocked on the roadmap — sessions cannot be scheduled in it.", { quarter: quarter.key });
+  if (start < quarter.start || end > quarter.end) return t("Sessions of this programme must stay inside its roadmap quarter ({quarter}: {start} to {end}).", { quarter: quarter.key, start: quarter.start, end: quarter.end });
   const hit = blackouts.find((b) => b.start <= end && b.end >= start);
-  if (hit) return `These dates overlap the blackout window "${hit.label}" (${hit.start} to ${hit.end}). Choose dates outside it.`;
+  if (hit) return t("These dates overlap the blackout window \"{label}\" ({start} to {end}). Choose dates outside it.", { label: hit.label, start: hit.start, end: hit.end });
   return null;
 }
 

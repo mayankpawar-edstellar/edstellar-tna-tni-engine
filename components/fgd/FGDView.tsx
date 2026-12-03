@@ -10,12 +10,14 @@ import { parseAgenda, agendaFinding } from "@/lib/fgd/agenda";
 import { DEFAULT_TARGET_SIZE, normRootCause, parseList, sameItem } from "@/lib/fgd/rules";
 import { PageHeader } from "@/components/PageHeader";
 import { FGDClient, type FGDData } from "@/components/fgd/FGDClient";
+import { getT } from "@/lib/i18n/server";
 
 export async function FGDView() {
+  const t = await getT();
   const user = await requireUser();
   const org = await getActiveOrg();
   if (!org || !org.setupComplete) {
-    return <><PageHeader title="Focus Groups" subtitle="The qualitative channel." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>Complete setup first</div></div></>;
+    return <><PageHeader title={t("Focus Groups")} subtitle={t("The qualitative channel.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("Complete setup first")}</div></div></>;
   }
 
   const canManage = can(user.role, "fgd.manage", "E");
@@ -24,7 +26,7 @@ export async function FGDView() {
     prisma.fGParticipant.findMany({ where: { OR: [{ organisationId: org.id }, { focusGroup: { organisationId: org.id } }] }, orderBy: { name: "asc" } }),
     prisma.observation.findMany({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } }),
     prisma.theme.findMany({ where: { organisationId: org.id }, orderBy: { createdAt: "desc" } }),
-    computeSurveyAnalysis(org.id),
+    computeSurveyAnalysis(org.id, t),
     prisma.skill.findMany({ where: { organisationId: org.id, retired: false }, select: { name: true }, orderBy: { name: "asc" } }),
     prisma.competency.findMany({ where: { organisationId: org.id, retired: false }, select: { name: true }, orderBy: { name: "asc" } }),
     stepControl("Focus-group synthesis"),
@@ -42,10 +44,10 @@ export async function FGDView() {
 
   // Note extraction and synthesis are separately governed AI steps (BRD §10.4).
   const reasonFor = (st: typeof ai, step: string, manual: string) => st.control === "Manual"
-    ? (st.mode === "No-AI" ? `AI is disabled (No-AI mode) — ${manual}` : `${step} is set to Manual on the AI & Deployment page — ${manual}`)
-    : !modeConfigured(st.mode) ? `No model endpoint is configured for ${st.mode} mode — the manual path still works.` : null;
-  const aiReason = reasonFor(ai, "Focus-group synthesis", "add themes manually.");
-  const extractReason = reasonFor(aiExtract, "Focus-group note extraction", "AI extraction is unavailable; capture observations manually.");
+    ? (st.mode === "No-AI" ? t("AI is disabled (No-AI mode) — {manual}", { manual }) : t("{step} is set to Manual on the AI & Deployment page — {manual}", { step, manual }))
+    : !modeConfigured(st.mode) ? t("No model endpoint is configured for {mode} mode — the manual path still works.", { mode: t(st.mode) }) : null;
+  const aiReason = reasonFor(ai, t("Focus-group synthesis"), t("add themes manually."));
+  const extractReason = reasonFor(aiExtract, t("Focus-group note extraction"), t("AI extraction is unavailable; capture observations manually."));
 
   const agenda = parseAgenda(survey?.agendaJson);
   const departments = [...new Set([...depts.map((d) => d.department!), ...roster.map((r) => r.department).filter((d): d is string => !!d)])].sort();

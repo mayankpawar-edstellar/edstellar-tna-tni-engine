@@ -9,6 +9,7 @@ import {
   AI_MODES, AI_STEPS, AI_STEP_META, defaultStepSettings, effectiveControl,
   type AiControl, type AiMode, type AiStep, type AiStepSetting,
 } from "@/lib/ai/steps";
+import { translate, tx, type TVars } from "@/lib/i18n/config";
 
 export interface AiGovernance {
   mode: AiMode;
@@ -20,14 +21,16 @@ export interface AiGovernance {
 /** Thrown when a step is Manual (No-AI mode, step switched off, or set to "Manual only"). */
 export class AiStepManualError extends Error {
   status = 409;
+  /** English key + values so API responses can show the message in the user's language. */
+  i18n: { key: string; vars: TVars };
   constructor(step: AiStep, mode: AiMode) {
-    super(
-      mode === "No-AI"
-        ? `AI is disabled (No-AI mode) — "${step}" runs its manual path.`
-        : mode === "Air-gapped" && AI_STEP_META[step].airgap === "rules"
-          ? `Air-gapped mode — "${step}" falls back to its rules-based path; the AI is not called.`
-          : `"${step}" is set to Manual on the AI & Deployment page — the AI is not called for this step.`
-    );
+    const key = mode === "No-AI"
+      ? tx("AI is disabled (No-AI mode) — \"{step}\" runs its manual path.")
+      : mode === "Air-gapped" && AI_STEP_META[step].airgap === "rules"
+        ? tx("Air-gapped mode — \"{step}\" falls back to its rules-based path; the AI is not called.")
+        : tx("\"{step}\" is set to Manual on the AI & Deployment page — the AI is not called for this step.");
+    super(translate({}, key, { step }));
+    this.i18n = { key, vars: { step } };
     this.name = "AiStepManualError";
   }
 }
@@ -87,7 +90,7 @@ export async function logAiAction(input: { actor?: SessionUser | null; step: AiS
     action: `${input.step} · ${input.action}${input.detail ? ` — ${input.detail}` : ""}`,
     entityType: input.entityType ?? "AiStep",
     entityId: input.entityId,
-    after: { step: input.step, action: input.action, mode: gov.mode },
+    after: { step: input.step, action: input.action, mode: gov.mode, model: gov.mode === "No-AI" ? null : (await import("@/lib/ai/provider")).activeModel(gov.mode) },
   });
 }
 
@@ -116,17 +119,21 @@ export async function surveyDeployed(orgId: string): Promise<boolean> {
 // external model call and restored in the reply, so the model never sees who anyone is.
 // ---------------------------------------------------------------------------
 
-let nameCache: { at: number; names: string[] } | null = null;
-async function knownNames(): Promise<string[]> {
-  if (nameCache && Date.now() - nameCache.at < 5 * 60_000) return nameCache.names;
+let nameCache: { at: number; key: string; names: string[]; codes: string[] } | null = null;
+async function knownIdentifiers(): Promise<{ names: string[]; codes: string[] }> {
   const org = await getActiveOrg();
-  const emps = org ? await prisma.employee.findMany({ where: { organisationId: org.id }, select: { fullName: true } }) : [];
+  const key = org?.id ?? "";
+  if (nameCache && nameCache.key === key && Date.now() - nameCache.at < 5 * 60_000) return nameCache;
+  const emps = org ? await prisma.employee.findMany({ where: { organisationId: org.id }, select: { fullName: true, employeeCode: true } }) : [];
   const users = await prisma.user.findMany({ select: { name: true } });
+  // Full names (two or more words) are replaced; single words are not, as they collide with
+  // ordinary vocabulary (documented residual risk, governance doc 04 §4).
   const names = [...new Set([...emps.map((e) => e.fullName), ...users.map((u) => u.name)])]
-    .map((n) => n.trim()).filter((n) => n.length >= 4 && /\s/.test(n))
+    .map((n) => n.trim()).filter((n) => n.length >= 3 && /\s/.test(n))
     .sort((a, b) => b.length - a.length);
-  nameCache = { at: Date.now(), names };
-  return names;
+  const codes = [...new Set(emps.map((e) => (e.employeeCode ?? "").trim()).filter((c) => c.length >= 3))].sort((a, b) => b.length - a.length);
+  nameCache = { at: Date.now(), key, names, codes };
+  return nameCache;
 }
 
 export interface Anonymised { text: string; restore: (s: string) => string }
@@ -141,7 +148,17 @@ export async function anonymise(text: string): Promise<Anonymised> {
   out = out.replace(/\+?\d[\d\s-]{8,}\d/g, (m) => {
     const t = `[phone-${map.size + 1}]`; map.set(t, m); return t;
   });
-  const names = await knownNames();
+  const { names, codes } = await knownIdentifiers();
+  // Employee IDs (business codes such as TV-0001).
+  for (let i = 0; i < codes.length; i += 200) {
+    const re = new RegExp(`(?<![A-Za-z0-9-])(${codes.slice(i, i + 200).map(esc).join("|")})(?![A-Za-z0-9-])`, "g");
+    const seen = new Map<string, string>();
+    out = out.replace(re, (m) => {
+      let t = seen.get(m);
+      if (!t) { t = `[employee-id-${map.size + 1}]`; seen.set(m, t); map.set(t, m); }
+      return t;
+    });
+  }
   if (names.length) {
     // Chunk the alternation so a large workforce doesn't build one enormous regex.
     for (let i = 0; i < names.length; i += 200) {
@@ -160,4 +177,57 @@ export async function anonymise(text: string): Promise<Anonymised> {
     return r;
   };
   return { text: out, restore };
+}
+
+// ---------------------------------------------------------------------------
+// Model change log (governance doc 07): the first call on a model/endpoint that differs from the
+// last one recorded for this organisation writes an "AI model in use" entry with from → to.
+// ---------------------------------------------------------------------------
+
+const modelSeen = new Map<string, string>(); // orgId -> "mode|model" already confirmed this process
+
+export async function recordModelInUse(mode: AiMode, model: string) {
+  const org = await getActiveOrg();
+  if (!org) return;
+  const sig = `${mode}|${model}`;
+  if (modelSeen.get(org.id) === sig) return;
+  const last = await prisma.activityLog.findFirst({ where: { category: "AI", entityType: "AiModel" }, orderBy: { createdAt: "desc" } });
+  let prev: { mode?: string; model?: string } | null = null;
+  try { prev = last?.afterJson ? JSON.parse(last.afterJson) : null; } catch { prev = null; }
+  if (!prev || prev.mode !== mode || prev.model !== model) {
+    await logActivity({
+      actor: null, category: "AI",
+      action: prev ? `AI model changed: ${prev.model ?? "—"} (${prev.mode ?? "—"}) → ${model} (${mode})` : `AI model first used: ${model} (${mode})`,
+      entityType: "AiModel", entityId: org.id,
+      before: prev ? { mode: prev.mode, model: prev.model } : null, after: { mode, model },
+    });
+  }
+  modelSeen.set(org.id, sig);
+}
+
+// ---------------------------------------------------------------------------
+// AI incident log (governance doc 07). Stored in the Activity Log (category "AI"): a report is an
+// "AiIncident" entry; resolving it writes a linked "AiIncidentResolution" entry.
+// ---------------------------------------------------------------------------
+
+export { INCIDENT_SEVERITIES, INCIDENT_TYPES } from "@/lib/ai/steps";
+
+export interface AiIncident {
+  id: string; title: string; type: string; severity: string; step: string | null; description: string;
+  reportedBy: string; reportedAt: string; status: "Open" | "Resolved"; resolution: string | null; resolvedBy: string | null; resolvedAt: string | null;
+}
+
+export async function listIncidents(): Promise<AiIncident[]> {
+  const rows = await prisma.activityLog.findMany({ where: { category: "AI", entityType: { in: ["AiIncident", "AiIncidentResolution"] } }, orderBy: { createdAt: "desc" }, take: 200 });
+  const res = new Map(rows.filter((r) => r.entityType === "AiIncidentResolution" && r.entityId).map((r) => [r.entityId!, r]));
+  const parse = (j: string | null) => { try { return j ? JSON.parse(j) : {}; } catch { return {}; } };
+  return rows.filter((r) => r.entityType === "AiIncident").map((r) => {
+    const a = parse(r.afterJson);
+    const z = res.get(r.id);
+    return {
+      id: r.id, title: a.title ?? r.action, type: a.type ?? "Other", severity: a.severity ?? "Medium", step: a.step ?? null, description: a.description ?? "",
+      reportedBy: r.actorName, reportedAt: r.createdAt.toISOString(),
+      status: z ? "Resolved" : "Open", resolution: z ? parse(z.afterJson).resolution ?? null : null, resolvedBy: z?.actorName ?? null, resolvedAt: z?.createdAt.toISOString() ?? null,
+    };
+  });
 }

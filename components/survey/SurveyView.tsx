@@ -1,3 +1,5 @@
+import { getOrgSettings } from "@/lib/settings";
+import { cycleFlow } from "@/lib/rules";
 import Link from "next/link";
 import { prisma } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
@@ -5,21 +7,24 @@ import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
 import { getAllRoleInstruments, DEFAULT_SHAPE } from "@/lib/survey/instrument";
 import { computeSurveyAnalysis } from "@/lib/analysis/survey-analysis";
-import { currentSurvey, daysRemaining, fmtDate, inScopeEmployees } from "@/lib/survey/cycle";
+import { currentSurvey, daysRemaining, inScopeEmployees } from "@/lib/survey/cycle";
 import { maybeRunScheduledReminders } from "@/lib/jobs/reminders";
 import { PageHeader } from "@/components/PageHeader";
 import { Icon } from "@/components/Icon";
 import { SurveyClient, type SurveyData } from "@/components/survey/SurveyClient";
+import { getT, getIntlTag } from "@/lib/i18n/server";
 
 export async function SurveyView() {
   const user = await requireUser();
   const org = await getActiveOrg();
+  const t = await getT();
+  const tag = await getIntlTag();
 
   if (!org || !org.setupComplete) {
     return (
       <>
-        <PageHeader title="Survey" subtitle="Auto-built from the locked framework." />
-        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>Complete setup first</div></div>
+        <PageHeader title={t("Survey")} subtitle={t("Auto-built from the locked framework.")} />
+        <div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("Complete setup first")}</div></div>
       </>
     );
   }
@@ -28,11 +33,11 @@ export async function SurveyView() {
   if (!locked) {
     return (
       <>
-        <PageHeader title="Survey" subtitle="Auto-built from the locked framework: each person is asked only about the skills mapped to their role." />
+        <PageHeader title={t("Survey")} subtitle={t("Auto-built from the locked framework: each person is asked only about the skills mapped to their role.")} />
         <div className="emptybox">
-          <div style={{ fontWeight: 600, color: "var(--ink)" }}>Lock the framework first</div>
-          <div>A survey cannot be built until the framework is validated and locked (BRD §11.5).</div>
-          <Link href="/framework" className="btn" style={{ marginTop: 10, textDecoration: "none" }}><Icon name="layers" size={15} style={{ verticalAlign: -3, marginRight: 6 }} /> Go to Framework</Link>
+          <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("Lock the framework first")}</div>
+          <div>{t("A survey cannot be built until the framework is validated and locked (BRD §11.5).")}</div>
+          <Link href="/framework" className="btn" style={{ marginTop: 10, textDecoration: "none" }}><Icon name="layers" size={15} style={{ verticalAlign: -3, marginRight: 6 }} /> {t("Go to Framework")}</Link>
         </div>
       </>
     );
@@ -49,10 +54,12 @@ export async function SurveyView() {
     inScopeEmployees(org.id),
   ]);
   const managerCount = new Set(inScope.map((e) => e.managerId).filter(Boolean)).size;
+  // Same format as fmtDate() in lib/survey/cycle, in the viewer's language.
+  const fmtLong = (d: Date) => d.toLocaleDateString(tag, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   const ymd = (d: Date | null | undefined) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}` : null);
 
   // First-cut findings (only meaningful once the survey is live and has responses).
-  const analysis = survey && survey.status !== "draft" ? await computeSurveyAnalysis(org.id) : null;
+  const analysis = survey && survey.status !== "draft" ? await computeSurveyAnalysis(org.id, t) : null;
 
   const data: SurveyData = {
     analysis,
@@ -61,14 +68,15 @@ export async function SurveyView() {
     canConfigure: can(user.role, "survey.configure", "F"),
     canLock: can(user.role, "survey.lock", "A"),
     canAgenda: can(user.role, "survey.configure", "E"),
+    focusGroups: cycleFlow(await getOrgSettings(org.id)).focusGroups,
     qPerSkill: shape.qPerSkill,
     qPerComp: shape.qPerComp,
     generated: !!survey?.generatedAt,
     instrumentLocked: !!survey?.instrumentLocked,
     lockedByName: survey?.lockedByName ?? null,
-    lockedAt: survey?.lockedAt ? survey.lockedAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : null,
-    opensAt: survey?.opensAt ? fmtDate(survey.opensAt) : null,
-    closesAt: survey?.closesAt ? fmtDate(survey.closesAt) : null,
+    lockedAt: survey?.lockedAt ? survey.lockedAt.toLocaleDateString(tag, { day: "numeric", month: "short", year: "numeric" }) : null,
+    opensAt: survey?.opensAt ? fmtLong(survey.opensAt) : null,
+    closesAt: survey?.closesAt ? fmtLong(survey.closesAt) : null,
     opensAtIso: ymd(survey?.opensAt),
     closesAtIso: ymd(survey?.closesAt),
     daysRemaining: daysRemaining(survey?.closesAt ?? null),

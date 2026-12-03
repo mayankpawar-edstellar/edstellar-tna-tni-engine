@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { requireUser, portalFor } from "@/lib/auth/session";
-import { viewsForRole, homeForRole } from "@/lib/constants";
+import { viewsForRole, homeForRole, hiddenViews } from "@/lib/constants";
 import { MODULE_META } from "@/lib/modules";
 import { ModulePlaceholder } from "@/components/ModulePlaceholder";
 import { SetupView } from "@/components/setup/SetupView";
@@ -10,6 +10,9 @@ import { SurveyView } from "@/components/survey/SurveyView";
 import { EmployeeSurveyView } from "@/components/survey/EmployeeSurveyView";
 import { ManagerAssessView } from "@/components/survey/ManagerAssessView";
 import { FGDView } from "@/components/fgd/FGDView";
+import { OtherAssessmentsView } from "@/components/assessments/OtherAssessmentsView";
+import { PageHeader } from "@/components/PageHeader";
+import Link from "next/link";
 import { GapView } from "@/components/gaps/GapView";
 import { ConsolidationView } from "@/components/consolidation/ConsolidationView";
 import { TnaView } from "@/components/tna/TnaView";
@@ -31,6 +34,10 @@ import { CalibrationView } from "@/components/calibration/CalibrationView";
 import { OversightView } from "@/components/calibration/OversightView";
 import { LockedView, GateShell, type GateInfo } from "@/components/common/LockedView";
 import { getReadiness, GATED_VIEWS, pipelineStages, viewGate } from "@/lib/readiness";
+import { getT } from "@/lib/i18n/server";
+import { planInfo, TRIAL_LOCKED_VIEWS } from "@/lib/plan";
+import { isFullAccess } from "@/lib/auth/rbac";
+import { UpgradeView } from "@/components/plan/Upgrade";
 
 interface ViewCtx { subject?: string }
 
@@ -44,6 +51,7 @@ const IMPLEMENTED: Record<string, (ctx: ViewCtx) => Promise<React.ReactNode> | R
   me_survey: () => <EmployeeSurveyView />,
   mgr_assess: () => <ManagerAssessView />,
   fgd: () => <FGDView />,
+  other_assessments: () => <OtherAssessmentsView />,
   gaps: () => <GapView />,
   consolidation: () => <ConsolidationView />,
   tna: () => <TnaView />,
@@ -99,13 +107,38 @@ export default async function ViewPage({ params, searchParams }: { params: Promi
   const meta = MODULE_META[view];
   if (!meta) notFound();
 
+  // Free trial: everything after Consolidation is part of the Enterprise full report.
+  const plan = await planInfo();
+  if (plan.plan === "trial" && TRIAL_LOCKED_VIEWS.has(view)) {
+    const tt = await getT();
+    return <UpgradeView title={tt(meta.title)} desc={tt(meta.subtitle)} canRequest={isFullAccess(user.role)} requestedAt={plan.upgradeRequestedAt} />;
+  }
+
   // Empty-until-built gate (prototype v2.0): downstream screens stay blank until Setup →
   // Import (all 3 sources) → Framework build. The framework screen itself is gated only
   // until the three imports are in. (Data Import keeps its own Setup lock in ImportView.)
   const r = await getReadiness();
+  const t = await getT();
+  // Optional stages left out of this cycle in Organisation Setup. Rendered as a notice rather than a
+  // redirect, because a role's home can be one of them (the Facilitator lands on Focus Groups).
+  if (hiddenViews({ focusGroups: r.fgdEnabled, otherAssessments: r.otherEnabled }).has(view)) {
+    const fgd = view === "fgd";
+    return (
+      <>
+        <PageHeader title={t(meta.title)} subtitle={t(meta.subtitle)} />
+        <div className="emptybox">
+          <div style={{ fontWeight: 600, color: "var(--ink)" }}>{fgd ? t("Focus groups are not part of this cycle") : t("Other assessments are not part of this cycle")}</div>
+          <div>{fgd
+            ? t("An organisation owner chose to skip focus groups in Organisation Setup. Consolidation follows straight on from the closed survey.")
+            : t("An organisation owner can add the Other Assessments step in Organisation Setup, under Cycle design.")}</div>
+          {portal === "admin" && allowed.has("setup") && <Link href="/setup" className="btn ghost" style={{ marginTop: 10, textDecoration: "none" }}>{t("Open Organisation Setup")}</Link>}
+        </div>
+      </>
+    );
+  }
   if (GATED_VIEWS.has(view) || view === "framework") {
     const blocked = view === "framework" ? !r.frameworkBuilt && !r.importDone : !r.frameworkBuilt;
-    if (blocked) return <LockedView title={meta.title} desc={meta.subtitle} r={r} canOpen={portal === "admin"} />;
+    if (blocked) return <LockedView title={t(meta.title)} desc={t(meta.subtitle)} r={r} canOpen={portal === "admin"} />;
   }
 
   const impl = IMPLEMENTED[view];

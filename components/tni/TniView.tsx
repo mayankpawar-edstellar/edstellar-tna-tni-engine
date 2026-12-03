@@ -7,11 +7,13 @@ import { getProgrammes, consolidateRequests, requestSummary, netNewNeeds, tniSum
 import { computeNonTraining, nonTrainingSummary } from "@/lib/analysis/tna";
 import { PageHeader } from "@/components/PageHeader";
 import { TniClient, type TniData } from "@/components/tni/TniClient";
+import { getT } from "@/lib/i18n/server";
 
 export async function TniView() {
   const user = await requireUser();
+  const t = await getT();
   const org = await getActiveOrg();
-  if (!org) return <><PageHeader title="TNI & Programmes" subtitle="Deduplicated programme demand." /><div className="emptybox">No cycle.</div></>;
+  if (!org) return <><PageHeader title={t("TNI & Programmes")} subtitle={t("Deduplicated programme demand.")} /><div className="emptybox">{t("No cycle.")}</div></>;
 
   const settings = await getOrgSettings(org.id);
   const [programmes, requests, nonTraining, netNew, orgRow] = await Promise.all([

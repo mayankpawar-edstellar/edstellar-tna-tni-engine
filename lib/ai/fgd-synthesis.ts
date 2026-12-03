@@ -44,7 +44,7 @@ RAW NOTES:
 """
 ${notes.slice(0, 20000)}
 """`;
-  const res = await completeJson<{ observations: ExtractedObservation[] }>(prompt, { effort: "medium", maxTokens: 6000, step: "Focus-group synthesis" });
+  const res = await completeJson<{ observations: ExtractedObservation[] }>(prompt, { effort: "medium", maxTokens: 6000, step: "Focus-group note extraction" });
   return (res.observations || []).map((o) => ({
     linkedItemName: o.linkedItemName || "net-new",
     direction: (["Gap", "Strength", "Emerging need"] as const).includes(o.direction) ? o.direction : "Gap",

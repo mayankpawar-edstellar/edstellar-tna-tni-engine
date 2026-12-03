@@ -3,11 +3,13 @@
 //   2. legacy "public" schema — registered as an organisation when it already holds one
 //   3. every onboarded organisation schema
 //   4. Edstellar staff account (EDSTELLAR_ADMIN_EMAIL, default mayank.pawar@edstellar.com)
+//   5. Edstellar competency & skills library seed (prisma/data/library/*.json → new items as drafts)
 // Idempotent; safe on every start. Usage: tsx prisma/migrate-all.ts
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { migrateSchema, schemaUrl } from "../lib/platform/migrate";
+import { seedLibrary } from "../lib/library/seed";
 
 const PLATFORM = "platform";
 
@@ -55,6 +57,12 @@ async function main() {
       console.log(`[migrate-all] Edstellar staff ${email} has no password yet. Set it here (valid 7 days):\n  ${base}/login/reset?t=platform&token=${token}`);
     }
   }
+  // 5. Edstellar competency & skills library — new seed items arrive as drafts for review.
+  try {
+    const lib = await seedLibrary(platform);
+    if (lib.added) console.log(`[migrate-all] library: ${lib.added} new draft item(s) seeded for Edstellar review`);
+  } catch (e) { console.error("[migrate-all] library seed failed:", e); }
+
   await platform.$disconnect();
   console.log("[migrate-all] done");
 }

@@ -4,6 +4,7 @@ import { requireApiUser, handle } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { getSignInSettings, updateSignInSettings, DEFAULT_SIGNIN } from "@/lib/auth/signin";
+import { getT } from "@/lib/i18n/server";
 
 // Organisation-wide sign-in settings (BRD §11.6, v2.1). Read: user managers; write: Programme Admin.
 // MFA for Programme Admin / HR Head is mandatory and not part of the writable schema.
@@ -23,13 +24,14 @@ const schema = z.object({
 }).strict();
 
 export async function PATCH(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "users.manage", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid sign-in settings. MFA for Programme Admin and HR Head cannot be switched off." }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid sign-in settings. MFA for Programme Admin and HR Head cannot be switched off.") }, { status: 400 });
     return NextResponse.json({ signIn: await updateSignInSettings(org.id, parsed.data, user) });
   });
 }

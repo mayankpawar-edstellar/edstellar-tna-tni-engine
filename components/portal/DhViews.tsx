@@ -10,6 +10,7 @@ import { IdpView } from "@/components/idp/IdpView";
 import { getGapAnchor } from "@/lib/analysis/gaps";
 import { AnchorNote, GapValue } from "@/components/common/GapUi";
 import type { GapAnchor } from "@/lib/rules";
+import { getT } from "@/lib/i18n/server";
 
 type DeptEmp = Awaited<ReturnType<typeof prisma.employee.findMany>>[number] & { manager: { fullName: string } | null };
 
@@ -54,14 +55,15 @@ function topGap(gaps: EmployeeGap[], employeeId: string): EmployeeGap | null {
 // ---- Department overview (grouped by manager) ----
 export async function DhHomeView() {
   const d = await deptData();
-  if (!d) return <><PageHeader title="Department overview" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
+  const t = await getT();
+  if (!d) return <><PageHeader title={t("Department overview")} subtitle={t("Your department.")} /><div className="emptybox">{t("No cycle.")}</div></>;
   const user = await requireUser();
   const queue = await calibrationQueue(user, d.orgId, { all: false });
   // Teams grouped by manager (keyed by manager id so two managers with one name stay apart).
   const groups = new Map<string, { name: string; reports: DeptEmp[] }>();
   d.team.forEach((e) => {
     const k = e.managerId ?? "—";
-    const g = groups.get(k) || { name: e.manager?.fullName ?? "No manager", reports: [] };
+    const g = groups.get(k) || { name: e.manager?.fullName ?? t("No manager"), reports: [] };
     g.reports.push(e); groups.set(k, g);
   });
   const managerCount = [...groups.keys()].filter((k) => k !== "—").length;
@@ -75,14 +77,14 @@ export async function DhHomeView() {
   return (
     <>
       <div className="ph">
-        <div><h1>Department overview</h1><p>Every team under you, in one place. You see all employees in your department, with drill-down; you oversee the managers who rate them.</p></div>
+        <div><h1>{t("Department overview")}</h1><p>{t("Every team under you, in one place. You see all employees in your department, with drill-down; you oversee the managers who rate them.")}</p></div>
       </div>
       <div className="grid" data-cols style={{ gridTemplateColumns: "repeat(5,1fr)", marginBottom: 16 }}>
-        {kpi("Department size", d.team.length, "people")}
-        {kpi("Managers", managerCount, "")}
-        {kpi("Ratings awaiting review", queue.counts.flagged, "open exceptions")}
-        {kpi("Calibrations applied", applied, "")}
-        {kpi("Send-backs", sent, "")}
+        {kpi(t("Department size"), d.team.length, t("people"))}
+        {kpi(t("Managers"), managerCount, "")}
+        {kpi(t("Ratings awaiting review"), queue.counts.flagged, t("open exceptions"))}
+        {kpi(t("Calibrations applied"), applied, "")}
+        {kpi(t("Send-backs"), sent, "")}
       </div>
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 10 }}><AnchorNote anchor={d.anchor} /></div>
       {[...groups.entries()].map(([key, grp]) => {
@@ -92,11 +94,11 @@ export async function DhHomeView() {
         return (
           <div className="card pad0" style={{ marginBottom: 14 }} key={key}>
             <div style={{ padding: "14px 20px", borderBottom: "1px solid var(--line)", display: "flex", alignItems: "center", gap: 10 }}>
-              <div><div style={{ fontWeight: 600 }}>{grp.name}</div><div style={{ fontSize: 11.5, color: "var(--muted)" }}>{key === "—" ? "No manager on record" : "Manager"} · {reports.length} report{reports.length !== 1 ? "s" : ""}</div></div>
-              <span style={{ marginLeft: "auto", fontSize: 11.5, color: "var(--muted)" }}>Rating completion: {rated} of {reports.length} ({pct}%)</span>
+              <div><div style={{ fontWeight: 600 }}>{grp.name}</div><div style={{ fontSize: 11.5, color: "var(--muted)" }}>{key === "—" ? t("No manager on record") : t("Manager")} · {reports.length === 1 ? t("1 report") : t("{n} reports", { n: reports.length })}</div></div>
+              <span style={{ marginLeft: "auto", fontSize: 11.5, color: "var(--muted)" }}>{t("Rating completion: {rated} of {total} ({pct}%)", { rated, total: reports.length, pct })}</span>
             </div>
             <table>
-              <thead><tr><th>Name</th><th>Role</th><th>Top development area</th><th>Manager rating</th><th></th></tr></thead>
+              <thead><tr><th>{t("Name")}</th><th>{t("Role")}</th><th>{t("Top development area")}</th><th>{t("Manager rating")}</th><th></th></tr></thead>
               <tbody>
                 {reports.map((e) => {
                   const top = topGap(d.gaps, e.id);
@@ -106,8 +108,8 @@ export async function DhHomeView() {
                       <td style={{ fontWeight: 600 }}>{e.fullName}<div style={{ fontSize: 11, color: "var(--muted-2)", fontWeight: 500 }}>{[e.department, e.jobLevel].filter(Boolean).join(" · ")}</div></td>
                       <td style={{ color: "var(--muted)" }}>{e.jobRole ?? "—"}</td>
                       <td>{top ? <>{top.name} <GapValue gap={top.gap} /></> : "—"}</td>
-                      <td>{done ? <span className="ustatus Active">✓ Submitted</span> : <span className="ustatus Invited">Pending</span>}</td>
-                      <td>{done ? <a className="btn ghost" style={{ padding: "6px 12px" }} href={`/dh_calibration?emp=${encodeURIComponent(e.fullName)}`}>Review ratings ›</a> : <span style={{ fontSize: 11.5, color: "var(--muted-2)" }}>Awaiting manager</span>}</td>
+                      <td>{done ? <span className="ustatus Active">{t("✓ Submitted")}</span> : <span className="ustatus Invited">{t("Pending")}</span>}</td>
+                      <td>{done ? <a className="btn ghost" style={{ padding: "6px 12px" }} href={`/dh_calibration?emp=${encodeURIComponent(e.fullName)}`}>{t("Review ratings ›")}</a> : <span style={{ fontSize: 11.5, color: "var(--muted-2)" }}>{t("Awaiting manager")}</span>}</td>
                     </tr>
                   );
                 })}
@@ -123,17 +125,18 @@ export async function DhHomeView() {
 // ---- Department roster ----
 export async function DhAssessView() {
   const d = await deptData();
-  if (!d) return <><PageHeader title="Team assessments" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
+  const t = await getT();
+  if (!d) return <><PageHeader title={t("Team assessments")} subtitle={t("Your department.")} /><div className="emptybox">{t("No cycle.")}</div></>;
   const calByEmp = new Map<string, { cal: number; sb: number }>();
   d.cals.forEach((c) => { const e = calByEmp.get(c.employeeId) || { cal: 0, sb: 0 }; if (c.action === "calibrate") e.cal++; else e.sb++; calByEmp.set(c.employeeId, e); });
   const managers = new Set(d.team.map((e) => e.manager?.fullName ?? "—"));
   return (
     <>
-      <div className="ph"><div><h1>Team assessments</h1><p>Every employee in your department and the state of their assessment. Open anyone to review their manager&apos;s ratings and calibrate where needed. Employees self-assess; their manager rates them; you provide oversight.</p></div></div>
+      <div className="ph"><div><h1>{t("Team assessments")}</h1><p>{t("Every employee in your department and the state of their assessment. Open anyone to review their manager's ratings and calibrate where needed. Employees self-assess; their manager rates them; you provide oversight.")}</p></div></div>
       <div className="card pad0">
-        <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--line)" }}><h3>Department roster</h3><p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 0" }}>{d.team.length} people across {managers.size} teams</p></div>
+        <div style={{ padding: "16px 20px", borderBottom: "1px solid var(--line)" }}><h3>{t("Department roster")}</h3><p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 0" }}>{t("{n} people across {teams} teams", { n: d.team.length, teams: managers.size })}</p></div>
         <table>
-          <thead><tr><th>Name</th><th>Manager</th><th>Role</th><th>Self</th><th>Manager rating</th><th>Calibrated</th><th></th></tr></thead>
+          <thead><tr><th>{t("Name")}</th><th>{t("Manager")}</th><th>{t("Role")}</th><th>{t("Self")}</th><th>{t("Manager rating")}</th><th>{t("Calibrated")}</th><th></th></tr></thead>
           <tbody>
             {d.team.map((e) => {
               const done = d.mgrSubmitted.has(e.id);
@@ -143,10 +146,10 @@ export async function DhAssessView() {
                   <td style={{ fontWeight: 600 }}>{e.fullName}<div style={{ fontSize: 11, color: "var(--muted-2)", fontWeight: 500 }}>{[e.department, e.jobLevel].filter(Boolean).join(" · ")}</div></td>
                   <td style={{ color: "var(--muted)" }}>{e.manager?.fullName ?? "—"}</td>
                   <td style={{ color: "var(--muted)" }}>{e.jobRole ?? "—"}</td>
-                  <td>{d.selfSubmitted.has(e.id) ? <span className="ustatus Active">✓ Submitted</span> : <span className="ustatus Invited">Pending</span>}</td>
-                  <td>{done ? <span className="ustatus Active">✓ Submitted</span> : <span className="ustatus Invited">Pending</span>}</td>
-                  <td>{c?.cal || c?.sb ? <span style={{ display: "inline-flex", gap: 4 }}>{c.cal ? <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)" }}>{c.cal} calibrated</span> : null}{c.sb ? <span className="crit" style={{ background: "#eef1ee", color: "var(--muted)", borderColor: "#dde3de" }}>{c.sb} sent back</span> : null}</span> : <span style={{ color: "var(--muted-2)" }}>—</span>}</td>
-                  <td>{done ? <a className="btn ghost" style={{ padding: "6px 12px" }} href={`/dh_calibration?emp=${encodeURIComponent(e.fullName)}`}>Open ratings ›</a> : <span style={{ fontSize: 11.5, color: "var(--muted-2)" }}>Awaiting manager</span>}</td>
+                  <td>{d.selfSubmitted.has(e.id) ? <span className="ustatus Active">{t("✓ Submitted")}</span> : <span className="ustatus Invited">{t("Pending")}</span>}</td>
+                  <td>{done ? <span className="ustatus Active">{t("✓ Submitted")}</span> : <span className="ustatus Invited">{t("Pending")}</span>}</td>
+                  <td>{c?.cal || c?.sb ? <span style={{ display: "inline-flex", gap: 4 }}>{c.cal ? <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)" }}>{t("{n} calibrated", { n: c.cal })}</span> : null}{c.sb ? <span className="crit" style={{ background: "#eef1ee", color: "var(--muted)", borderColor: "#dde3de" }}>{t("{n} sent back", { n: c.sb })}</span> : null}</span> : <span style={{ color: "var(--muted-2)" }}>—</span>}</td>
+                  <td>{done ? <a className="btn ghost" style={{ padding: "6px 12px" }} href={`/dh_calibration?emp=${encodeURIComponent(e.fullName)}`}>{t("Open ratings ›")}</a> : <span style={{ fontSize: 11.5, color: "var(--muted-2)" }}>{t("Awaiting manager")}</span>}</td>
                 </tr>
               );
             })}
@@ -160,7 +163,8 @@ export async function DhAssessView() {
 // ---- Department gaps (shared areas across teams; calibrated marks shown) ----
 export async function DhGapsView() {
   const d = await deptData();
-  if (!d) return <><PageHeader title="Department gaps" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
+  const t = await getT();
+  if (!d) return <><PageHeader title={t("Department gaps")} subtitle={t("Your department.")} /><div className="emptybox">{t("No cycle.")}</div></>;
   const agg = new Map<string, { name: string; itemType: string; n: number; sum: number; cal: boolean }>();
   d.gaps.filter((g) => g.gap > 0).forEach((g) => {
     const k = `${g.itemType}:${g.itemKey}`;
@@ -170,14 +174,14 @@ export async function DhGapsView() {
   const rows = [...agg.values()].map((r) => ({ ...r, avg: r.sum / r.n })).sort((a, b) => b.n - a.n || b.avg - a.avg);
   return (
     <>
-      <div className="ph"><div><h1>Department gaps</h1><p>The shared development areas across every team in your department — where a department-wide programme may beat scattered individual training. Calibrated ratings are applied here and marked.</p></div></div>
+      <div className="ph"><div><h1>{t("Department gaps")}</h1><p>{t("The shared development areas across every team in your department — where a department-wide programme may beat scattered individual training. Calibrated ratings are applied here and marked.")}</p></div></div>
       <div className="card pad0">
-        <div style={{ padding: "16px 20px 12px", display: "flex", alignItems: "center" }}><div><h3>Shared gaps across {d.team.length} people</h3><p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 0" }}>{rows.length} distinct areas · items carrying a Department Head calibration are marked</p></div><span style={{ marginLeft: "auto" }}><AnchorNote anchor={d.anchor} /></span></div>
-        {rows.length === 0 ? <div className="emptybox">No gaps for your department yet.</div> : (
+        <div style={{ padding: "16px 20px 12px", display: "flex", alignItems: "center" }}><div><h3>{t("Shared gaps across {n} people", { n: d.team.length })}</h3><p style={{ color: "var(--muted)", fontSize: 12.5, margin: "2px 0 0" }}>{t("{n} distinct areas · items carrying a Department Head calibration are marked", { n: rows.length })}</p></div><span style={{ marginLeft: "auto" }}><AnchorNote anchor={d.anchor} /></span></div>
+        {rows.length === 0 ? <div className="emptybox">{t("No gaps for your department yet.")}</div> : (
           <table>
-            <thead><tr><th>Skill / competency</th><th>People with gap</th><th>Average gap</th></tr></thead>
+            <thead><tr><th>{t("Skill / competency")}</th><th>{t("People with gap")}</th><th>{t("Average gap")}</th></tr></thead>
             <tbody>{rows.map((r, i) => (
-              <tr key={i}><td style={{ fontWeight: 600 }}>{r.name} <span className={`kindtag ${r.itemType}`}>{r.itemType}</span>{r.cal && <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)", fontSize: 9, marginLeft: 4 }}>calibrated</span>}</td><td>{r.n} of {d.team.length}</td><td><GapValue gap={r.avg} /></td></tr>
+              <tr key={i}><td style={{ fontWeight: 600 }}>{r.name} <span className={`kindtag ${r.itemType}`}>{t(r.itemType)}</span>{r.cal && <span className="crit" style={{ background: "var(--brass-050)", color: "var(--brass-700)", borderColor: "var(--brass-200)", fontSize: 9, marginLeft: 4 }}>{t("calibrated")}</span>}</td><td>{t("{n} of {total}", { n: r.n, total: d.team.length })}</td><td><GapValue gap={r.avg} /></td></tr>
             ))}</tbody>
           </table>
         )}
@@ -189,13 +193,15 @@ export async function DhGapsView() {
 // ---- Department plans (roster of development plans) ----
 export async function DhPlansView({ emp }: { emp?: string } = {}) {
   const d = await deptData();
-  if (!d) return <><PageHeader title="Department plans" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
-  return <IdpView scopeIds={d.team.map((e) => e.id)} title="Department plans" initialEmployeeId={emp} />;
+  const t = await getT();
+  if (!d) return <><PageHeader title={t("Department plans")} subtitle={t("Your department.")} /><div className="emptybox">{t("No cycle.")}</div></>;
+  return <IdpView scopeIds={d.team.map((e) => e.id)} title={t("Department plans")} initialEmployeeId={emp} />;
 }
 
 // ---- Department learning paths (scoped person picker) ----
 export async function DhPathsView({ emp }: { emp?: string } = {}) {
   const d = await deptData();
-  if (!d) return <><PageHeader title="Department learning paths" subtitle="Your department." /><div className="emptybox">No cycle.</div></>;
+  const t = await getT();
+  if (!d) return <><PageHeader title={t("Department learning paths")} subtitle={t("Your department.")} /><div className="emptybox">{t("No cycle.")}</div></>;
   return <PathsView scopeIds={d.team.map((e) => e.id)} initialEmployeeId={emp} />;
 }

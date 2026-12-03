@@ -9,6 +9,7 @@ import { encryptSecrets } from "@/lib/hris/crypto";
 import { providerMeta } from "@/lib/hris/providers";
 import { pullEmployees } from "@/lib/hris/connectors";
 import { loadConnection, toPublic } from "@/lib/hris/connection";
+import { getT } from "@/lib/i18n/server";
 
 // GET — the org's connector (no secrets). POST — save | test | disconnect.
 export async function GET() {
@@ -35,13 +36,14 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "data.import", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
     const parsed = schema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    if (!parsed.success) return NextResponse.json({ error: t("Invalid request") }, { status: 400 });
     const body = parsed.data;
     const existing = await loadConnection(org.id);
 
@@ -65,7 +67,7 @@ export async function POST(req: Request) {
     }
     config.defaultConsent = String(body.defaultConsent ?? (existing?.config.defaultConsent === "true"));
     const missing = meta.fields.filter((f) => !f.optional && !(f.secret ? secrets[f.key] : config[f.key]));
-    if (missing.length) return NextResponse.json({ error: `Missing: ${missing.map((f) => f.label).join(", ")}` }, { status: 400 });
+    if (missing.length) return NextResponse.json({ error: t("Missing: {fields}", { fields: missing.map((f) => f.label).join(", ") }) }, { status: 400 });
 
     // Test the settings as entered (possibly unsaved) — never touches the stored connector's status.
     if (body.action === "test") {

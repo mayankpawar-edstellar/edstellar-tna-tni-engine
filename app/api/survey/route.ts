@@ -7,6 +7,7 @@ import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
 import { currentSurvey, DAY_MS, DEFAULT_WINDOW_DAYS } from "@/lib/survey/cycle";
 import { maybeRunScheduledReminders } from "@/lib/jobs/reminders";
+import { getT } from "@/lib/i18n/server";
 
 // Create/configure the survey (Programme Admin). The survey can only be built once the framework
 // is locked (BRD §11.5). The admin sets questions per skill / per competency and generates the
@@ -37,39 +38,40 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "survey.configure", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete setup first.") }, { status: 400 });
 
     const locked = await prisma.frameworkVersion.findFirst({ where: { organisationId: org.id, current: true, status: "locked" } });
-    if (!locked) return NextResponse.json({ error: "The framework must be locked before a survey can be built (BRD §11.5)." }, { status: 409 });
+    if (!locked) return NextResponse.json({ error: t("The framework must be locked before a survey can be built (BRD §11.5).") }, { status: 409 });
 
     const d = schema.parse(await req.json().catch(() => ({})));
     const existing = await currentSurvey(org.id);
     if (existing?.instrumentLocked && (d.action === "generate" || d.qPerSkill !== undefined || d.qPerComp !== undefined)) {
-      return NextResponse.json({ error: "The instrument is locked by the HR Head — unlock it to change the questions." }, { status: 409 });
+      return NextResponse.json({ error: t("The instrument is locked by the HR Head — unlock it to change the questions.") }, { status: 409 });
     }
     const nextSelf = d.selfEnabled ?? existing?.selfEnabled ?? true;
     const nextMgr = d.managerEnabled ?? existing?.managerEnabled ?? true;
     if (!nextSelf && !nextMgr) {
-      return NextResponse.json({ error: "At least one rating source (self or manager) must be on." }, { status: 400 });
+      return NextResponse.json({ error: t("At least one rating source (self or manager) must be on.") }, { status: 400 });
     }
     if ((d.selfEnabled !== undefined || d.managerEnabled !== undefined) && existing && existing.status !== "draft") {
-      return NextResponse.json({ error: "Rating sources can't be changed once the survey is deployed." }, { status: 409 });
+      return NextResponse.json({ error: t("Rating sources can't be changed once the survey is deployed.") }, { status: 409 });
     }
 
     // Window: close defaults to open + 21 days; close must be after open and not in the past.
     let opensAt: Date | undefined, closesAt: Date | undefined;
     if (d.opensAt !== undefined || d.closesAt !== undefined) {
-      if (existing?.status === "closed") return NextResponse.json({ error: "The survey window has closed." }, { status: 409 });
+      if (existing?.status === "closed") return NextResponse.json({ error: t("The survey window has closed.") }, { status: 409 });
       opensAt = d.opensAt ? new Date(d.opensAt) : existing?.opensAt ?? new Date();
       if (existing?.status === "live" && existing.opensAt) opensAt = existing.opensAt; // a live survey keeps its open date
       closesAt = d.closesAt ? new Date(d.closesAt) : new Date(opensAt.getTime() + DEFAULT_WINDOW_DAYS * DAY_MS);
-      if (isNaN(opensAt.getTime()) || isNaN(closesAt.getTime())) return NextResponse.json({ error: "Enter valid open and close dates." }, { status: 400 });
-      if (closesAt.getTime() <= opensAt.getTime()) return NextResponse.json({ error: "The close date must be after the open date." }, { status: 400 });
-      if (closesAt.getTime() <= Date.now()) return NextResponse.json({ error: "The close date must be in the future." }, { status: 400 });
+      if (isNaN(opensAt.getTime()) || isNaN(closesAt.getTime())) return NextResponse.json({ error: t("Enter valid open and close dates.") }, { status: 400 });
+      if (closesAt.getTime() <= opensAt.getTime()) return NextResponse.json({ error: t("The close date must be after the open date.") }, { status: 400 });
+      if (closesAt.getTime() <= Date.now()) return NextResponse.json({ error: t("The close date must be in the future.") }, { status: 400 });
     }
 
     const data = {

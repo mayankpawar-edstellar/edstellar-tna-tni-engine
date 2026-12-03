@@ -3,6 +3,7 @@
 // the figures are identical everywhere (v2.1 decisions 1, 4, 9, 12). Configurable values live in
 // OrgSettings (lib/settings.ts) and are passed in; the defaults below are the BRD defaults.
 import { LEVEL_NAME, type Criticality } from "@/lib/constants";
+import { tx } from "@/lib/i18n/config";
 
 // --------------------------------------------------------------------------- org settings
 export type GapAnchor = "manager" | "average" | "lower";
@@ -37,12 +38,44 @@ export interface OrgSettings {
   analytics: { gapClosed: number; improved: number; mover: number };
   /** §6.6 focus-group invite. */
   fgd: { durationMinutes: number; inviteTemplate: string; targetSize: number };
+  /**
+   * Cycle design, answered by an organisation owner in Organisation Setup. `null` = not answered yet.
+   * focusGroups: run focus groups in this cycle (unanswered → included, the pre-existing behaviour).
+   * otherAssessments: add the Other Assessments tab (MBTI, DiSC, Edstellar assessment services, custom).
+   */
+  cycleDesign: { focusGroups: boolean | null; otherAssessments: boolean | null };
+  /** Other assessments planned for this cycle (tracked as supporting evidence; never enter the gap ranking). */
+  otherAssessments: OtherAssessment[];
   /** §6.1 tenant synonym extensions: target field → extra header synonyms. */
   synonyms: Record<string, string[]>;
 }
 
 export const DEFAULT_FGD_INVITE =
   "Hi [name],\n\nYou're invited to a focus group for the [cycle] training-needs cycle.\n\nWhen: [date] at [time] ([duration] minutes)\nWhere: [location] (in person)\nFacilitator: [facilitator]\n\nThe session is cohort-level and nothing you say is attributed to you by name. Please confirm your attendance by replying to this email.\n\nThank you.";
+
+// --------------------------------------------------------------------------- cycle design
+export type OtherAssessmentKind = "MBTI" | "DISC" | "EDSTELLAR" | "CUSTOM";
+export const OTHER_ASSESSMENT_STATUSES = [tx("Planned"), tx("Requested"), tx("In progress"), tx("Completed")] as const;
+export type OtherAssessmentStatus = (typeof OTHER_ASSESSMENT_STATUSES)[number];
+export interface OtherAssessment {
+  id: string;
+  kind: OtherAssessmentKind;
+  name: string;
+  provider: string;
+  purpose: string;
+  audience: string;
+  status: OtherAssessmentStatus;
+  notes: string;
+  /** Edstellar Services request raised for this assessment (ServiceRequest id). */
+  serviceRequestId: string | null;
+  addedBy: string;
+  addedAt: string;
+}
+
+/** Which optional stages are in this cycle's flow. Focus groups stay in unless an owner said no. */
+export function cycleFlow(s: Pick<OrgSettings, "cycleDesign">): { focusGroups: boolean; otherAssessments: boolean } {
+  return { focusGroups: s.cycleDesign.focusGroups !== false, otherAssessments: s.cycleDesign.otherAssessments === true };
+}
 
 export const DEFAULT_SETTINGS: OrgSettings = {
   gapAnchor: "manager",
@@ -60,6 +93,8 @@ export const DEFAULT_SETTINGS: OrgSettings = {
   calendar: { loadThreshold: 300, cohortStaggerDays: 10, weeksLarge: 6, weeksMedium: 4, weeksSmall: 3, largeFrom: 200, mediumFrom: 120 },
   analytics: { gapClosed: 0.8, improved: 0.3, mover: 0.2 },
   fgd: { durationMinutes: 60, inviteTemplate: DEFAULT_FGD_INVITE, targetSize: 8 },
+  cycleDesign: { focusGroups: null, otherAssessments: null },
+  otherAssessments: [],
   synonyms: {},
 };
 
@@ -77,11 +112,11 @@ export function parseSettings(json: string | null | undefined): OrgSettings {
 }
 
 // --------------------------------------------------------------------------- current level / anchor
-export const ANCHOR_LABEL: Record<GapAnchor, string> = { manager: "manager rating", average: "average of self and manager", lower: "lower of self and manager" };
+export const ANCHOR_LABEL: Record<GapAnchor, string> = { manager: tx("manager rating"), average: tx("average of self and manager"), lower: tx("lower of self and manager") };
 export const ANCHOR_OPTIONS: { value: GapAnchor; label: string }[] = [
-  { value: "manager", label: "Manager (default)" },
-  { value: "average", label: "Average of self and manager" },
-  { value: "lower", label: "Lower of the two" },
+  { value: "manager", label: tx("Manager (default)") },
+  { value: "average", label: tx("Average of self and manager") },
+  { value: "lower", label: tx("Lower of the two") },
 ];
 /** The label every gap view carries: "gap = required − <anchor>". */
 export const anchorFormula = (a: GapAnchor) => `gap = required − ${ANCHOR_LABEL[a]}`;
@@ -102,11 +137,11 @@ export function resolveCurrent(self: number | null, manager: number | null, anch
 export type GapBandKey = "critical" | "high" | "moderate" | "lowmod" | "ok";
 export interface GapBand { key: GapBandKey; label: string; color: string; bg: string }
 export const GAP_BANDS: (GapBand & { min: number })[] = [
-  { key: "critical", label: "Critical", min: 2.4, color: "var(--g-crit)", bg: "var(--g-crit-bg)" },
-  { key: "high", label: "High", min: 1.8, color: "var(--g-hi)", bg: "var(--g-hi-bg)" },
-  { key: "moderate", label: "Moderate", min: 1.2, color: "var(--g-mod)", bg: "var(--g-mod-bg)" },
-  { key: "lowmod", label: "Low-moderate", min: 0.7, color: "var(--g-lm)", bg: "var(--g-lm-bg)" },
-  { key: "ok", label: "OK", min: -Infinity, color: "var(--g-ok)", bg: "var(--g-ok-bg)" },
+  { key: "critical", label: tx("Critical"), min: 2.4, color: "var(--g-crit)", bg: "var(--g-crit-bg)" },
+  { key: "high", label: tx("High"), min: 1.8, color: "var(--g-hi)", bg: "var(--g-hi-bg)" },
+  { key: "moderate", label: tx("Moderate"), min: 1.2, color: "var(--g-mod)", bg: "var(--g-mod-bg)" },
+  { key: "lowmod", label: tx("Low-moderate"), min: 0.7, color: "var(--g-lm)", bg: "var(--g-lm-bg)" },
+  { key: "ok", label: tx("OK"), min: -Infinity, color: "var(--g-ok)", bg: "var(--g-ok-bg)" },
 ];
 /** Identical gap banding on every surface: ≥2.4 Critical · 1.8–2.39 High · 1.2–1.79 Moderate · 0.7–1.19 Low-moderate · <0.7 OK. */
 export function gapBand(gap: number | null | undefined): GapBand {
@@ -121,21 +156,21 @@ export const PERCEPTION_THRESHOLD = 0.3;
 export type PerceptionClass = "Aligned" | "Over-confident" | "Under-confident";
 export function perceptionClass(delta: number | null | undefined): PerceptionClass | null {
   if (delta == null) return null;
-  if (delta >= PERCEPTION_THRESHOLD) return "Over-confident";
-  if (delta <= -PERCEPTION_THRESHOLD) return "Under-confident";
-  return "Aligned";
+  if (delta >= PERCEPTION_THRESHOLD) return tx("Over-confident");
+  if (delta <= -PERCEPTION_THRESHOLD) return tx("Under-confident");
+  return tx("Aligned");
 }
 export const PERCEPTION_HINT: Record<PerceptionClass, string> = {
-  Aligned: "Self and manager agree",
-  "Over-confident": "The real gap may be larger",
-  "Under-confident": "May need confidence or exposure",
+  Aligned: tx("Self and manager agree"),
+  "Over-confident": tx("The real gap may be larger"),
+  "Under-confident": tx("May need confidence or exposure"),
 };
 
 // --------------------------------------------------------------------------- coverage (§6.8)
 export function coverageBand(pct: number): { key: "good" | "moderate" | "low"; label: string; lowConfidence: boolean } {
-  if (pct >= 75) return { key: "good", label: "Good", lowConfidence: false };
-  if (pct >= 60) return { key: "moderate", label: "Moderate", lowConfidence: false };
-  return { key: "low", label: "Low confidence", lowConfidence: true };
+  if (pct >= 75) return { key: "good", label: tx("Good"), lowConfidence: false };
+  if (pct >= 60) return { key: "moderate", label: tx("Moderate"), lowConfidence: false };
+  return { key: "low", label: tx("Low confidence"), lowConfidence: true };
 }
 export const MATERIAL_GAP_V21 = 0.8;
 
@@ -155,7 +190,7 @@ export function critFromRequired(level: number | null | undefined): Criticality 
 export const DEFAULT_COMP_REQUIRED = 3;
 
 // --------------------------------------------------------------------------- interventions & scheduling
-export const INTERVENTIONS = ["Formal training", "Coaching + on-the-job", "On-the-job + mentoring", "Coaching", "Self-paced e-learning"] as const;
+export const INTERVENTIONS = [tx("Formal training"), tx("Coaching + on-the-job"), tx("On-the-job + mentoring"), tx("Coaching"), tx("Self-paced e-learning")] as const;
 export type Intervention = (typeof INTERVENTIONS)[number];
 
 /** §6.9 default intervention: competency → coaching + OJT; skill with required 4 → formal; other skill → OJT + mentoring. */
@@ -207,7 +242,7 @@ export function bandLabel(code: string | null | undefined, name?: string | null)
 
 // --------------------------------------------------------------------------- activity areas (§10.3)
 export const ACTIVITY_AREAS = [
-  "Setup", "Data Import", "Framework", "Survey", "Assessment", "Calibration", "Focus Groups", "Consolidation",
-  "TNI", "Development Plans", "Learning Paths", "Roadmap", "Budget", "Calendar", "Report", "Services", "AI", "Access",
+  tx("Setup"), tx("Data Import"), tx("Framework"), tx("Survey"), tx("Assessment"), tx("Calibration"), tx("Focus Groups"), tx("Consolidation"),
+  tx("TNI"), tx("Development Plans"), tx("Learning Paths"), tx("Roadmap"), tx("Budget"), tx("Calendar"), tx("Report"), tx("Services"), tx("AI"), tx("Access"),
 ] as const;
 export type ActivityArea = (typeof ACTIVITY_AREAS)[number];

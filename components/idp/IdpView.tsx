@@ -8,6 +8,8 @@ import { getOrgSettings } from "@/lib/settings";
 import { PageHeader } from "@/components/PageHeader";
 import { IdpClient, type IdpData } from "@/components/idp/IdpClient";
 import { buildIndividualPlans, redactPlan } from "@/components/idp/planData";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -21,9 +23,10 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  */
 export async function IdpView({ fixedEmployeeId, scopeIds, title, restricted, initialEmployeeId }: { fixedEmployeeId?: string; scopeIds?: string[]; title?: string; restricted?: boolean; initialEmployeeId?: string } = {}) {
   const user = await requireUser();
+  const t = await getT();
   const org = await getActiveOrg();
-  const heading = title ?? "Development Plans";
-  if (!org) return <><PageHeader title={heading} subtitle="IDPs at three levels." /><div className="emptybox">No cycle.</div></>;
+  const heading = title ?? t("Development Plans");
+  if (!org) return <><PageHeader title={heading} subtitle={t("IDPs at three levels.")} /><div className="emptybox">{t("No cycle.")}</div></>;
 
   const settings = await getOrgSettings(org.id);
   const allGaps = (await computeEmployeeGaps(org.id)).filter((g) => g.gap > 0);
@@ -31,7 +34,7 @@ export async function IdpView({ fixedEmployeeId, scopeIds, title, restricted, in
   if (fixedEmployeeId) gaps = gaps.filter((g) => g.employeeId === fixedEmployeeId);
   else if (scopeIds) gaps = gaps.filter((g) => scopeIds.includes(g.employeeId));
   if (gaps.length === 0) {
-    return <><PageHeader title={heading} subtitle="Individual plans roll up to department, then to the organisation." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No plans yet</div><div>Plans generate from the gap analysis once the survey has ratings.</div></div></>;
+    return <><PageHeader title={heading} subtitle={t("Individual plans roll up to department, then to the organisation.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No plans yet")}</div><div>{t("Plans generate from the gap analysis once the survey has ratings.")}</div></div></>;
   }
 
   const ownView = !!user.employeeId && fixedEmployeeId === user.employeeId;
@@ -39,10 +42,11 @@ export async function IdpView({ fixedEmployeeId, scopeIds, title, restricted, in
   const orgLevels = !fixedEmployeeId && !scopeIds;
 
   const empIds = [...new Set(gaps.map((g) => g.employeeId))];
-  const [plans, paths, programmes] = await Promise.all([
+  const [plans, paths, programmes, orgRow] = await Promise.all([
     buildIndividualPlans(org.id, gaps, settings),
     prisma.learningPath.findMany({ where: { organisationId: org.id, employeeId: { in: empIds } }, include: { steps: { orderBy: { order: "asc" } } } }),
     orgLevels ? getProgrammes(org.id) : Promise.resolve([]),
+    prisma.organisation.findUnique({ where: { id: org.id }, select: { idpFinalisedAt: true, tniSentToRoadmapAt: true } }),
   ]);
   const pathBy = new Map(paths.map((p) => [p.employeeId, p.steps]));
 
@@ -81,7 +85,7 @@ export async function IdpView({ fixedEmployeeId, scopeIds, title, restricted, in
     // ?emp= preselects a person, but only one already in the viewer's scoped list.
     initialEmployeeId: initialEmployeeId && individuals.some((i) => i.id === initialEmployeeId) ? initialEmployeeId : null,
     viewerEmployeeId: user.employeeId ?? null,
-    levels: orgLevels ? ["Individual", "Department", "Organisation"] : ["Individual"],
+    levels: orgLevels ? [tx("Individual"), tx("Department"), tx("Organisation")] : [tx("Individual")],
     title: heading,
     cap: settings.idpActiveCap,
     restricted: hide,
@@ -89,6 +93,10 @@ export async function IdpView({ fixedEmployeeId, scopeIds, title, restricted, in
     canProposeStatus: ownView && settings.employeeIdpStatus === "propose",
     individuals,
     departments,
+    // Step controls (admin pipeline screen only): mark complete / create everyone's plans and continue.
+    step: orgLevels && can(user.role, "tni.generate", "A")
+      ? { finalisedAt: orgRow?.idpFinalisedAt?.toISOString() ?? null, tniSent: !!orgRow?.tniSentToRoadmapAt, people: individuals.length }
+      : null,
     organisation: { total: new Set(allGaps.map((g) => g.employeeId)).size, programmes: programmes.map((p) => ({ rank: p.rank, name: p.name, domain: p.domain, headcount: p.headcount, priority: p.priority, criticality: p.criticality, criticalityDefaulted: p.criticalityDefaulted })) },
   };
   return <IdpClient data={data} />;

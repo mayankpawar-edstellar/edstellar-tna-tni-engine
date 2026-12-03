@@ -9,6 +9,8 @@ import { logActivity } from "@/lib/activity";
 import { notify } from "@/lib/notify";
 import { getRoleInstrument } from "@/lib/survey/instrument";
 import { currentSurvey, windowState } from "@/lib/survey/cycle";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
 
 // Save/submit a self-assessment or manager rating (BRD §6.4, v2.1). Scope-guarded: an employee may
 // only respond for themselves; a manager only for reports in scope. Rules enforced here, not just in
@@ -16,7 +18,7 @@ import { currentSurvey, windowState } from "@/lib/survey/cycle";
 // every mapped item must be answered before submit; a competency level is the mean of its statement
 // scores (Rarely 1 … Consistently 4) rounded to the nearest half-step, ties up; each submission and
 // update is written to the Activity Log; a manager update closes an open Department Head send-back.
-const half = z.number().min(1).max(4).refine((v) => Number.isInteger(v * 2), "Ratings are whole or half levels");
+const half = z.number().min(1).max(4).refine((v) => Number.isInteger(v * 2), tx("Ratings are whole or half levels"));
 const schema = z.object({
   employeeId: z.string(),
   raterType: z.enum(["self", "manager"]),
@@ -38,31 +40,33 @@ const schema = z.object({
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "No cycle." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("No cycle.") }, { status: 400 });
     const survey = await currentSurvey(org.id);
-    if (!survey || survey.status === "draft") return NextResponse.json({ error: "The survey is not live." }, { status: 409 });
+    if (!survey || survey.status === "draft") return NextResponse.json({ error: t("The survey is not live.") }, { status: 409 });
     const w = windowState(survey);
-    if (!w.open) return NextResponse.json({ error: w.reason }, { status: 409 });
+    if (!w.open) return NextResponse.json({ error: t(w.reason ?? "") }, { status: 409 });
 
     const d = schema.parse(await req.json());
-    if (d.raterType === "self" && !survey.selfEnabled) return NextResponse.json({ error: "Self-assessment is not part of this survey." }, { status: 409 });
-    if (d.raterType === "manager" && !survey.managerEnabled) return NextResponse.json({ error: "Manager ratings are not part of this survey." }, { status: 409 });
+    if (d.raterType === "self" && !survey.selfEnabled) return NextResponse.json({ error: t("Self-assessment is not part of this survey.") }, { status: 409 });
+    if (d.raterType === "manager" && !survey.managerEnabled) return NextResponse.json({ error: t("Manager ratings are not part of this survey.") }, { status: 409 });
 
     // Authorisation by rater type (RBAC + row-level scope).
     if (d.raterType === "self") {
       assertCan(user, "survey.self", "E");
-      if (user.employeeId !== d.employeeId) return NextResponse.json({ error: "You can only submit your own self-assessment." }, { status: 403 });
+      if (user.employeeId !== d.employeeId) return NextResponse.json({ error: t("You can only submit your own self-assessment.") }, { status: 403 });
     } else {
       assertCan(user, "survey.manager", "E");
+      if (user.employeeId && user.employeeId === d.employeeId) return NextResponse.json({ error: t("You can't give yourself a manager rating.") }, { status: 403 });
       const ok = await canAccessEmployee(user, d.employeeId); // team (manager) / dept (dept head)
-      if (!ok) return NextResponse.json({ error: "That person is not in your team." }, { status: 403 });
+      if (!ok) return NextResponse.json({ error: t("That person is not in your team.") }, { status: 403 });
     }
 
     const employee = await prisma.employee.findUnique({ where: { id: d.employeeId }, select: { id: true, fullName: true, jobRole: true } });
-    if (!employee) return NextResponse.json({ error: "Employee not found." }, { status: 404 });
+    if (!employee) return NextResponse.json({ error: t("Employee not found.") }, { status: 404 });
     const inst = await getRoleInstrument(org.id, employee.jobRole, { qPerSkill: survey.qPerSkill, qPerComp: survey.qPerComp });
     const skillIds = new Set(inst.skills.map((s) => s.skillId));
     const compStmts = new Map(inst.competencies.map((c) => [c.competencyId, c.statements.length]));
@@ -71,21 +75,21 @@ export async function POST(req: Request) {
     const rows: { itemType: "skill" | "competency"; itemKey: string; level: number; answersJson: string | null }[] = [];
     for (const r of d.ratings) {
       if (r.itemType === "skill") {
-        if (!skillIds.has(r.itemKey)) return NextResponse.json({ error: "A rated skill isn't mapped to this role." }, { status: 400 });
+        if (!skillIds.has(r.itemKey)) return NextResponse.json({ error: t("A rated skill isn't mapped to this role.") }, { status: 400 });
         if (survey.qPerSkill > 1) {
           if (!r.answers || r.answers.length !== survey.qPerSkill || r.answers.some((v) => !half.safeParse(v).success)) {
-            return NextResponse.json({ error: `Each skill needs ${survey.qPerSkill} proficiency ratings on the seven-point scale.` }, { status: 400 });
+            return NextResponse.json({ error: t("Each skill needs {qPerSkill} proficiency ratings on the seven-point scale.", { qPerSkill: survey.qPerSkill }) }, { status: 400 });
           }
           rows.push({ itemType: "skill", itemKey: r.itemKey, level: snapHalf(mean(r.answers)), answersJson: JSON.stringify(r.answers) });
         } else {
-          if (!half.safeParse(r.level).success) return NextResponse.json({ error: "Ratings are whole or half levels." }, { status: 400 });
+          if (!half.safeParse(r.level).success) return NextResponse.json({ error: t("Ratings are whole or half levels.") }, { status: 400 });
           rows.push({ itemType: "skill", itemKey: r.itemKey, level: r.level, answersJson: null });
         }
       } else {
         const n = compStmts.get(r.itemKey);
-        if (n == null) return NextResponse.json({ error: "A rated competency isn't mapped to this role." }, { status: 400 });
+        if (n == null) return NextResponse.json({ error: t("A rated competency isn't mapped to this role.") }, { status: 400 });
         if (!r.answers || r.answers.length !== n || r.answers.some((v) => !Number.isInteger(v))) {
-          return NextResponse.json({ error: "Answer every behavioural statement (Rarely, Sometimes, Often or Consistently)." }, { status: 400 });
+          return NextResponse.json({ error: t("Answer every behavioural statement (Rarely, Sometimes, Often or Consistently).") }, { status: 400 });
         }
         // Mean of the statement scores, rounded to the nearest half-step (ties up).
         rows.push({ itemType: "competency", itemKey: r.itemKey, level: snapHalf(mean(r.answers)), answersJson: JSON.stringify(r.answers) });
@@ -135,7 +139,7 @@ export async function POST(req: Request) {
             before: { kind: "send_back", employeeName: sb.employeeName, itemName: sb.itemName, level: sb.originalLevel, comment: sb.reason },
             after: { kind: "send_back_cleared_by_manager", orgId: org.id, employeeName: sb.employeeName, itemName: sb.itemName, level: to },
           });
-          if (sb.byUserId) await notify({ event: "rating.sentback.revised", title: "A sent-back rating was revised", body: `${user.name} revised the rating of ${sb.employeeName} on "${sb.itemName}" from ${sb.originalLevel} to ${to}. The send-back is closed.`, recipientIds: [sb.byUserId], link: `dh_calibration?emp=${encodeURIComponent(sb.employeeName)}` });
+          if (sb.byUserId) await notify({ event: "rating.sentback.revised", title: tx("A sent-back rating was revised"), body: `${user.name} revised the rating of ${sb.employeeName} on "${sb.itemName}" from ${sb.originalLevel} to ${to}. The send-back is closed.`, recipientIds: [sb.byUserId], link: `dh_calibration?emp=${encodeURIComponent(sb.employeeName)}` });
           sendBacksCleared++;
         }
       }
@@ -148,7 +152,7 @@ export async function POST(req: Request) {
       const have = new Set(saved.map((r) => `${r.itemType}:${r.itemKey}`));
       const answered = inst.skills.filter((s) => have.has(`skill:${s.skillId}`)).length + inst.competencies.filter((c) => have.has(`competency:${c.competencyId}`)).length;
       if (total === 0 || answered < total) {
-        return NextResponse.json({ error: `Answer every item before submitting (${answered} of ${total} items answered). Your answers have been saved as a draft.` }, { status: 400 });
+        return NextResponse.json({ error: t("Answer every item before submitting ({answered} of {total} items answered). Your answers have been saved as a draft.", { answered, total }) }, { status: 400 });
       }
       await prisma.surveyResponse.update({ where: { id: response.id }, data: { status: "submitted", submittedAt: wasSubmitted ? response.submittedAt ?? new Date() : new Date() } });
     }

@@ -5,29 +5,31 @@ import { getRoleInstrument, skillAnswers, compAnswers, subjectMeta } from "@/lib
 import { currentSurvey, windowState, daysRemaining } from "@/lib/survey/cycle";
 import { PageHeader } from "@/components/PageHeader";
 import { RatingForm, type RatingInitial } from "@/components/survey/RatingForm";
+import { getT } from "@/lib/i18n/server";
 
 export async function EmployeeSurveyView() {
   const user = await requireUser();
   const org = await getActiveOrg();
+  const t = await getT();
 
   if (!user.employeeId) {
-    return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No employee record linked</div><div>Your login isn&apos;t linked to an employee record yet. Ask the Programme Admin to link your account.</div></div></>;
+    return <><PageHeader title={t("My assessment")} subtitle={t("Complete your self-assessment.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No employee record linked")}</div><div>{t("Your login isn't linked to an employee record yet. Ask the Programme Admin to link your account.")}</div></div></>;
   }
   const employee = await prisma.employee.findUnique({ where: { id: user.employeeId } });
-  if (!org || !employee) return <div className="emptybox">No cycle.</div>;
+  if (!org || !employee) return <div className="emptybox">{t("No cycle.")}</div>;
 
   const latest = await currentSurvey(org.id);
   const survey = latest && latest.status !== "draft" ? latest : null;
   if (!survey) {
-    return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>The survey isn&apos;t open yet</div><div>You&apos;ll be notified when the assessment window opens.</div></div></>;
+    return <><PageHeader title={t("My assessment")} subtitle={t("Complete your self-assessment.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("The survey isn't open yet")}</div><div>{t("You'll be notified when the assessment window opens.")}</div></div></>;
   }
 
   const inst = await getRoleInstrument(org.id, employee.jobRole, { qPerSkill: survey.qPerSkill, qPerComp: survey.qPerComp });
   if (!survey.selfEnabled) {
-    return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No self-assessment this cycle</div><div>This cycle&apos;s survey collects manager ratings only.</div></div></>;
+    return <><PageHeader title={t("My assessment")} subtitle={t("Complete your self-assessment.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No self-assessment this cycle")}</div><div>{t("This cycle's survey collects manager ratings only.")}</div></div></>;
   }
   if (inst.skills.length === 0 && inst.competencies.length === 0) {
-    return <><PageHeader title="My assessment" subtitle="Complete your self-assessment." /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>No items for your role</div><div>Your role “{employee.jobRole}” has no mapped skills in the framework yet.</div></div></>;
+    return <><PageHeader title={t("My assessment")} subtitle={t("Complete your self-assessment.")} /><div className="emptybox"><div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("No items for your role")}</div><div>{t("Your role “{role}” has no mapped skills in the framework yet.", { role: employee.jobRole })}</div></div></>;
   }
 
   const existing = await prisma.surveyResponse.findUnique({
@@ -48,13 +50,13 @@ export async function EmployeeSurveyView() {
 
   return (
     <>
-      <PageHeader title="My assessment" subtitle="Rate your own skills and competencies for your role, then tell us what you'd like to develop. Your manager reviews it; nothing is shared beyond your line." />
+      <PageHeader title={t("My assessment")} subtitle={t("Rate your own skills and competencies for your role, then tell us what you'd like to develop. Your manager reviews it; nothing is shared beyond your line.")} />
       <RatingForm
         instrument={{ qPerSkill: inst.qPerSkill, skills: inst.skills.map((s) => ({ skillId: s.skillId, name: s.name })), competencies: inst.competencies.map((c) => ({ competencyId: c.competencyId, name: c.name, statements: c.statements })) }}
         employeeId={employee.id} raterType="self"
         subjectName={employee.fullName}
-        subjectMeta={await subjectMeta(employee.id) + (w.open && days != null ? ` · closes in ${days} day${days === 1 ? "" : "s"}` : "")}
-        initial={initial} showDevRequests window={{ open: w.open, reason: w.reason }}
+        subjectMeta={await subjectMeta(employee.id) + (w.open && days != null ? " · " + (days === 1 ? t("closes in 1 day") : t("closes in {n} days", { n: days })) : "")}
+        initial={initial} showDevRequests window={{ open: w.open, reason: w.reason ? t(w.reason) : w.reason }}
       />
     </>
   );

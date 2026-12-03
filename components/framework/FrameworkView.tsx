@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db/prisma";
+import { prisma, platformDb } from "@/lib/db/prisma";
 import { getActiveOrg } from "@/lib/org";
 import { requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/auth/rbac";
@@ -12,19 +12,23 @@ import { versionLabel, UNCATEGORISED } from "@/lib/framework/tables";
 import { PageHeader } from "@/components/PageHeader";
 import { Icon } from "@/components/Icon";
 import { FrameworkClient, type FwData } from "@/components/framework/FrameworkClient";
+import { isFullAccess } from "@/lib/auth/rbac";
+import { getT } from "@/lib/i18n/server";
+import { tx } from "@/lib/i18n/config";
 
 export async function FrameworkView() {
   const user = await requireUser();
   const org = await getActiveOrg();
+  const t = await getT();
 
   if (!org || !org.setupComplete) {
     return (
       <>
-        <PageHeader title="Framework" subtitle="The reference spine — ingested from job descriptions and the competency framework." />
+        <PageHeader title={t("Framework")} subtitle={t("The reference spine — ingested from job descriptions and the competency framework.")} />
         <div className="emptybox">
-          <div style={{ fontWeight: 600, color: "var(--ink)" }}>Complete setup and import first</div>
-          <div>The framework is built from the Job Descriptions and competency framework you import.</div>
-          <Link href="/setup" className="btn" style={{ marginTop: 10, textDecoration: "none" }}><Icon name="building" size={15} style={{ verticalAlign: -3, marginRight: 6 }} /> Go to Setup</Link>
+          <div style={{ fontWeight: 600, color: "var(--ink)" }}>{t("Complete setup and import first")}</div>
+          <div>{t("The framework is built from the Job Descriptions and competency framework you import.")}</div>
+          <Link href="/setup" className="btn" style={{ marginTop: 10, textDecoration: "none" }}><Icon name="building" size={15} style={{ verticalAlign: -3, marginRight: 6 }} /> {t("Go to Setup")}</Link>
         </div>
       </>
     );
@@ -46,6 +50,13 @@ export async function FrameworkView() {
     prisma.survey.findFirst({ where: { organisationId: org.id }, select: { id: true } }),
     loadSources(org.id),
   ]);
+  // Edstellar library: is anything published, and the latest version of each item copied here.
+  const libIds = [...new Set([...allSkills, ...allComps].map((x) => x.libraryItemId).filter((x): x is string => !!x))];
+  const [libPublished, libRows] = await Promise.all([
+    platformDb().libraryItem.count({ where: { status: "published" } }).catch(() => 0),
+    libIds.length ? platformDb().libraryItem.findMany({ where: { id: { in: libIds } }, select: { id: true, version: true, status: true } }).catch(() => []) : Promise.resolve([]),
+  ]);
+  const libLatest = new Map(libRows.filter((r) => r.status === "published").map((r) => [r.id, r.version]));
   const headByRole = new Map<string, number>();
   employees.forEach((e) => { if (e.jobRole) headByRole.set(e.jobRole, (headByRole.get(e.jobRole) || 0) + 1); });
   const skills = allSkills.filter((s) => !s.retired);
@@ -73,7 +84,8 @@ export async function FrameworkView() {
     canAuthor: can(user.role, "framework.authoring", "E"),
     canResolve: can(user.role, "framework.edit", "E"),
     canLock: can(user.role, "framework.lock", "A"),
-    canPropose: ["PROGRAM_ADMIN", "HR_HEAD", "FACILITATOR"].includes(user.role),
+    canPropose: isFullAccess(user.role) || ["PROGRAM_ADMIN", "HR_HEAD", "FACILITATOR"].includes(user.role),
+    libraryEnabled: libPublished > 0,
     sources: {
       setupComplete: org.setupComplete,
       employee: sources.employee,
@@ -95,6 +107,7 @@ export async function FrameworkView() {
         roles: s.roleSkills.map((rs) => ({ role: rs.role.title, level: rs.requiredLevel })).sort((a, b) => b.level - a.level || a.role.localeCompare(b.role)),
         people: s.roleSkills.reduce((n, rs) => n + (headByRole.get(rs.role.title) || 0), 0),
         addedInVersion: s.addedInVersion,
+        fromLibrary: !!s.libraryItemId,
         provenance: { source: prov.source ?? null, sourceJds: prov.sourceJds?.length ? prov.sourceJds : s.manuallyAdded ? [] : s.roleSkills.map((rs) => rs.role.title).sort(), canonicalisedFrom: prov.canonicalisedFrom ?? [], confirmedBy: prov.confirmedBy ?? null, amendment: prov.amendment ?? null },
       };
     }),
@@ -105,6 +118,7 @@ export async function FrameworkView() {
       criticality: c.criticality, requiredLevel: c.requiredLevel, manuallyAdded: c.manuallyAdded, addedInVersion: c.addedInVersion,
       statements: c.statements.map((st) => ({ text: st.text, placeholder: st.placeholder })),
       roles: c.roleCompetencies.map((rc) => ({ role: rc.role.title, level: rc.requiredLevel })).sort((a, b) => b.level - a.level || a.role.localeCompare(b.role)),
+      library: c.libraryItemId ? { version: c.libraryVersion ?? 0, latest: libLatest.get(c.libraryItemId) ?? null } : null,
     })),
     roles: roles.map((r) => ({
       id: r.id, title: r.title, roleCode: r.roleCode, department: r.department, jobLevel: r.jobLevel, levelLabel: bandFor(r.jobLevel), type: r.type,
@@ -128,16 +142,16 @@ export async function FrameworkView() {
     },
     changes: {
       retired: [
-        ...allSkills.filter((s) => s.retired).map((s) => ({ kind: "Skill", name: s.name, domain: s.domain?.name ?? readProvenance(s.provenanceJson).retiredDomain ?? "—", reason: s.retiredReason, by: s.retiredByName, date: day(s.retiredAt) })),
-        ...allComps.filter((c) => c.retired).map((c) => ({ kind: "Competency", name: c.name, domain: "—", reason: c.retiredReason, by: c.retiredByName, date: day(c.retiredAt) })),
+        ...allSkills.filter((s) => s.retired).map((s) => ({ kind: tx("Skill"), name: s.name, domain: s.domain?.name ?? readProvenance(s.provenanceJson).retiredDomain ?? "—", reason: s.retiredReason, by: s.retiredByName, date: day(s.retiredAt) })),
+        ...allComps.filter((c) => c.retired).map((c) => ({ kind: tx("Competency"), name: c.name, domain: "—", reason: c.retiredReason, by: c.retiredByName, date: day(c.retiredAt) })),
       ].sort((a, b) => (b.date || "").localeCompare(a.date || "")),
       added: [
-        ...skills.filter((s) => s.manuallyAdded).map((s) => ({ kind: "Skill", name: s.name, domain: s.domain?.name ?? UNCATEGORISED, version: s.addedInVersion })),
-        ...comps.filter((c) => c.manuallyAdded).map((c) => ({ kind: "Competency", name: c.name, domain: "—", version: c.addedInVersion })),
+        ...skills.filter((s) => s.manuallyAdded).map((s) => ({ kind: tx("Skill"), name: s.name, domain: s.domain?.name ?? UNCATEGORISED, version: s.addedInVersion })),
+        ...comps.filter((c) => c.manuallyAdded).map((c) => ({ kind: tx("Competency"), name: c.name, domain: "—", version: c.addedInVersion })),
       ],
     },
     amendments: amendments.map((a) => ({
-      id: a.id, itemName: a.itemName, itemType: a.itemType, source: a.source, status: a.status, domainName: a.domainId ? domainName.get(a.domainId) ?? "—" : null,
+      id: a.id, itemName: a.itemName, itemType: a.itemType, fromLibrary: !!a.libraryItemId, source: a.source, status: a.status, domainName: a.domainId ? domainName.get(a.domainId) ?? "—" : null,
       requiredLevel: a.requiredLevel, criticality: a.criticality, versionCreated: a.versionCreated, proposedByName: a.proposedByName,
       decidedByName: a.decidedByName, decidedAt: day(a.decidedAt), note: a.note, createdAt: day(a.createdAt)!,
     })),

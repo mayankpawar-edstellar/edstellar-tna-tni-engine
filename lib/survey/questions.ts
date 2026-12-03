@@ -1,25 +1,31 @@
 // Survey question wording (BRD §6.4). Shared by the live rating form and the configure-screen
 // preview so both show the same full-sentence questions. Client-safe (no server-only imports).
+import { translate, tx, type TFn } from "@/lib/i18n/config";
 
 /** Who the question is about: the respondent themself, or a named subject (manager rating). */
 export interface QuestionSubject { self: boolean; firstName?: string }
 
 // One angle per rating when a skill is asked more than once (Survey.qPerSkill); cycles past the end.
-const SKILL_PROMPTS: ((s: string, p: { poss: string; can: string; could: string; does: string; their: string }) => string)[] = [
-  (s, p) => `How would you rate ${p.poss} current proficiency in ${s}?`,
-  (s, p) => `How confidently ${p.can} apply ${s} independently, without guidance?`,
-  (s, p) => `How well ${p.could} handle complex or unfamiliar situations involving ${s}?`,
-  (s, p) => `How effectively ${p.could} coach or guide others in ${s}?`,
-  (s, p) => `How consistently ${p.does} apply ${s} to the standard ${p.their} role expects?`,
+// Whole sentences per subject so each language can order the words its own way.
+const SKILL_PROMPTS_SELF = [
+  tx("How would you rate your current proficiency in {skill}?"),
+  tx("How confidently can you apply {skill} independently, without guidance?"),
+  tx("How well could you handle complex or unfamiliar situations involving {skill}?"),
+  tx("How effectively could you coach or guide others in {skill}?"),
+  tx("How consistently do you apply {skill} to the standard your role expects?"),
+];
+const SKILL_PROMPTS_OTHER = [
+  tx("How would you rate {name}’s current proficiency in {skill}?"),
+  tx("How confidently can {name} apply {skill} independently, without guidance?"),
+  tx("How well could {name} handle complex or unfamiliar situations involving {skill}?"),
+  tx("How effectively could {name} coach or guide others in {skill}?"),
+  tx("How consistently does {name} apply {skill} to the standard their role expects?"),
 ];
 
-/** The k-th proficiency question for a skill (k < qPerSkill). */
-export function skillQuestion(skill: string, k: number, who: QuestionSubject): string {
-  const n = who.firstName || "they";
-  const p = who.self
-    ? { poss: "your", can: "can you", could: "could you", does: "do you", their: "your" }
-    : { poss: `${n}’s`, can: `can ${n}`, could: `could ${n}`, does: `does ${n}`, their: "their" };
-  return SKILL_PROMPTS[k % SKILL_PROMPTS.length](skill, p);
+/** The k-th proficiency question for a skill (k < qPerSkill). Pass the caller's `t` to translate. */
+export function skillQuestion(skill: string, k: number, who: QuestionSubject, t: TFn = (en, v) => translate({}, en, v)): string {
+  const list = who.self ? SKILL_PROMPTS_SELF : SKILL_PROMPTS_OTHER;
+  return t(list[k % list.length], { skill, name: who.firstName || t("they") });
 }
 
 // Behavioural statements used when a competency has fewer authored statements than the survey asks.

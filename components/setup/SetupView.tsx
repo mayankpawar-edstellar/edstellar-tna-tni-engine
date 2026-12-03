@@ -1,6 +1,9 @@
 import { prisma } from "@/lib/db/prisma";
 import { INDUSTRIES } from "@/lib/setup-templates";
 import { SetupWizard, type SetupInitial, type Custom } from "@/components/setup/SetupWizard";
+import { requireUser } from "@/lib/auth/session";
+import { isFullAccess } from "@/lib/auth/rbac";
+import { parseSettings } from "@/lib/rules";
 
 function parseOptions(j: string | null): string[] | undefined {
   if (!j) return undefined;
@@ -13,6 +16,7 @@ function toDateInput(d: Date | null): string {
 
 // Server component: load the current org (if any) and hand initial values to the wizard.
 export async function SetupView() {
+  const user = await requireUser();
   const org = await prisma.organisation.findFirst({
     orderBy: { createdAt: "desc" },
     include: { jobLevelBands: { orderBy: { rank: "asc" } }, customFields: true },
@@ -51,8 +55,11 @@ export async function SetupView() {
           })),
         setupComplete: org.setupComplete,
         hasLogo: !!org.logoPath,
+        focusGroups: parseSettings(org.settingsJson).cycleDesign.focusGroups,
+        otherAssessments: parseSettings(org.settingsJson).cycleDesign.otherAssessments,
       }
     : null;
 
-  return <SetupWizard initial={initial} />;
+  // Cycle design (focus groups / other assessments) is an organisation-owner decision.
+  return <SetupWizard initial={initial} canDecideFlow={isFullAccess(user.role)} />;
 }

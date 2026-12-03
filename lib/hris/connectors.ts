@@ -5,13 +5,18 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { HrisProvider } from "./providers";
+import { translate, tx, type TVars } from "@/lib/i18n/config";
 
 export type FlatRecord = Record<string, string>;
 export interface PullResult { headers: string[]; records: FlatRecord[] }
 
 export class HrisError extends Error {
   status = 502;
-  constructor(message: string, status = 502) { super(message); this.name = "HrisError"; this.status = status; }
+  /** English key + values so API responses can show the message in the user's language. */
+  i18n: { key: string; vars?: TVars };
+  constructor(message: string, status = 502, vars?: TVars) {
+    super(vars ? translate({}, message, vars) : message); this.name = "HrisError"; this.status = status; this.i18n = { key: message, vars };
+  }
 }
 
 const MAX_RECORDS = 100_000;
@@ -33,15 +38,15 @@ function privateAddress(ip: string): boolean {
 
 async function assertSafeUrl(raw: string): Promise<URL> {
   let u: URL;
-  try { u = new URL(raw); } catch { throw new HrisError(`Not a valid URL: ${raw}`, 400); }
+  try { u = new URL(raw); } catch { throw new HrisError(tx("Not a valid URL: {raw}"), 400, { raw }); }
   const prod = process.env.NODE_ENV === "production";
   const allowHttp = !prod || process.env.HRIS_ALLOW_INSECURE === "1";
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && allowHttp)) throw new HrisError("HRIS endpoints must use HTTPS.", 400);
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && allowHttp)) throw new HrisError(tx("HRIS endpoints must use HTTPS."), 400);
   if (prod && process.env.HRIS_ALLOW_PRIVATE !== "1") {
     const host = u.hostname.replace(/^\[|\]$/g, ""); // IPv6 literals arrive bracketed
     const addrs = isIP(host) ? [{ address: host }] : await lookup(host, { all: true }).catch(() => []);
-    if (addrs.length === 0) throw new HrisError(`Could not resolve ${host}.`, 400);
-    if (addrs.some((a) => privateAddress(a.address))) throw new HrisError("HRIS endpoint resolves to a private network address, which is blocked.", 400);
+    if (addrs.length === 0) throw new HrisError(tx("Could not resolve {host}."), 400, { host });
+    if (addrs.some((a) => privateAddress(a.address))) throw new HrisError(tx("HRIS endpoint resolves to a private network address, which is blocked."), 400);
   }
   return u;
 }
@@ -49,21 +54,21 @@ async function assertSafeUrl(raw: string): Promise<URL> {
 async function getJson(url: string, init: RequestInit & { origin?: string } = {}): Promise<unknown> {
   const u = await assertSafeUrl(url);
   // Pagination links must stay on the configured host so credentials never leak elsewhere.
-  if (init.origin && u.origin !== init.origin) throw new HrisError("Next-page link points to a different host; refusing to follow it.");
+  if (init.origin && u.origin !== init.origin) throw new HrisError(tx("Next-page link points to a different host; refusing to follow it."));
   let res: Response;
   try {
     res = await fetch(u, { ...init, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Accept: "application/json", ...(init.headers || {}) } });
   } catch (e) {
     const msg = e instanceof Error ? (e.name === "TimeoutError" ? "timed out after 30s" : e.message) : "network error";
-    throw new HrisError(`Couldn't reach ${u.host}: ${msg}`);
+    throw new HrisError(tx("Couldn't reach {host}: {msg}"), 502, { host: u.host, msg });
   }
-  if (res.status === 401 || res.status === 403) throw new HrisError(`${u.host} rejected the credentials (HTTP ${res.status}).`, 400);
+  if (res.status === 401 || res.status === 403) throw new HrisError(tx("{host} rejected the credentials (HTTP {status})."), 400, { host: u.host, status: res.status });
   if (!res.ok) {
     const body = (await res.text().catch(() => "")).slice(0, 200).replace(/\s+/g, " ");
-    throw new HrisError(`${u.host} returned HTTP ${res.status}${body ? ` — ${body}` : ""}`);
+    throw new HrisError(body ? tx("{host} returned HTTP {status} — {body}") : tx("{host} returned HTTP {status}"), 502, { host: u.host, status: res.status, body });
   }
   const text = await res.text();
-  try { return JSON.parse(text); } catch { throw new HrisError(`${u.host} did not return JSON (check the URL / format=json).`); }
+  try { return JSON.parse(text); } catch { throw new HrisError(tx("{host} did not return JSON (check the URL / format=json)."), 502, { host: u.host }); }
 }
 
 const basic = (user: string, pass: string) => `Basic ${Buffer.from(`${user}:${pass}`).toString("base64")}`;
@@ -92,8 +97,8 @@ const pick = (obj: unknown, path: string): unknown =>
 
 // A partial pull is dangerous (leavers are inferred from absence), so limits fail the sync outright.
 function assertComplete(count: number, nextPending: boolean) {
-  if (count > MAX_RECORDS) throw new HrisError(`The HRIS returned more than ${MAX_RECORDS.toLocaleString()} records — the sync limit. Nothing was imported; narrow the report or contact support.`);
-  if (nextPending) throw new HrisError(`Stopped after ${MAX_PAGES} pages with more still to come. Nothing was imported, because a partial pull would make the missing employees look like leavers.`);
+  if (count > MAX_RECORDS) throw new HrisError(tx("The HRIS returned more than {max} records — the sync limit. Nothing was imported; narrow the report or contact support."), 502, { max: MAX_RECORDS.toLocaleString() });
+  if (nextPending) throw new HrisError(tx("Stopped after {pages} pages with more still to come. Nothing was imported, because a partial pull would make the missing employees look like leavers."), 502, { pages: MAX_PAGES });
 }
 
 function toResult(raw: unknown[]): PullResult {
@@ -115,18 +120,18 @@ function toResult(raw: unknown[]): PullResult {
 
 // --------------------------------------------------------------------------- providers
 async function pullWorkday(c: Record<string, string>, s: Record<string, string>): Promise<unknown[]> {
-  if (!c.reportUrl || !c.username || !s.password) throw new HrisError("Report URL, integration user and password are required.", 400);
+  if (!c.reportUrl || !c.username || !s.password) throw new HrisError(tx("Report URL, integration user and password are required."), 400);
   const u = new URL(c.reportUrl);
   if (!u.searchParams.has("format")) u.searchParams.set("format", "json");
   const data = await getJson(u.toString(), { headers: { Authorization: basic(c.username, s.password) } });
   const rows = pick(data, "Report_Entry");
-  if (!Array.isArray(rows)) throw new HrisError("Workday response has no Report_Entry list — is this a RaaS report URL with format=json?");
+  if (!Array.isArray(rows)) throw new HrisError(tx("Workday response has no Report_Entry list — is this a RaaS report URL with format=json?"));
   return rows;
 }
 
 const SF_SELECT = ["userId", "empId", "username", "firstName", "lastName", "email", "department", "division", "title", "jobCode", "payGrade", "location", "status", "manager/userId"];
 async function pullSuccessFactors(c: Record<string, string>, s: Record<string, string>): Promise<unknown[]> {
-  if (!c.apiServer || !c.companyId || !c.username || !s.password) throw new HrisError("API server, company ID, user and password are required.", 400);
+  if (!c.apiServer || !c.companyId || !c.username || !s.password) throw new HrisError(tx("API server, company ID, user and password are required."), 400);
   // Accept the bare API host or a pasted ".../odata/v2" URL.
   const root = c.apiServer.trim().replace(/\/+$/, "").replace(/\/odata\/v2$/i, "");
   const base = new URL(root);
@@ -137,7 +142,7 @@ async function pullSuccessFactors(c: Record<string, string>, s: Record<string, s
   for (let page = 0; next && page < MAX_PAGES && all.length <= MAX_RECORDS; page++) {
     const data = await getJson(next, { headers: auth, origin: base.origin });
     const rows = pick(data, "d.results");
-    if (!Array.isArray(rows)) throw new HrisError("SuccessFactors response has no d.results list.");
+    if (!Array.isArray(rows)) throw new HrisError(tx("SuccessFactors response has no d.results list."));
     all.push(...rows);
     const n = pick(data, "d.__next");
     next = typeof n === "string" ? n : undefined;
@@ -149,7 +154,7 @@ async function pullSuccessFactors(c: Record<string, string>, s: Record<string, s
 const BAMBOO_FIELDS = ["employeeNumber", "displayName", "firstName", "lastName", "workEmail", "department", "division", "jobTitle", "location", "supervisorEId", "supervisorEmail", "employmentHistoryStatus", "status"];
 async function pullBamboo(c: Record<string, string>, s: Record<string, string>): Promise<unknown[]> {
   const sub = (c.subdomain || "").trim().toLowerCase();
-  if (!/^[a-z0-9-]+$/.test(sub) || !s.apiKey) throw new HrisError("A valid company subdomain and API key are required.", 400);
+  if (!/^[a-z0-9-]+$/.test(sub) || !s.apiKey) throw new HrisError(tx("A valid company subdomain and API key are required."), 400);
   const extra = (c.extraFields || "").split(",").map((x) => x.trim()).filter((x) => /^[A-Za-z0-9_.-]+$/.test(x));
   const data = await getJson(`https://api.bamboohr.com/api/gateway.php/${sub}/v1/reports/custom?format=JSON&onlyCurrent=true`, {
     method: "POST",
@@ -157,12 +162,12 @@ async function pullBamboo(c: Record<string, string>, s: Record<string, string>):
     body: JSON.stringify({ title: "TNA employee master", fields: [...BAMBOO_FIELDS, ...extra] }),
   });
   const rows = pick(data, "employees");
-  if (!Array.isArray(rows)) throw new HrisError("BambooHR response has no employees list.");
+  if (!Array.isArray(rows)) throw new HrisError(tx("BambooHR response has no employees list."));
   return rows.filter((r) => String((r as Record<string, unknown>).status ?? "Active").toLowerCase() !== "inactive");
 }
 
 async function pullRest(c: Record<string, string>, s: Record<string, string>): Promise<unknown[]> {
-  if (!c.url) throw new HrisError("Endpoint URL is required.", 400);
+  if (!c.url) throw new HrisError(tx("Endpoint URL is required."), 400);
   const origin = new URL(c.url).origin;
   const headers: Record<string, string> = {};
   if (c.authType === "bearer" && s.token) headers.Authorization = `Bearer ${s.token}`;
@@ -176,16 +181,16 @@ async function pullRest(c: Record<string, string>, s: Record<string, string>): P
     const data = await getJson(next, { headers, origin });
     let rows: unknown = c.dataPath ? pick(data, c.dataPath) : data;
     if (!Array.isArray(rows) && rows && typeof rows === "object") rows = Object.values(rows).find(Array.isArray);
-    if (!Array.isArray(rows)) throw new HrisError(c.dataPath ? `Nothing found at "${c.dataPath}" in the response.` : "Response isn't a list — set the records path.");
+    if (!Array.isArray(rows)) throw (c.dataPath ? new HrisError(tx("Nothing found at \"{path}\" in the response."), 502, { path: c.dataPath }) : new HrisError(tx("Response isn't a list — set the records path.")));
     // Without a next-page path we only ever see page 1 — refuse if the API says there is more.
     if (page === 0 && !c.nextPath) {
       const total = reportedTotal(data);
-      if (total !== null && total > rows.length) throw new HrisError(`The API reports ${total.toLocaleString()} records but returned ${rows.length.toLocaleString()} — it is paginated. Set the next-page path (or a page-size parameter in the URL) so the whole workforce is pulled.`, 400);
+      if (total !== null && total > rows.length) throw new HrisError(tx("The API reports {total} records but returned {returned} — it is paginated. Set the next-page path (or a page-size parameter in the URL) so the whole workforce is pulled."), 400, { total: total.toLocaleString(), returned: rows.length.toLocaleString() });
     }
     all.push(...rows);
     const n = c.nextPath ? pick(data, c.nextPath) : undefined;
     next = typeof n === "string" && n ? new URL(n, next).toString() : undefined;
-    if (next && seen.has(next)) throw new HrisError("The next-page link repeats a page already fetched — check the next-page path.");
+    if (next && seen.has(next)) throw new HrisError(tx("The next-page link repeats a page already fetched — check the next-page path."));
   }
   assertComplete(all.length, !!next);
   return activeOnly(all, c.statusField, c.activeValues);
@@ -209,12 +214,12 @@ function activeOnly(rows: unknown[], field?: string, values?: string): unknown[]
   if (!f) return rows;
   const ok = (values || "active").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
   const vals = rows.map((r) => pick(r, f));
-  if (rows.length && vals.every((v) => v === undefined || v === null)) throw new HrisError(`No record has a "${f}" field — check the status field name.`, 400);
+  if (rows.length && vals.every((v) => v === undefined || v === null)) throw new HrisError(tx("No record has a \"{field}\" field — check the status field name."), 400, { field: f });
   return rows.filter((_, i) => ok.includes(String(vals[i] ?? "").trim().toLowerCase()));
 }
 
 export async function pullEmployees(provider: HrisProvider, config: Record<string, string>, secrets: Record<string, string>): Promise<PullResult> {
   const fn = { workday: pullWorkday, successfactors: pullSuccessFactors, bamboohr: pullBamboo, rest: pullRest }[provider];
-  if (!fn) throw new HrisError(`Unknown provider: ${provider}`, 400);
+  if (!fn) throw new HrisError(tx("Unknown provider: {provider}"), 400, { provider });
   return toResult(await fn(config, secrets));
 }

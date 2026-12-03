@@ -68,7 +68,11 @@ model Tenant {
   id              String    @id @default(cuid())
   name            String
   schemaName      String    @unique
-  status          String    @default("provisioning") // provisioning | active | suspended | failed
+  status          String    @default("provisioning") // pending_payment | provisioning | active | suspended | failed
+  plan            String    @default("enterprise") // trial (instant; stops after Consolidation) | enterprise (after payment)
+  upgradeRequestedAt DateTime? // trial org asked for Enterprise (awaiting payment)
+  paidAt          DateTime? // Edstellar confirmed the Enterprise payment
+  paymentRef      String? // invoice / transaction reference recorded by Edstellar staff
   industry        String?
   superAdminName  String?
   superAdminEmail String?
@@ -91,6 +95,59 @@ model PlatformUser {
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+}
+
+/// Edstellar library (platform schema): reusable competencies and skills, general or per
+/// industry, curated by Edstellar staff. Tenants read published items and copy them into their
+/// own framework as snapshots (Competency/Skill.libraryItemId + libraryVersion).
+model LibraryItem {
+  id             String    @id @default(cuid())
+  kind           String // competency | skill
+  name           String
+  definition     String?
+  category       String? // competency: Core | Behavioural | Leadership | Technical
+  domain         String? // skill: the domain it is filed under
+  scope          String    @default("general") // general | industry
+  industriesJson String? // JSON array of industry names (lib/setup-templates INDUSTRIES)
+  roleTypesJson  String? // JSON array: Frontline | Specialist | Supervisor | Leader
+  suggestedLevel Int       @default(3)
+  suggestedCrit  String    @default("C2")
+  statementsJson String? // competency: JSON array of exactly 3 behavioural statements
+  source         String? // e.g. "Edstellar original", "Contributed by <organisation>"
+  status         String    @default("draft") // draft | published | retired
+  version        Int       @default(1) // bumped when a published item's content changes
+  createdByName  String?
+  updatedByName  String?
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([kind, name])
+  @@index([kind, status])
+}
+
+/// A tenant's competency or skill offered back to the Edstellar library, awaiting review.
+model LibrarySubmission {
+  id               String    @id @default(cuid())
+  tenantId         String
+  orgName          String
+  orgIndustry      String?
+  kind             String // competency | skill
+  name             String
+  payloadJson      String // { definition, category, domain, statements[], suggestedLevel, suggestedCrit }
+  note             String?
+  submittedByName  String
+  submittedByEmail String?
+  sourceItemId     String? // the tenant's Competency / Skill id
+  status           String    @default("pending") // pending | accepted | rejected
+  libraryItemId    String?
+  decidedByName    String?
+  decidedAt        DateTime?
+  decisionNote     String?
+  createdAt        DateTime  @default(now())
+
+  @@index([status])
+  @@index([tenantId])
 }
 
 /// Login routing: which organisation an email signs in to.
@@ -152,6 +209,8 @@ model Organisation {
   aiModePending      String?
   aiModePendingBy    String?
   tniSentToRoadmapAt DateTime?
+  /// Development Plans step marked complete (BRD §2.2 stage 13); cleared on reopen.
+  idpFinalisedAt     DateTime?
   // Extended/custom setup attributes as serialised JSON (no runtime schema mutation, BRD §7.1).
   extendedJson       String?
   createdAt          DateTime  @default(now())
@@ -360,6 +419,8 @@ model Skill {
   provenanceJson  String? // { sourceJds: string[], canonicalisedFrom?: string[], confirmedBy?: string }
   isModified      Boolean   @default(false) // protects human edits from AI overwrite
   sourceRoles     Int       @default(0) // how many JDs surfaced it
+  libraryItemId   String? // copied from the Edstellar library (platform LibraryItem id)
+  libraryVersion  Int? // library version at the time of copying
   createdAt       DateTime  @default(now())
 
   roleSkills RoleSkill[]
@@ -385,6 +446,8 @@ model Competency {
   addedInVersion    String?
   definitionMissing Boolean   @default(false) // placeholder definition stored + flagged
   isModified        Boolean   @default(false)
+  libraryItemId     String? // copied from the Edstellar library (platform LibraryItem id)
+  libraryVersion    Int? // library version at the time of copying
   createdAt         DateTime  @default(now())
 
   statements       CompetencyStatement[]
@@ -473,6 +536,7 @@ model FrameworkAmendment {
   organisationId String
   itemName       String
   itemType       String    @default("skill") // skill | competency
+  libraryItemId  String? // proposed from the Edstellar library (platform LibraryItem id)
   source         String? // e.g. "Focus group theme T4"
   themeId        String?
   domainId       String?

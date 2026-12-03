@@ -6,14 +6,15 @@
 // and the user is asked to save as .xlsx. Spreadsheet row numbers are kept so validation messages
 // can cite them. Pure apart from DecompressionStream (also available in Node ≥ 18).
 import { parseCSVGrid, sniffDelimiter } from "@/lib/csv";
+import { tx } from "@/lib/i18n/config";
 
 export interface SheetRow { n: number; cells: string[] } // n = 1-based spreadsheet row number
 export interface SheetGrid { name: string; rows: SheetRow[] }
 
 /** Exact BRD wording for any unreadable upload. */
-export const UNREADABLE = "Could not read that file — is it a valid .xlsx/.csv?";
-export const NO_HEADER = "No ‘Employee ID’ header row found";
-export const LEGACY_XLS = "This is a legacy Excel 97–2003 (.xls) workbook, which can't be read in the browser. Open it in Excel and use File › Save As › Excel Workbook (.xlsx), then upload the .xlsx.";
+export const UNREADABLE = tx("Could not read that file — is it a valid .xlsx/.csv?");
+export const NO_HEADER = tx("No ‘Employee ID’ header row found");
+export const LEGACY_XLS = tx("This is a legacy Excel 97–2003 (.xls) workbook, which can't be read in the browser. Open it in Excel and use File › Save As › Excel Workbook (.xlsx), then upload the .xlsx.");
 
 export class SheetError extends Error {}
 

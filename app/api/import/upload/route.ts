@@ -1,8 +1,6 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import { prisma } from "@/lib/db/prisma";
-import { requireApiUser, handle } from "@/lib/api";
+import { requireApiUser, handle, errorText } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
@@ -12,6 +10,8 @@ import { loadSources } from "@/lib/framework/sources";
 import { assertAiStep, logAiAction, AiStepManualError } from "@/lib/ai/governance";
 import { parseJobDescriptions, toJdTables } from "@/lib/ai/framework-parser";
 import { startJob } from "@/lib/jobs/runner";
+import { saveUpload } from "@/lib/storage";
+import { getT } from "@/lib/i18n/server";
 
 // Upload a Job-Description source or the framework workbook (BRD v2.1 §6.1/§6.2). The upload is
 // parsed straight away and held "in progress" — nothing is applied until the reviewer confirms:
@@ -22,44 +22,41 @@ import { startJob } from "@/lib/jobs/runner";
 //  - Framework workbook (Skills Taxonomy / Competency Dictionary): "N domains · N skills · N
 //    competencies detected", each competency "valid" or "missing definition" → "Apply to framework".
 const SOURCE_LABEL: Record<string, string> = { jd: "Job Descriptions", competencyFramework: "Competency framework" };
-const STORAGE = path.join(process.cwd(), "storage", "uploads");
+// AI JD parsing runs in a background job after the response; allow it time on serverless hosts.
+export const maxDuration = 300;
 
 /** Current state of both framework sources (for the intake screens). */
 export async function GET() {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "framework.import", "V");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
     const s = await loadSources(org.id);
     return NextResponse.json({ jd: s.jd, cf: s.cf });
   });
 }
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "framework.import", "F");
     const org = await getActiveOrg();
-    if (!org) return NextResponse.json({ error: "Complete organisation setup first." }, { status: 400 });
+    if (!org) return NextResponse.json({ error: t("Complete organisation setup first.") }, { status: 400 });
 
     const form = await req.formData();
     const source = String(form.get("source") || "");
     if (source !== "jd" && source !== "competencyFramework") {
-      return NextResponse.json({ error: "Unknown source" }, { status: 400 });
+      return NextResponse.json({ error: t("Unknown source") }, { status: 400 });
     }
     const file = form.get("file");
-    if (!(file instanceof File)) return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    if (!(file instanceof File)) return NextResponse.json({ error: t("No file provided") }, { status: 400 });
 
     const buf = Buffer.from(await file.arrayBuffer());
     const sheets = readWorkbook(buf, file.name);
-    const save = async () => {
-      const dir = path.join(STORAGE, org.id);
-      await fs.mkdir(dir, { recursive: true });
-      const filePath = path.join(dir, `${source}-${Date.now()}-${file.name.replace(/[^\w.\-]+/g, "_")}`);
-      await fs.writeFile(filePath, buf);
-      return filePath;
-    };
+    const save = () => saveUpload(org.id, `${source}-${Date.now()}-${file.name}`, buf, file.type || undefined);
     const hold = async (filePath: string, stats: object) => {
       const data = { status: "in_progress", method: "Upload", fileName: file.name, filePath, statsJson: JSON.stringify(stats) };
       await prisma.importBatch.upsert({ where: { organisationId_source: { organisationId: org.id, source } }, update: data, create: { organisationId: org.id, source, ...data } });
@@ -68,7 +65,7 @@ export async function POST(req: Request) {
     // ---------------------------------------------------------------- framework workbook
     if (source === "competencyFramework") {
       const cf = sheets ? parseCfWorkbook(sheets) : null;
-      if (!cf) return NextResponse.json({ error: "No Skills Taxonomy (Domain, Skill, Domain Definition) or Competency Dictionary (Competency, Definition) sheet found. Upload the framework workbook (.xlsx or .csv)." }, { status: 400 });
+      if (!cf) return NextResponse.json({ error: t("No Skills Taxonomy (Domain, Skill, Domain Definition) or Competency Dictionary (Competency, Definition) sheet found. Upload the framework workbook (.xlsx or .csv).") }, { status: 400 });
       const stats = cfStats(cf);
       const filePath = await save();
       await hold(filePath, { tables: cf, stats, mode: "structured" });
@@ -88,13 +85,13 @@ export async function POST(req: Request) {
 
     // ---------------------------------------------------------------- JD documents → AI parsing
     const text = sheets ? workbookText(sheets) : documentText(buf, file.name);
-    if (!text) return NextResponse.json({ error: "Couldn't read any text from this file. Upload the structured JD workbook (JD Summary, Role-Skill, Role-Competency) or a text-based PDF / DOCX." }, { status: 400 });
+    if (!text) return NextResponse.json({ error: t("Couldn't read any text from this file. Upload the structured JD workbook (JD Summary, Role-Skill, Role-Competency) or a text-based PDF / DOCX.") }, { status: 400 });
     try {
       await assertAiStep("JD parsing");
     } catch (e) {
       if (e instanceof AiStepManualError) {
         await logAiAction({ actor: user, step: "JD parsing", action: "Manual", detail: `${file.name} not parsed — structured JD workbook required` });
-        return NextResponse.json({ error: `${e.message} Upload the structured JD workbook (JD Summary, Role-Skill, Role-Competency) instead.`, manual: true }, { status: 409 });
+        return NextResponse.json({ error: t("{message} Upload the structured JD workbook (JD Summary, Role-Skill, Role-Competency) instead.", { message: errorText(t, e) }), manual: true }, { status: 409 });
       }
       throw e;
     }

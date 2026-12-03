@@ -1,27 +1,25 @@
 import { NextResponse } from "next/server";
-import { promises as fs } from "fs";
-import path from "path";
 import { prisma } from "@/lib/db/prisma";
 import { requireApiUser, handle } from "@/lib/api";
 import { assertCan } from "@/lib/auth/scope";
 import { getActiveOrg } from "@/lib/org";
 import { logActivity } from "@/lib/activity";
+import { getT } from "@/lib/i18n/server";
+import { saveUpload, readStoredFile, refName } from "@/lib/storage";
 
 // Organisation logo for the report cover (BRD v2.1 §7.1): PNG or SVG, replaceable. Stored under
-// storage/uploads like the other uploads; Organisation.logoPath points at the file.
-const STORAGE = path.join(process.cwd(), "storage", "uploads");
+// with the other uploads (lib/storage); Organisation.logoPath holds the stored ref.
 const MAX_BYTES = 2 * 1024 * 1024;
 
 export async function GET() {
+  const t = await getT();
   return handle(async () => {
     await requireApiUser();
     const org = await getActiveOrg();
-    if (!org?.logoPath) return NextResponse.json({ error: "No logo" }, { status: 404 });
-    const abs = path.resolve(org.logoPath);
-    if (!abs.startsWith(STORAGE + path.sep)) return NextResponse.json({ error: "No logo" }, { status: 404 });
-    const buf = await fs.readFile(abs).catch(() => null);
-    if (!buf) return NextResponse.json({ error: "No logo" }, { status: 404 });
-    const svg = abs.toLowerCase().endsWith(".svg");
+    if (!org?.logoPath) return NextResponse.json({ error: t("No logo") }, { status: 404 });
+    const buf = await readStoredFile(org.logoPath);
+    if (!buf) return NextResponse.json({ error: t("No logo") }, { status: 404 });
+    const svg = refName(org.logoPath).toLowerCase().endsWith(".svg");
     return new Response(new Uint8Array(buf), {
       headers: {
         "Content-Type": svg ? "image/svg+xml" : "image/png",
@@ -35,23 +33,21 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const t = await getT();
   return handle(async () => {
     const user = await requireApiUser();
     assertCan(user, "org.setup", "F");
     const form = await req.formData();
     const file = form.get("file");
-    if (!(file instanceof File)) return NextResponse.json({ error: "No file provided" }, { status: 400 });
-    if (file.size > MAX_BYTES) return NextResponse.json({ error: "The logo must be 2 MB or smaller." }, { status: 400 });
+    if (!(file instanceof File)) return NextResponse.json({ error: t("No file provided") }, { status: 400 });
+    if (file.size > MAX_BYTES) return NextResponse.json({ error: t("The logo must be 2 MB or smaller.") }, { status: 400 });
     const buf = Buffer.from(await file.arrayBuffer());
     const isPng = buf.length > 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
     const isSvg = /\.svg$/i.test(file.name) && /<svg[\s>]/i.test(buf.subarray(0, 4096).toString("utf8"));
-    if (!isPng && !isSvg) return NextResponse.json({ error: "The logo must be a PNG or SVG file." }, { status: 400 });
+    if (!isPng && !isSvg) return NextResponse.json({ error: t("The logo must be a PNG or SVG file.") }, { status: 400 });
 
     const org = await getActiveOrg();
-    const dir = path.join(STORAGE, org?.id || "_setup");
-    await fs.mkdir(dir, { recursive: true });
-    const filePath = path.join(dir, `logo-${Date.now()}.${isPng ? "png" : "svg"}`);
-    await fs.writeFile(filePath, buf);
+    const filePath = await saveUpload(org?.id || "_setup", `logo-${Date.now()}.${isPng ? "png" : "svg"}`, buf, isPng ? "image/png" : "image/svg+xml");
 
     // With an organisation in place the logo is replaced immediately; otherwise setup saves the path.
     if (org) {
