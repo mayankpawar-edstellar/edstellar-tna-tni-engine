@@ -3,5 +3,5 @@
   "framework": "nextjs",
   "installCommand": "npm install --include=dev",
   "buildCommand": "npx prisma generate && npx tsx prisma/migrate-all.ts && npm run build",
-  "regions": ["bom1"]
+  "regions": ["cle1"]
 }

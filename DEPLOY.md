@@ -67,17 +67,18 @@ same `migrate` + `db:provision` steps.
 
 The repo includes a [`vercel.json`](./vercel.json): it installs dev dependencies, generates the
 Prisma client, runs `prisma/migrate-all.ts` (all organisation schemas + library seed) and builds.
-Region is `bom1` (Mumbai) — keep the database in the same region.
+Region is `cle1` (Cleveland), next to the Neon project in `aws-us-east-2` — keep them together.
 
-1. **Database** — create a Postgres database reachable from the build (e.g. Neon via Vercel's
-   Storage marketplace, region Mumbai / `ap-south-1`). Use the **direct** (non-pooled) connection
-   string as `DATABASE_URL` — the same URL runs `prisma migrate deploy`, which does not work through
-   a PgBouncer pooler — and set `TENANT_POOL_SIZE=1` or `2` (every function instance opens its own
-   pool per organisation). To move existing data: `pg_dump --no-owner -Fc $RENDER_URL > tna.dump` then
-   `pg_restore --no-owner -d $NEON_URL tna.dump`.
-2. **Blob store** — Vercel project → Storage → Create → **Blob**, access **Private**. This injects
-   `BLOB_READ_WRITE_TOKEN`; uploads (workbooks, JD documents, logos) go there instead of local disk.
-   Files uploaded on Render are not copied; re-upload any still needed.
+1. **Database** — Neon project `autumn-sunset-56625179` (`aws-us-east-2`), declared in `neon.ts`
+   (Postgres + the private `tna-docs` bucket). `neon env pull --file .env.neon.local` writes the
+   values. Set **`DATABASE_URL` = pooled** string (app traffic; `pgbouncer=true` is added
+   automatically) and **`DATABASE_URL_UNPOOLED` = direct** string (`prisma migrate deploy` and
+   migrate-all use it — migrations fail through the pooler). Set `TENANT_POOL_SIZE=1` or `2`. To move existing data: `pg_dump --no-owner -Fc $RENDER_URL > tna.dump` then
+   `pg_restore --no-owner -d $NEON_DIRECT_URL tna.dump` (direct URL, not pooled).
+2. **File storage** — Neon Object Storage: add `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
+   `AWS_ENDPOINT_URL_S3`, `AWS_REGION` (from the env pull) and `STORAGE_BUCKET=tna-docs` to Vercel.
+   (Vercel Blob via `BLOB_READ_WRITE_TOKEN` also works, as a fallback.) Files uploaded on Render
+   are not copied; re-upload any still needed.
 3. **Import the project** — vercel.com → Add New → Project → this GitHub repo. The build settings
    come from `vercel.json`.
 4. **Environment variables** — `DATABASE_URL`, `SESSION_SECRET` (32+ chars), `ANTHROPIC_API_KEY`,
@@ -91,6 +92,6 @@ Region is `bom1` (Mumbai) — keep the database in the same region.
 Serverless notes (what changed for Vercel):
 - Background jobs (`lib/jobs/runner.ts`) and invitation emails run through Next's `after()`
   (`lib/jobs/background.ts`), so the function stays alive until they finish (max 5 min).
-- Uploads use `lib/storage.ts`: Vercel Blob when `BLOB_READ_WRITE_TOKEN` is set, local disk otherwise.
+- Uploads use `lib/storage.ts`: Neon Object Storage (AWS_* vars) → Vercel Blob → local disk.
 - New-organisation onboarding runs `prisma migrate deploy` at runtime; `next.config.mjs` bundles the
   Prisma CLI and migrations into `/api/onboard` and `/api/platform/tenants` for that.

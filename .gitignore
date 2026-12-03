@@ -45,3 +45,4 @@ yarn-error.log*
 # Internal governance / compliance documents (kept out of git)
 /documents/
 lib/i18n/work/
+.neon

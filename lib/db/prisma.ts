@@ -55,6 +55,9 @@ export function databaseUrlFor(schema: string, poolSize?: number): string {
   if (!base) throw new Error("DATABASE_URL is not set");
   const u = new URL(base);
   u.searchParams.set("schema", schema);
+  // Neon's pooled endpoint is PgBouncer in transaction mode: tell Prisma (no cached prepared
+  // statements). Safe here because Prisma schema-qualifies every table and there is no raw SQL.
+  if (u.hostname.includes("-pooler") && !u.searchParams.has("pgbouncer")) u.searchParams.set("pgbouncer", "true");
   if (poolSize !== undefined) u.searchParams.set("connection_limit", String(poolSize));
   else if (!u.searchParams.has("connection_limit")) u.searchParams.set("connection_limit", process.env.TENANT_POOL_SIZE || "5");
   return u.toString();

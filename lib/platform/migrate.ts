@@ -5,8 +5,12 @@ import path from "path";
 
 export const SCHEMA_RE = /^[a-z][a-z0-9_]{2,62}$/;
 
+/**
+ * Direct (unpooled) URL for one schema — migrations and maintenance clients. `prisma migrate`
+ * fails through a transaction-mode pooler, so prefer DATABASE_URL_UNPOOLED (set by Neon).
+ */
 export function schemaUrl(schema: string, poolSize = 2): string {
-  const base = process.env.DATABASE_URL;
+  const base = process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL;
   if (!base) throw new Error("DATABASE_URL is not set");
   const u = new URL(base);
   u.searchParams.set("schema", schema);
